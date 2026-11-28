@@ -353,10 +353,9 @@ public partial class RecompSettings : UserControl
         if (RecompInstallService is null)
             return;
 
-        // Shared Dolphin data lives in Dolphin's own Wii folder and survives; a copied or private
-        // NAND belongs to the recomp and is removed with it, which the user must know upfront.
         var extraText =
-            DolphinData is { IsSharingEnabled: true, SourceNandFolderPath: not null } ? t("question.recomp_uninstall.extra_shared")
+            RecompInstallService.PreservesSharedDataOnUninstall ? t("question.recomp_uninstall.extra_preserved")
+            : DolphinData is { IsSharingEnabled: true, SourceNandFolderPath: not null } ? t("question.recomp_uninstall.extra_shared")
             : DolphinData is { CopyEnabled: true, NandFolderPath: not null } ? t("question.recomp_uninstall.extra_copy")
             : t("question.recomp_uninstall.extra_private");
         var confirmed = await new YesNoWindow()

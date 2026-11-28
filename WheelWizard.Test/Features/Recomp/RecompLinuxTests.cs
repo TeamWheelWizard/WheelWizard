@@ -183,11 +183,15 @@ public class RecompLinuxTests
         Assert.Equal(RecompProductState.Absent, products.RetroRewind.State);
     }
 
-    [Fact]
-    public void Inspector_TreatsAMalformedStateAsUnverifiable()
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{"Products":[null]}""")]
+    [InlineData("""{"SchemaVersion":2,"Products":[]}""")]
+    [InlineData("""{"Products":[{"Profile":"base"},{"Profile":"base"}]}""")]
+    public void Inspector_TreatsAMalformedStateAsUnverifiable(string json)
     {
         var fixture = new BackendFixture();
-        fixture.FileSystem.File.WriteAllText(fixture.StateFile, "not json");
+        fixture.FileSystem.File.WriteAllText(fixture.StateFile, json);
 
         var products = fixture.Inspect();
 

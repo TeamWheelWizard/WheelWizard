@@ -256,7 +256,7 @@ en:
     30_fps: This setting will force the game to run in 30 FPS (default is 60)
     enable_animations: This enables the animations in the Wheel Wizard app
     enable_recomp: Uses WiiCompiled as the home-page launcher. Turn this off to use
-      Dolphin and Retro Rewind instead. Windows, Linux, and macOS only.
+      Dolphin and Retro Rewind instead.
     end_with_exe: Path must end with .exe
     end_with_x: 'Path can end with:'
     force_disable_wiimote: This setting disables Wiimote ingame, but enables it for
@@ -679,6 +679,9 @@ en:
       extra_copy: This removes the WiiCompiled installation, including its copy of
         your Dolphin data. Your original Dolphin data is untouched, and Retro Rewind
         stays installed.
+      extra_preserved: This removes the games built by Wheel Wizard and its downloaded installer.
+        WiiCompiled keeps its shared build files, settings and saves. Apps installed
+        with the standalone Mac installer and the Retro Rewind mod stay installed.
       extra_private: This removes the WiiCompiled installation, including its private
         Wii save data. Retro Rewind stays installed.
       extra_shared: This removes the WiiCompiled installation. Your saves stay in
