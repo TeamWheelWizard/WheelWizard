@@ -72,11 +72,13 @@ public interface IRecompInstallService : IDisposable
     Task<OperationResult> LaunchAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Removes the WiiCompiled installation, its runtime user state and the setup cache. The recomp is
-    /// a portable installation, which the contract says is uninstalled by deleting its directories:
-    /// no registry entry exists and the Retro Rewind installation is deliberately left in place.
+    /// Removes the managed WiiCompiled installation and setup cache. macOS keeps the shared backend
+    /// and NAND for standalone use or a later reinstall. Retro Rewind is deliberately left in place.
     /// </summary>
     Task<OperationResult> UninstallAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Whether uninstall keeps the backend and NAND for the standalone runtime or later reuse.</summary>
+    bool PreservesSharedDataOnUninstall => false;
 }
 
 /// <inheritdoc />

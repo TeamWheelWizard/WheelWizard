@@ -78,6 +78,7 @@ public class RecompLinuxTests
                 new GithubAsset { Name = "WiiCompiled-Setup.exe", BrowserDownloadUrl = "https://example.com/exe" },
                 new GithubAsset { Name = "WiiCompiled-Setup-x86_64.AppImage", BrowserDownloadUrl = "https://example.com/x86_64" },
                 new GithubAsset { Name = "WiiCompiled-Setup-aarch64.AppImage", BrowserDownloadUrl = "https://example.com/aarch64" },
+                new GithubAsset { Name = RecompPlatform.MacReleaseAssetName, BrowserDownloadUrl = "https://example.com/macos" },
             ],
         };
         var windowsOnly = new GithubRelease
@@ -93,6 +94,12 @@ public class RecompLinuxTests
 
         Assert.Equal("v0.3.0", RecompReleaseResolver.FindLatest([release, windowsOnly], "WiiCompiled-Setup.exe")?.TagName);
         Assert.Null(RecompReleaseResolver.FindLatest([windowsOnly], "WiiCompiled-Setup-aarch64.AppImage"));
+
+        Assert.Equal(
+            "https://example.com/macos",
+            RecompReleaseResolver.FindLatest([release, windowsOnly], RecompPlatform.MacReleaseAssetName)?.SetupDownloadUrl
+        );
+        Assert.Null(RecompReleaseResolver.FindLatest([windowsOnly], RecompPlatform.MacReleaseAssetName));
     }
 
     [Fact]
@@ -176,11 +183,15 @@ public class RecompLinuxTests
         Assert.Equal(RecompProductState.Absent, products.RetroRewind.State);
     }
 
-    [Fact]
-    public void Inspector_TreatsAMalformedStateAsUnverifiable()
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{"Products":[null]}""")]
+    [InlineData("""{"SchemaVersion":2,"Products":[]}""")]
+    [InlineData("""{"Products":[{"Profile":"base"},{"Profile":"base"}]}""")]
+    public void Inspector_TreatsAMalformedStateAsUnverifiable(string json)
     {
         var fixture = new BackendFixture();
-        fixture.FileSystem.File.WriteAllText(fixture.StateFile, "not json");
+        fixture.FileSystem.File.WriteAllText(fixture.StateFile, json);
 
         var products = fixture.Inspect();
 
