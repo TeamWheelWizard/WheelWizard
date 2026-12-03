@@ -1,8 +1,18 @@
 using System.Diagnostics;
+using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
+using MiiAnim.Core.Rig;
+using WheelWizard.MiiAnimations;
+using WheelWizard.MiiAnimations.Playback;
+using WheelWizard.MiiImages.Views;
 using WheelWizard.Views.Dialogs.Base;
+using WheelWizard.Views.Shell;
 
 namespace WheelWizard.Views.Dialogs;
 
@@ -40,6 +50,7 @@ public partial class ProgressWindow : ModalContent
 
     protected override void BeforeOpen()
     {
+        StartLoadingScene();
         lock (_progressLock)
         {
             _smoothedRemainingSeconds = null;
@@ -84,6 +95,7 @@ public partial class ProgressWindow : ModalContent
 
         LiveTextBlock.Text = bottomText;
         ProgressBar.Value = progress;
+        UpdateLoadingScene();
     }
 
     public ProgressWindow SetExtraText(string mainText)
@@ -110,6 +122,7 @@ public partial class ProgressWindow : ModalContent
     {
         ProgressBar.IsIndeterminate = isIndeterminate;
         LiveTextBlock.IsVisible = !isIndeterminate;
+        UpdateLoadingScene();
         return this;
     }
 
@@ -184,4 +197,185 @@ public partial class ProgressWindow : ModalContent
         _downloadCancellationTokenSource.Cancel();
         MarkCancellationRequested();
     }
+
+    #region Loading scene
+
+    /// <summary>
+    /// A Mii playing with the progress bar (Resources/Animations/loading). The clips share one camera
+    /// (<see cref="MiiImages.Domain.MiiImageVariants.LoadingStage"/>): a 420 x 240 view over the popup's whole width
+    /// whose middle row is where the Mii touches the bar, <paramref name="Anchor"/> px below the top of the bar.
+    /// </summary>
+    /// <param name="RoomAbove">Extra space above the bar so the Mii doesn't cover the text.</param>
+    /// <param name="BarWidth">A shorter bar, leaving room for the Mii next to it.</param>
+    /// <param name="BehindBar">The Mii is behind the bar: drawn under it, and cut off at its bottom edge.</param>
+    /// <param name="Rope">A rope from the end of the fill to the Mii's hands.</param>
+    /// <param name="Ride">The Mii moves along with the end of the fill.</param>
+    private sealed record LoadingScene(
+        MiiPerformance Performance,
+        double Anchor,
+        double RoomAbove,
+        double? BarWidth = null,
+        bool BehindBar = false,
+        bool Rope = false,
+        bool Ride = false
+    );
+
+    private static readonly LoadingScene[] LoadingScenes =
+    [
+        new(MiiPerformances.LoadingFeetUp, Anchor: 0, RoomAbove: 50),
+        new(MiiPerformances.LoadingDangle, Anchor: 0, RoomAbove: 56),
+        new(MiiPerformances.LoadingRope, Anchor: 20, RoomAbove: 84, BarWidth: 300, Rope: true),
+        new(MiiPerformances.LoadingTightrope, Anchor: 0, RoomAbove: 96),
+        new(MiiPerformances.LoadingPeek, Anchor: 0, RoomAbove: 56, BehindBar: true),
+        new(MiiPerformances.LoadingRide, Anchor: 0, RoomAbove: 72, Ride: true),
+    ];
+
+    /// <summary>Half the Mii view's height: the row the clips touch the bar on.</summary>
+    private const double SceneAnchorRow = 120;
+
+    /// <summary>Where the clips' x 0 is in the bar's coordinates (the view starts 10 px left of the bar).</summary>
+    private const double SceneCenterX = 200;
+
+    /// <summary>How close to the bar's ends a riding Mii goes.</summary>
+    private const double RideMargin = 40;
+
+    private LoadingScene? _scene;
+    private int? _forcedScene;
+
+    /// <summary>Names of the loading scenes (their animation folders), for the dev tools.</summary>
+    public static IReadOnlyList<string> LoadingSceneNames => LoadingScenes.Select(scene => scene.Performance.Idles[0]).ToList();
+
+    /// <summary>Shows loading scene <paramref name="index"/> instead of a random one (dev tools). Call before showing.</summary>
+    public ProgressWindow WithLoadingScene(int index)
+    {
+        _forcedScene = Math.Clamp(index, 0, LoadingScenes.Length - 1);
+        return this;
+    }
+
+    /// <summary>Picks a random scene, when there's a Mii to show and it can move (animations on, OpenGL working).</summary>
+    private void StartLoadingScene()
+    {
+        if (_scene is not null || MiiAnimatedView.RealtimeUnavailable)
+            return;
+
+        WiiManagement.MiiManagement.Domain.Mii.Mii? mii;
+        try
+        {
+            mii = ViewUtils.GetLayout().LoadingCompanionMii;
+        }
+        catch (InvalidOperationException)
+        {
+            mii = null;
+        }
+
+        if (mii is null)
+            return;
+
+        var scene = LoadingScenes[_forcedScene ?? Random.Shared.Next(LoadingScenes.Length)];
+        _scene = scene;
+
+        BarHost.Margin = new Thickness(0, 10 + scene.RoomAbove, 0, 0);
+        if (scene.BarWidth is { } barWidth)
+        {
+            ProgressBar.Width = barWidth;
+            ProgressBar.HorizontalAlignment = HorizontalAlignment.Left;
+        }
+
+        // The frame's margins keep it out of the bar's layout: it hangs over the bar without making the row taller.
+        var top = scene.Anchor - SceneAnchorRow;
+        var height = scene.BehindBar ? SceneAnchorRow - scene.Anchor + ProgressBar.Height : LoadingMii.Height;
+        MiiFrame.Height = height;
+        MiiFrame.Margin = new Thickness(-10, top, -10, ProgressBar.Height - top - height);
+        MiiFrame.ClipToBounds = scene.BehindBar;
+        MiiFrame.ZIndex = scene.BehindBar ? -1 : 1;
+        MiiFrame.IsVisible = true;
+        if (scene.Ride)
+        {
+            MiiFrame.RenderTransform = new TranslateTransform
+            {
+                Transitions = new Transitions
+                {
+                    new DoubleTransition
+                    {
+                        Property = TranslateTransform.XProperty,
+                        Duration = TimeSpan.FromMilliseconds(400),
+                        Easing = new CubicEaseOut(),
+                    },
+                },
+            };
+        }
+
+        RopeLayer.IsVisible = false;
+        // A still picture of the Mii would make no sense here: it only shows once it's live.
+        LoadingMii.LiveChanged += OnLoadingMiiLiveChanged;
+        LoadingMii.HeadMoved += OnLoadingMiiFrame;
+        LoadingMii.Mii = mii;
+        LoadingMii.Performance = scene.Performance;
+        UpdateLoadingScene();
+    }
+
+    private void OnLoadingMiiLiveChanged(bool live)
+    {
+        LoadingMii.Opacity = live ? 1 : 0;
+        if (!live)
+            RopeLayer.IsVisible = false;
+    }
+
+    private void OnLoadingMiiFrame(MiiHeadOnScreen? _)
+    {
+        if (_scene is { Rope: true })
+            UpdateRope();
+    }
+
+    private void UpdateLoadingScene()
+    {
+        if (_scene is not { } scene)
+            return;
+        if (scene.Ride && MiiFrame.RenderTransform is TranslateTransform ride)
+        {
+            var width = ProgressBar.Bounds.Width;
+            if (width > 0)
+            {
+                var x = Math.Clamp(FillEnd(width), RideMargin, width - RideMargin);
+                ride.X = x - SceneCenterX;
+            }
+        }
+
+        if (scene.Rope)
+            UpdateRope();
+    }
+
+    /// <summary>Where the fill ends (the middle of the bar while it's indeterminate).</summary>
+    private double FillEnd(double width)
+    {
+        if (ProgressBar.IsIndeterminate)
+            return width / 2;
+        var range = ProgressBar.Maximum - ProgressBar.Minimum;
+        return range <= 0 ? 0 : width * Math.Clamp((ProgressBar.Value - ProgressBar.Minimum) / range, 0, 1);
+    }
+
+    /// <summary>Ties the rope from the end of the fill to between the Mii's hands.</summary>
+    private void UpdateRope()
+    {
+        var width = ProgressBar.Bounds.Width;
+        if (
+            !LoadingMii.IsLive
+            || width <= 0
+            || LoadingMii.BoneOnScreen(MiiBone.HandL) is not { } left
+            || LoadingMii.BoneOnScreen(MiiBone.HandR) is not { } right
+            || LoadingMii.TranslatePoint((left + right) / 2, RopeLayer) is not { } hands
+        )
+        {
+            RopeLayer.IsVisible = false;
+            return;
+        }
+
+        // Indeterminate there's no fill end to pull: tie it to the end of the bar.
+        var start = ProgressBar.IsIndeterminate ? width : FillEnd(width);
+        Rope.StartPoint = new Point(start, ProgressBar.Height / 2);
+        Rope.EndPoint = hands;
+        RopeLayer.IsVisible = true;
+    }
+
+    #endregion
 }

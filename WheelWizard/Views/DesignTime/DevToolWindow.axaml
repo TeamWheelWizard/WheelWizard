@@ -65,6 +65,8 @@
                                        Click="TestProgressPopup_OnClick" />
                     <components:ActionButton Tone="Secondary" Text="message popups" HorizontalAlignment="Left" Margin="0,2"
                                        Click="TestMessagePopups_OnClick" />
+                    <components:ActionButton Tone="Secondary" Text="loading Miis" x:Name="LoadingMiisTest" HorizontalAlignment="Left" Margin="0,2"
+                                       Click="TestLoadingMiis_OnClick" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,0,4">
                     <components:ActionButton Tone="Secondary" Text="Yes No popup" x:Name="YesNoPopupButton" HorizontalAlignment="Left" Margin="0,2"

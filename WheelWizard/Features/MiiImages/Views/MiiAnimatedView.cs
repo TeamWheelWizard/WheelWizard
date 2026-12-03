@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using MiiAnim.Core.Animation;
+using MiiAnim.Core.Rig;
 using Testably.Abstractions.RandomSystem;
 using WheelWizard.MiiAnimations.Library;
 using WheelWizard.MiiAnimations.Playback;
@@ -35,6 +36,9 @@ public sealed class MiiAnimatedView : BaseMiiImage
 
     /// <summary>Once OpenGL failed for one view it will for all of them; don't make every Mii try again.</summary>
     private static bool _realtimeUnavailable;
+
+    /// <summary>Whether realtime Miis are known not to work here (OpenGL failed), so live Miis show as still pictures.</summary>
+    public static bool RealtimeUnavailable => _realtimeUnavailable;
 
     private readonly IMiiNativeRenderer _renderer;
     private readonly IMiiAnimationLibrary _library;
@@ -143,6 +147,20 @@ public sealed class MiiAnimatedView : BaseMiiImage
 
     /// <summary>See <see cref="MiiAnimatedImage.HeadMoved"/>.</summary>
     public event Action<MiiHeadOnScreen?>? HeadMoved;
+
+    /// <summary>See <see cref="MiiAnimatedImage.LiveChanged"/>.</summary>
+    public event Action<bool>? LiveChanged;
+
+    /// <summary>See <see cref="MiiAnimatedImage.IsLive"/>.</summary>
+    public bool IsLive => _live is not null;
+
+    /// <summary>See <see cref="MiiAnimatedImage.BoneOnScreen"/>.</summary>
+    public Point? BoneOnScreen(MiiBone bone)
+    {
+        if (_live is not { LastFrame.Pose.Visible: true } live || live.BoneOnStage(bone) is not { } stage)
+            return null;
+        return live.ProjectToScreen(stage) is { } point ? live.TranslatePoint(point, this) ?? point : null;
+    }
 
     /// <summary>See <see cref="MiiAnimatedImage.Play"/>.</summary>
     public void Play(IReadOnlyList<string> folders)
@@ -346,6 +364,7 @@ public sealed class MiiAnimatedView : BaseMiiImage
         _still.IsVisible = false;
         _still.Mii = null;
         _host.Children.Add(_live);
+        LiveChanged?.Invoke(true);
     }
 
     private void RemoveLive()
@@ -361,6 +380,7 @@ public sealed class MiiAnimatedView : BaseMiiImage
         _liveStudio = _shownStudio = null;
         _leaving = _waitingToShow = false;
         HeadMoved?.Invoke(null);
+        LiveChanged?.Invoke(false);
     }
 
     private void ShowStill()

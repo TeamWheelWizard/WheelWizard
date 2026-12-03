@@ -264,6 +264,7 @@ en:
     installed_version: 'Installed version: %{version}'
     launch_rr_on_startup: Automatically launches Retro Rewind when Wheel Wizard starts
     launch_with_dolphin: Will launch dolphins main window along with the game
+    loading_miis: Shows your Mii playing with the progress bar on loading popups
     must_set_game_path: You must select your Mario Kart Wii game file before you can
       start playing WiiCompiled
     must_set_paths: You must set these 3 paths before you can start playing Retro
@@ -501,6 +502,7 @@ en:
     installation_folder: Installation Folder
     launch_rr_on_startup: Launch Retro Rewind On Startup
     launch_with_dolphin: Launch Game With Dolphin Window
+    loading_miis: Loading Screen Miis
     make_primary: Make Primary
     mario_kart_game: Mario Kart Wii Game File
     open_config: Open Config Folder

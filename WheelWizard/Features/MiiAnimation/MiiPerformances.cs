@@ -37,4 +37,13 @@ public static class MiiPerformances
 
     /// <summary>A peeking Mii that's hovered: awake, both hands on the edge, looking around.</summary>
     public static readonly MiiPerformance PeekAwake = new("peek/awake") { Arrival = "peek/wake_up" };
+
+    // The loading popup (ProgressWindow), where a Mii plays with the progress bar. Each clip is framed for its own spot
+    // around the bar (see ProgressWindow), so these play one clip each, on a loop.
+    public static readonly MiiPerformance LoadingFeetUp = new("loading/feet_up");
+    public static readonly MiiPerformance LoadingDangle = new("loading/dangle");
+    public static readonly MiiPerformance LoadingRope = new("loading/rope");
+    public static readonly MiiPerformance LoadingTightrope = new("loading/tightrope");
+    public static readonly MiiPerformance LoadingPeek = new("loading/peek");
+    public static readonly MiiPerformance LoadingRide = new("loading/ride");
 }

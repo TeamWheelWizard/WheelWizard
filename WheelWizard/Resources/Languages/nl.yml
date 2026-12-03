@@ -160,6 +160,7 @@ nl:
     force_disable_wiimote: Deze instelling schakelt de Wii-afstandsbediening uit in
       het spel, maar niet in het Wii-menu.
     launch_with_dolphin: Opent het Dolphin-hoofdvenster met het spel erbij.
+    loading_miis: Laat je Mii spelen met de voortgangsbalk in laadvensters
     must_set_paths: Je moet deze 3 locaties instellen voordat je Retro Rewind kunt
       spelen.
     optional: Optioneel
@@ -288,6 +289,7 @@ nl:
     enable_animations: Animaties inschakelen
     force_disable_wiimote: Forceer uitschakelen Wii-afstandsbediening
     launch_with_dolphin: Start spel met Dolphin-venster
+    loading_miis: Mii's in laadschermen
     make_primary: Maak hoofdprofiel
     mario_kart_game: Mario Kart Wii-spelbestand
     open_config: Open config-map

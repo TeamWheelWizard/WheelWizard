@@ -55,7 +55,7 @@
                 </Border>
             </StackPanel>
             <StackPanel Spacing="4" Margin="0,0,0,7">
-                <Border Classes="SettingsBlockStyle SettingsRowStyle SettingsRowSingle">
+                <Border Classes="SettingsBlockStyle SettingsRowStyle SettingsRowTop">
                     <Grid ColumnDefinitions="*,Auto" MinHeight="40">
                         <StackPanel Grid.Column="0"
                                     Margin="0,0,16,0"
@@ -75,6 +75,30 @@
                                   HorizontalAlignment="Right"
                                   VerticalAlignment="Center"
                                   Click="EnableAnimations_OnClick" />
+                    </Grid>
+                </Border>
+                <Border Classes="SettingsBlockStyle SettingsRowStyle SettingsRowBottom">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="40">
+                        <StackPanel Grid.Column="0"
+                                    Margin="0,0,16,0"
+                                    Spacing="3"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center">
+                            <components1:FormFieldLabel Text="{loc:T option.loading_miis}" />
+                            <SelectableTextBlock Classes="TinyText"
+                                                 Text="{loc:T helper_text.loading_miis}"
+                                                 TextAlignment="Left"
+                                                 TextWrapping="Wrap" />
+                        </StackPanel>
+                        <!-- Loading Miis are animations: off (and greyed out) while animations are. -->
+                        <components1:ToggleCheckBox Grid.Column="1"
+                                  x:Name="LoadingMiis"
+                                  Variant="Switch"
+                                  IsChecked="True"
+                                  IsEnabled="{Binding #EnableAnimations.IsChecked}"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center"
+                                  Click="LoadingMiis_OnClick" />
                     </Grid>
                 </Border>
             </StackPanel>
