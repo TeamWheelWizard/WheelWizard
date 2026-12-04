@@ -46,7 +46,8 @@ public sealed class MiiRepositoryServiceTests
             _fileSystem,
             Substitute.For<IDolphinDiscoveryService>(),
             _recompPaths,
-            Substitute.For<ICustomDistributionPaths>()
+            Substitute.For<ICustomDistributionPaths>(),
+            System.TimeProvider.System
         );
         _repository = new MiiRepositoryServiceService(_fileSystem, _settings, _recompPaths, _dolphinPaths, _dolphinData);
     }

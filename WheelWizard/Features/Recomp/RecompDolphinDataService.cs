@@ -3,6 +3,7 @@ using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Discovery;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
+using WheelWizard.Shared.IO;
 
 namespace WheelWizard.Recomp;
 
@@ -20,17 +21,32 @@ public interface IRecompDolphinDataService
 
     string? SourceNandFolderPath { get; }
 
+    /// <summary>
+    /// Whether the user already decided where WiiCompiled's Wii data comes from, or WiiCompiled was set up here before
+    /// (its Config.toml, own NAND or Wheel Wizard's copy still exist). A missing or outdated setup host must not bring
+    /// the first-install question back: answering it again could point WiiCompiled at other data, so saves look gone.
+    /// </summary>
+    bool HasNandChoice { get; }
+
     string? FindCandidateUserFolder();
     OperationResult Link(string userFolderPath);
     void SetSharingEnabled(bool enabled);
     void SetCopyEnabled(bool enabled);
 
+    /// <summary>After an uninstall that removed WiiCompiled's data, the next install asks again.</summary>
+    void ForgetNandChoice();
+
+    /// <summary>
+    /// Copies Dolphin's NAND into Wheel Wizard's WiiCompiled copy. An existing copy holds WiiCompiled's own saves, so it
+    /// is never deleted: it is kept next to the new one as a timestamped backup, and put back if the copy fails.
+    /// </summary>
     OperationResult CopyNandForRecomp();
 
     /// <summary>
     /// Writes the NAND and Retro Rewind folders Wheel Wizard resolves today into the recomp's Config.toml.
     /// Both move (sharing toggles, a relocated data folder, the Retro Rewind migration), and the runtime only
     /// knows what this file says, so this runs before every launch as well as after each of those changes.
+    /// A value someone edited by hand is kept until Wheel Wizard's own answer changes (see the remarks there).
     /// </summary>
     OperationResult ApplyPathsToRecompConfig();
 }
@@ -41,12 +57,30 @@ public sealed class RecompDolphinDataService(
     IFileSystem fileSystem,
     IDolphinDiscoveryService dolphinDiscovery,
     IRecompPaths paths,
-    ICustomDistributionPaths distributionPaths
+    ICustomDistributionPaths distributionPaths,
+    TimeProvider time
 ) : IRecompDolphinDataService
 {
     public bool IsSharingEnabled => settings.Get<bool>(settings.RECOMP_USE_DOLPHIN_DATA);
 
     public bool CopyEnabled => settings.Get<bool>(settings.RECOMP_COPY_DOLPHIN_NAND);
+
+    public bool HasNandChoice => settings.Get<bool>(settings.RECOMP_NAND_CHOICE_MADE) || HasRecompData();
+
+    // Setups from before the choice was remembered: their data shows that WiiCompiled ran here with some choice.
+    private bool HasRecompData()
+    {
+        try
+        {
+            return fileSystem.File.Exists(paths.ConfigFilePath)
+                || fileSystem.Directory.Exists(paths.PrivateNandFolderPath)
+                || fileSystem.Directory.Exists(paths.NandCopyFolderPath);
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public string? LinkedUserFolderPath => ValidateUserFolder(settings.Get<string>(settings.USER_FOLDER_PATH));
 
@@ -101,13 +135,23 @@ public sealed class RecompDolphinDataService(
         if (!settings.Set(settings.USER_FOLDER_PATH, validated))
             return Fail("Wheel Wizard could not save the Dolphin user folder.");
 
-        settings.Set(settings.RECOMP_USE_DOLPHIN_DATA, true);
+        SetSharingEnabled(true);
         return Ok();
     }
 
-    public void SetSharingEnabled(bool enabled) => settings.Set(settings.RECOMP_USE_DOLPHIN_DATA, enabled);
+    public void SetSharingEnabled(bool enabled)
+    {
+        settings.Set(settings.RECOMP_USE_DOLPHIN_DATA, enabled);
+        settings.Set(settings.RECOMP_NAND_CHOICE_MADE, true);
+    }
 
-    public void SetCopyEnabled(bool enabled) => settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, enabled);
+    public void SetCopyEnabled(bool enabled)
+    {
+        settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, enabled);
+        settings.Set(settings.RECOMP_NAND_CHOICE_MADE, true);
+    }
+
+    public void ForgetNandChoice() => settings.Set(settings.RECOMP_NAND_CHOICE_MADE, false);
 
     public OperationResult CopyNandForRecomp()
     {
@@ -116,30 +160,52 @@ public sealed class RecompDolphinDataService(
             return Fail("No Dolphin Wii data folder was found to copy.");
 
         var destination = paths.NandCopyFolderPath;
+        string? backup = null;
         try
         {
-            if (fileSystem.Directory.Exists(destination))
-                fileSystem.Directory.Delete(destination, recursive: true);
+            backup = SetAsideExistingCopy(destination);
             CopyDirectory(source, destination);
         }
         catch (Exception)
         {
             // A half-written copy must not survive: NandFolderPath would hand the recomp a NAND with
-            // silently missing saves. Deleting it makes the failure loud and the state honest.
+            // silently missing saves. Only this attempt's own files are removed; the earlier copy comes back.
             try
             {
                 if (fileSystem.Directory.Exists(destination))
                     fileSystem.Directory.Delete(destination, recursive: true);
+                if (backup is not null && !fileSystem.Directory.Exists(destination))
+                    fileSystem.Directory.Move(backup, destination);
             }
             catch
             {
-                // The partial copy could not be removed either; the validation on read still guards it.
+                // The partial copy could not be removed either; the validation on read still guards it, and
+                // the earlier copy is still in its backup folder.
             }
 
             return Fail("Wheel Wizard could not copy the Dolphin Wii data folder.");
         }
 
         return Ok();
+    }
+
+    /// <summary>Moves a non-empty earlier copy to <c>Nand.backup-yyyyMMdd-HHmmss</c> next to it; returns where it went.</summary>
+    private string? SetAsideExistingCopy(string destination)
+    {
+        if (!fileSystem.Directory.Exists(destination))
+            return null;
+        if (!fileSystem.Directory.EnumerateFileSystemEntries(destination).Any())
+        {
+            fileSystem.Directory.Delete(destination);
+            return null;
+        }
+
+        var stamp = time.GetLocalNow().ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        var backup = $"{destination}.backup-{stamp}";
+        for (var attempt = 2; fileSystem.Directory.Exists(backup); attempt++)
+            backup = $"{destination}.backup-{stamp}-{attempt}";
+        fileSystem.Directory.Move(destination, backup);
+        return backup;
     }
 
     public OperationResult ApplyPathsToRecompConfig()
@@ -173,16 +239,37 @@ public sealed class RecompDolphinDataService(
         if (nandFolderPath is null && IsSharingEnabled)
             return Ok();
 
-        if (nandFolderPath is null)
+        // An absent key is the runtime's own NAND, which is what private mode without a copy means.
+        var desired = nandFolderPath ?? "";
+        var lastApplied = settings.Get<bool>(settings.RECOMP_NAND_ROOT_APPLIED)
+            ? settings.Get<string>(settings.RECOMP_APPLIED_NAND_ROOT)
+            : null;
+        var current = settings.Get<string>(settings.RECOMP_NAND_ROOT);
+        if (!ShouldWrite(current, desired, lastApplied))
         {
-            recompSettings.RemoveTomlSetting(paths.ConfigFilePath, "paths", "nand_root");
-            settings.Set(settings.RECOMP_NAND_ROOT, "", skipSave: true);
+            if (SamePath(current, desired))
+                RememberAppliedNandRoot(desired);
             return Ok();
         }
 
-        return ForceWrite(settings.RECOMP_NAND_ROOT, nandFolderPath)
-            ? Ok()
-            : Fail("Wheel Wizard could not save the Wii data folder to the WiiCompiled configuration.");
+        if (desired.Length == 0)
+        {
+            recompSettings.RemoveTomlSetting(paths.ConfigFilePath, "paths", "nand_root");
+            settings.Set(settings.RECOMP_NAND_ROOT, "", skipSave: true);
+        }
+        else if (!ForceWrite(settings.RECOMP_NAND_ROOT, desired))
+        {
+            return Fail("Wheel Wizard could not save the Wii data folder to the WiiCompiled configuration.");
+        }
+
+        RememberAppliedNandRoot(desired);
+        return Ok();
+    }
+
+    private void RememberAppliedNandRoot(string value)
+    {
+        settings.Set(settings.RECOMP_APPLIED_NAND_ROOT, value);
+        settings.Set(settings.RECOMP_NAND_ROOT_APPLIED, true);
     }
 
     private OperationResult ApplyRetroRewindRoot()
@@ -192,10 +279,37 @@ public sealed class RecompDolphinDataService(
         if (!fileSystem.Directory.Exists(retroRewindFolderPath))
             return Ok();
 
-        return ForceWrite(settings.RECOMP_RETRO_REWIND_ROOT, NormalizeFolder(retroRewindFolderPath))
-            ? Ok()
-            : Fail("Wheel Wizard could not save the Retro Rewind folder to the WiiCompiled configuration.");
+        var desired = NormalizeFolder(retroRewindFolderPath);
+        var lastApplied = settings.Get<string>(settings.RECOMP_APPLIED_RETRO_REWIND_ROOT) is { Length: > 0 } applied ? applied : null;
+        var current = settings.Get<string>(settings.RECOMP_RETRO_REWIND_ROOT);
+        var write = ShouldWrite(current, desired, lastApplied);
+        if (write && !ForceWrite(settings.RECOMP_RETRO_REWIND_ROOT, desired))
+            return Fail("Wheel Wizard could not save the Retro Rewind folder to the WiiCompiled configuration.");
+
+        // A hand-edited value that was kept leaves the record of Wheel Wizard's own last write as it was.
+        if (write || SamePath(current, desired))
+            settings.Set(settings.RECOMP_APPLIED_RETRO_REWIND_ROOT, desired);
+        return Ok();
     }
+
+    /// <summary>
+    /// Wheel Wizard owns these Config.toml keys, but people edit that file by hand too. A value is written when the key
+    /// is missing (a fresh or recreated Config.toml), the first time Wheel Wizard manages it, when it still holds what
+    /// Wheel Wizard wrote last time, or when Wheel Wizard's own answer changed since that write (a sharing toggle, a
+    /// moved Retro Rewind or data folder). A value that differs for none of these reasons was edited by hand and stays,
+    /// so an update or a launch never overwrites it; the next real change in Wheel Wizard does.
+    /// </summary>
+    private bool ShouldWrite(string current, string desired, string? lastApplied)
+    {
+        if (SamePath(current, desired))
+            return false;
+        if (current.Length == 0 || lastApplied is null)
+            return true;
+        return SamePath(current, lastApplied) || !SamePath(desired, lastApplied);
+    }
+
+    private bool SamePath(string first, string second) =>
+        first.Length == 0 || second.Length == 0 ? first.Length == second.Length : fileSystem.Path.PathsEqual(first, second);
 
     // A trailing separator is dropped, but a drive or filesystem root keeps its own ("C:\" is not the drive-relative "C:").
     private string NormalizeFolder(string folderPath) =>

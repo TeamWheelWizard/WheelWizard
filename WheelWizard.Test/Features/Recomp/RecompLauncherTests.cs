@@ -92,6 +92,24 @@ public class RecompLauncherTests
     }
 
     [Fact]
+    public async Task Reinstall_WithTheSetupHostMissing_KeepsTheEarlierDataChoice()
+    {
+        // The setup host is gone (an update or a cleanup removed it), but the user chose before: never ask again, since
+        // answering "no" would switch WiiCompiled to its own empty NAND and the saves would look wiped.
+        using var fixture = new Fixture();
+        fixture.Install.IsInstalled.Returns(false);
+        fixture.Nand.HasNandChoice.Returns(true);
+        fixture.Nand.SourceNandFolderPath.Returns("dolphin/Wii");
+
+        Assert.True((await fixture.Launcher.Install()).IsSuccess);
+
+        await fixture.Presentation.DidNotReceive().ConfirmUseDolphinDataAsync();
+        fixture.Nand.DidNotReceive().SetSharingEnabled(Arg.Any<bool>());
+        fixture.Nand.DidNotReceive().SetCopyEnabled(Arg.Any<bool>());
+        fixture.Nand.DidNotReceive().CopyNandForRecomp();
+    }
+
+    [Fact]
     public async Task SuccessfulNandCopy_IsEnabledBeforeApplyingInstalledConfiguration()
     {
         using var fixture = new Fixture();

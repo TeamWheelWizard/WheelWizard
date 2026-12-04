@@ -558,7 +558,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
             return;
         }
 
-        await ApplyNandChoiceAsync(RecompNandChoice.Private);
+        await ApplyNandChoiceAsync(_onboarding.ApplyDefaultNandChoiceAsync);
     }
 
     #endregion
@@ -571,14 +571,16 @@ public partial class OnboardingPage : UserControl, IBlockingPage
 
     private void NandFresh_OnClick(object? sender, RoutedEventArgs e) => _ = ApplyNandChoiceAsync(RecompNandChoice.Private);
 
-    private async Task ApplyNandChoiceAsync(RecompNandChoice choice)
+    private Task ApplyNandChoiceAsync(RecompNandChoice choice) => ApplyNandChoiceAsync(() => _onboarding.ApplyNandChoiceAsync(choice));
+
+    private async Task ApplyNandChoiceAsync(Func<Task<OperationResult>> apply)
     {
         if (_busy)
             return;
         SetBusy(true);
         try
         {
-            var result = await _onboarding.ApplyNandChoiceAsync(choice);
+            var result = await apply();
             if (result.IsFailure)
             {
                 NandErrorText.Text = result.Error.Message;
