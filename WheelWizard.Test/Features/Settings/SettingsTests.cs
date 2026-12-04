@@ -230,6 +230,40 @@ public class SettingsManagerTests
         dolphinManager.Received(1).LoadSettings(fs.Path.Combine(userFolder, "Config"));
     }
 
+    [Theory]
+    [InlineData("WirelessMac = ", "02:01:02:03:04:05")]
+    [InlineData("WirelessMac = 00:17:ab", "02:01:02:03:04:05")]
+    [InlineData("WirelessMac = zz:17:AB:00:00:01", "02:01:02:03:04:05")]
+    [InlineData("WirelessMac = 00:17:ab:5c:0d:9e", "00:17:ab:5c:0d:9e")]
+    public void MacAddress_FallsBackToDefaultWithoutRewritingDolphin_WhenIniValueIsBlankOrMalformed(string line, string expected)
+    {
+        var fs = new MockFileSystem();
+        var userFolder = fs.Path.GetFullPath("/mac-dolphin-user");
+        var iniPath = fs.Path.Combine(userFolder, "Config", "Dolphin.ini");
+        fs.Directory.CreateDirectory(fs.Path.GetDirectoryName(iniPath)!);
+        fs.File.WriteAllLines(iniPath, ["[General]", line]);
+        var configPath = fs.Path.Combine(SettingsTestUtils.CreateApplicationDataLocation().DirectoryPath, "config.json");
+        fs.Directory.CreateDirectory(fs.Path.GetDirectoryName(configPath)!);
+        fs.File.WriteAllText(configPath, System.Text.Json.JsonSerializer.Serialize(new { UserFolderPath = userFolder }));
+        using var manager = new SettingsManager(
+            new WhWzSettingManager(Substitute.For<ILogger<WhWzSettingManager>>(), fs),
+            new DolphinSettingManager(fs),
+            Substitute.For<IRecompSettingManager>(),
+            fs,
+            SettingsTestUtils.CreateSettingsSignalBus(),
+            new DolphinPathResolver(fs, new RuntimeEnvironment()),
+            SettingsTestUtils.CreateApplicationDataLocation(),
+            SettingsTestUtils.CreateRecompPaths(),
+            new RuntimeEnvironment(),
+            Substitute.For<IUnixCommandService>()
+        );
+
+        manager.LoadSettings();
+
+        Assert.Equal(expected, manager.Get<string>(manager.MACADDRESS));
+        Assert.Equal(["[General]", line], fs.File.ReadAllLines(iniPath));
+    }
+
     private static SettingsManager CreateManager(
         IFileSystem fileSystem,
         out IWhWzSettingManager whWzSettingManager,
