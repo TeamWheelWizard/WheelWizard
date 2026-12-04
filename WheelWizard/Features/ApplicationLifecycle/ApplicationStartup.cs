@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WheelWizard.ApplicationIntegration;
 using WheelWizard.AutoUpdating;
 using WheelWizard.GameBanana.InstallRequests;
 using WheelWizard.Launching;
@@ -21,6 +22,7 @@ public sealed class ApplicationStartup(
     IApplicationLiveUpdates liveUpdates,
     ISettingsManager settings,
     ILauncherProvider launchers,
+    IDiscordInviteLauncher discordInvites,
     ILogger<ApplicationStartup> logger
 ) : IApplicationStartup
 {
@@ -52,7 +54,17 @@ public sealed class ApplicationStartup(
             liveUpdates.Start();
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (options.LaunchRetroRewind || (!openedProtocol && settings.Get<bool>(settings.LAUNCH_RR_ON_STARTUP)))
+            if (options.AcceptDiscordInvite)
+            {
+                var result = await discordInvites.LaunchAsync().WaitAsync(cancellationToken);
+                if (result.IsFailure)
+                    logger.LogWarning(
+                        result.Error.Exception,
+                        "Failed to launch Retro Rewind for a Discord invite: {Message}",
+                        result.Error.Message
+                    );
+            }
+            else if (options.LaunchRetroRewind || (!openedProtocol && settings.Get<bool>(settings.LAUNCH_RR_ON_STARTUP)))
             {
                 var result = await launchers.GetActiveLauncher().Launch().WaitAsync(cancellationToken);
                 if (result.IsFailure)

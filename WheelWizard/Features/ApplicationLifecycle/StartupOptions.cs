@@ -1,6 +1,8 @@
+using WheelWizard.ApplicationIntegration;
+
 namespace WheelWizard.ApplicationLifecycle;
 
-public sealed record StartupOptions(string? ProtocolArgument, bool LaunchRetroRewind)
+public sealed record StartupOptions(string? ProtocolArgument, bool LaunchRetroRewind, bool AcceptDiscordInvite = false)
 {
     public static StartupOptions Parse(IReadOnlyList<string> arguments)
     {
@@ -22,6 +24,7 @@ public sealed record StartupOptions(string? ProtocolArgument, bool LaunchRetroRe
 
             launch |= target?.ToLowerInvariant() is "rr" or "retrorewind" or "retro-rewind";
         }
-        return new StartupOptions(protocol, launch);
+        var discordInvite = arguments.Any(DiscordInviteLauncher.IsLaunchArgument);
+        return new StartupOptions(protocol, launch, discordInvite);
     }
 }
