@@ -77,20 +77,29 @@ public sealed class ApplicationStartup(
         }
     }
 
-    // Launching straight away would skip a pending update, so the player would start an outdated build every
-    // time one drops. Staying on Home instead leaves its Update button one click away (#543).
+    // An outdated Retro Rewind gets updated first, so players never start an old build when an update drops (#543).
+    // Wheel Wizard's own update prompt has already been answered by the time this runs.
     private async Task LaunchOnStartupAsync(CancellationToken cancellationToken)
     {
-        if (updates.IsUpdateAvailable)
-        {
-            logger.LogInformation("Skipping the startup launch because a Wheel Wizard update is available.");
-            return;
-        }
-
         var launcher = launchers.GetActiveLauncher();
         var status = await launcher.GetCurrentStatus().WaitAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        if (status is not (WheelWizardStatus.Ready or WheelWizardStatus.NoServerButInstalled))
+        if (status is WheelWizardStatus.OutOfDate)
+        {
+            var update = await launcher.Update().WaitAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (update.IsFailure)
+            {
+                logger.LogError(
+                    update.Error.Exception,
+                    "Failed to update {Game} before the startup launch: {Message}",
+                    launcher.GameTitle,
+                    update.Error.Message
+                );
+                return;
+            }
+        }
+        else if (status is not (WheelWizardStatus.Ready or WheelWizardStatus.NoServerButInstalled))
         {
             logger.LogInformation(
                 "Skipping the startup launch because {Game} is not ready to play ({Status}).",

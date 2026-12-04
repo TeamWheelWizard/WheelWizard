@@ -70,7 +70,6 @@ public class ApplicationStartupTests
     [Theory]
     [InlineData(WheelWizardStatus.Ready, true)]
     [InlineData(WheelWizardStatus.NoServerButInstalled, true)]
-    [InlineData(WheelWizardStatus.OutOfDate, false)]
     [InlineData(WheelWizardStatus.NotInstalled, false)]
     [InlineData(WheelWizardStatus.ConfigNotFinished, false)]
     [InlineData(WheelWizardStatus.NoServer, false)]
@@ -82,19 +81,49 @@ public class ApplicationStartupTests
 
         await fixture.Startup.RunAsync(new StartupOptions(null, false));
 
+        await fixture.Launch.DidNotReceive().Update();
         await fixture.Launch.Received(expected ? 1 : 0).Launch();
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task StartupLaunch_WaitsWhileAWheelWizardUpdateIsAvailable(bool cli)
+    public async Task StartupLaunch_UpdatesAnOutdatedGameFirstThenLaunches(bool cli)
     {
         var fixture = new Fixture();
         fixture.Settings.Get<bool>(fixture.Settings.LAUNCH_RR_ON_STARTUP).Returns(!cli);
-        fixture.Updates.IsUpdateAvailable.Returns(true);
+        fixture.Launch.GetCurrentStatus().Returns(WheelWizardStatus.OutOfDate);
+        var updated = false;
+        fixture
+            .Launch.Update()
+            .Returns(_ =>
+            {
+                updated = true;
+                return Ok();
+            });
+        fixture
+            .Launch.Launch()
+            .Returns(_ =>
+            {
+                Assert.True(updated);
+                return Ok();
+            });
 
         await fixture.Startup.RunAsync(new StartupOptions(null, cli));
+
+        await fixture.Launch.Received(1).Update();
+        await fixture.Launch.Received(1).Launch();
+    }
+
+    [Fact]
+    public async Task StartupLaunch_DoesNotLaunchWhenTheUpdateFails()
+    {
+        var fixture = new Fixture();
+        fixture.Settings.Get<bool>(fixture.Settings.LAUNCH_RR_ON_STARTUP).Returns(true);
+        fixture.Launch.GetCurrentStatus().Returns(WheelWizardStatus.OutOfDate);
+        fixture.Launch.Update().Returns(Fail("download failed"));
+
+        await fixture.Startup.RunAsync(new StartupOptions(null, false));
 
         await fixture.Launch.DidNotReceive().Launch();
     }
