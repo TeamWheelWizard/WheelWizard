@@ -69,23 +69,12 @@ public static class MiiExtensions
             return true;
 
         // But it can also be global if the mac address is not the same as your own address
-        var macParts = localMacAddress?.Split(':');
-        if (macParts is not { Length: 6 })
+        if (!MacAddress.TryParse(localMacAddress, out var mac))
             return false;
-        var macBytes = new byte[6];
-        for (var i = 0; i < 6; i++)
-            if (
-                !byte.TryParse(
-                    macParts[i],
-                    System.Globalization.NumberStyles.HexNumber,
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    out macBytes[i]
-                )
-            )
-                return false;
-        var systemId0 = (byte)((macBytes[0] + macBytes[1] + macBytes[2]) & 0xFF);
-        return (
-            self.SystemId0 != systemId0 || self.SystemId1 != macBytes[3] || self.SystemId2 != macBytes[4] || self.SystemId3 != macBytes[5]
-        );
+        var systemId = MacAddress.ToMiiSystemId(mac);
+        return self.SystemId0 != systemId[0]
+            || self.SystemId1 != systemId[1]
+            || self.SystemId2 != systemId[2]
+            || self.SystemId3 != systemId[3];
     }
 }

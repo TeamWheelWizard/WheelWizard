@@ -8,6 +8,7 @@ using WheelWizard.Settings.Types;
 using WheelWizard.Shared.IO;
 using WheelWizard.Shared.Platform;
 using WheelWizard.Shared.Processes;
+using WheelWizard.WiiManagement;
 
 namespace WheelWizard.Settings;
 
@@ -245,7 +246,7 @@ public class SettingsManager : ISettingsManager, IDisposable
         );
 
         // Readonly settings
-        MACADDRESS = RegisterDolphin(("Dolphin.ini", "General", "WirelessMac"), "02:01:02:03:04:05", SettingValues.IsValidMacAddress);
+        MACADDRESS = RegisterDolphin(("Dolphin.ini", "General", "WirelessMac"), "02:01:02:03:04:05", MacAddress.IsValid);
         #endregion
 
         #region Recomp settings
