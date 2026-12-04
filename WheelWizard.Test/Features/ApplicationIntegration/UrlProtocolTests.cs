@@ -74,7 +74,7 @@ public class UrlProtocolTests
         var environment = Substitute.For<IRuntimeEnvironment>();
         environment.IsWindows.Returns(true);
         var store = Substitute.For<IUrlProtocolRegistrationStore>();
-        store.Read("wheelwizard").Returns(new UrlProtocolRegistrationState("\"c:\\APP.exe\" \"%1\"", true));
+        store.Read(Arg.Any<string>()).Returns(new UrlProtocolRegistrationState("\"c:\\APP.exe\" \"%1\"", true));
         var registration = new UrlProtocolRegistration(store, environment);
         Assert.True(registration.EnsureRegistered(@"C:\app.exe").IsSuccess);
         store.DidNotReceiveWithAnyArgs().Write(default!, default!);
@@ -82,6 +82,20 @@ public class UrlProtocolTests
         environment.IsWindows.Returns(false);
         Assert.True(registration.EnsureRegistered(null).IsSuccess);
         Assert.Empty(store.ReceivedCalls());
+    }
+
+    [Fact]
+    public void Registration_AlsoRegistersTheDiscordInviteLaunchProtocol()
+    {
+        var environment = Substitute.For<IRuntimeEnvironment>();
+        environment.IsWindows.Returns(true);
+        var store = Substitute.For<IUrlProtocolRegistrationStore>();
+        store.Read("wheelwizard").Returns(new UrlProtocolRegistrationState("\"C:\\app.exe\" \"%1\"", true));
+
+        Assert.True(new UrlProtocolRegistration(store, environment).EnsureRegistered(@"C:\app.exe").IsSuccess);
+
+        store.DidNotReceive().Write("wheelwizard", Arg.Any<string>());
+        store.Received(1).Write("discord-1471316950004006963", "\"C:\\app.exe\" \"%1\"");
     }
 
     [Fact]

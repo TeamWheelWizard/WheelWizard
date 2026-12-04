@@ -413,6 +413,10 @@ en:
       title: Cannot view this mod.
     could_not_convert_mod:
       title: Could not convert mod
+    discord_invite_needs_wiicompiled:
+      extra: Discord invites to Retro Rewind rooms only work with WiiCompiled. Turn on
+        WiiCompiled in Wheel Wizard's settings to accept them.
+      title: Discord invites need WiiCompiled
     dolphin_not_found:
       extra: Dolphin Emulator folder not automatically found. Please try and find
         the folder manually, click 'help' for more information.

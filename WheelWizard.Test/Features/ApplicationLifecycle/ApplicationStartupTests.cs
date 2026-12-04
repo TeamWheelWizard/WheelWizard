@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using WheelWizard.ApplicationIntegration;
 using WheelWizard.ApplicationLifecycle;
 using WheelWizard.AutoUpdating;
 using WheelWizard.GameBanana.InstallRequests;
@@ -23,6 +24,29 @@ public class ApplicationStartupTests
         Assert.True(StartupOptions.Parse(["--launch= RR "]).LaunchRetroRewind);
         Assert.False(StartupOptions.Parse(["--launch"]).LaunchRetroRewind);
         Assert.False(StartupOptions.Parse(["--launch=unknown"]).LaunchRetroRewind);
+    }
+
+    [Fact]
+    public void Options_RecognizeTheDiscordInviteLaunchProtocol()
+    {
+        var options = StartupOptions.Parse(["discord-1471316950004006963://"]);
+        Assert.True(options.AcceptDiscordInvite);
+        Assert.Null(options.ProtocolArgument);
+        Assert.False(options.LaunchRetroRewind);
+        Assert.False(StartupOptions.Parse(["discord-123://"]).AcceptDiscordInvite);
+        Assert.False(StartupOptions.Parse(["wheelwizard://123"]).AcceptDiscordInvite);
+    }
+
+    [Fact]
+    public async Task DiscordInvite_LaunchesThroughTheInviteLauncherInsteadOfTheSavedPreference()
+    {
+        var fixture = new Fixture();
+        fixture.Settings.Get<bool>(fixture.Settings.LAUNCH_RR_ON_STARTUP).Returns(true);
+        await fixture.Startup.RunAsync(new StartupOptions(null, false, AcceptDiscordInvite: true));
+
+        await fixture.DiscordInvites.Received(1).LaunchAsync();
+        fixture.Launchers.DidNotReceive().GetActiveLauncher();
+        await fixture.Requests.DidNotReceiveWithAnyArgs().HandleAsync(default!);
     }
 
     [Theory]
@@ -151,6 +175,7 @@ public class ApplicationStartupTests
         public ISettingsManager Settings { get; } = Substitute.For<ISettingsManager>();
         public ILauncherProvider Launchers { get; } = Substitute.For<ILauncherProvider>();
         public ILauncher Launch { get; } = Substitute.For<ILauncher>();
+        public IDiscordInviteLauncher DiscordInvites { get; } = Substitute.For<IDiscordInviteLauncher>();
         public ApplicationStartup Startup { get; }
 
         public Fixture()
@@ -160,6 +185,7 @@ public class ApplicationStartupTests
             Badges.LoadBadgesAsync().Returns(Ok());
             Launchers.GetActiveLauncher().Returns(Launch);
             Launch.Launch().Returns(Ok());
+            DiscordInvites.LaunchAsync().Returns(Ok());
             Startup = new ApplicationStartup(
                 Mods,
                 Requests,
@@ -168,6 +194,7 @@ public class ApplicationStartupTests
                 Live,
                 Settings,
                 Launchers,
+                DiscordInvites,
                 NullLogger<ApplicationStartup>.Instance
             );
         }

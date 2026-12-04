@@ -19,6 +19,9 @@ public sealed class UrlProtocolRegistration(IUrlProtocolRegistrationStore store,
 {
     public const string Scheme = "wheelwizard";
 
+    /// <summary>Wheel Wizard's own links, and the protocol Discord opens to start Retro Rewind for an accepted invite.</summary>
+    public static readonly IReadOnlyList<string> Schemes = [Scheme, DiscordInviteLauncher.Scheme];
+
     public OperationResult EnsureRegistered(string? executablePath)
     {
         if (!environment.IsWindows)
@@ -30,10 +33,13 @@ public sealed class UrlProtocolRegistration(IUrlProtocolRegistrationStore store,
             () =>
             {
                 var command = $"\"{executablePath}\" \"%1\"";
-                var current = store.Read(Scheme);
-                if (current?.HasUrlMarker == true && string.Equals(current.Command, command, StringComparison.OrdinalIgnoreCase))
-                    return;
-                store.Write(Scheme, command);
+                foreach (var scheme in Schemes)
+                {
+                    var current = store.Read(scheme);
+                    if (current?.HasUrlMarker == true && string.Equals(current.Command, command, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    store.Write(scheme, command);
+                }
             },
             "Failed to register the Wheel Wizard URL protocol."
         );
