@@ -63,9 +63,22 @@ public sealed class RetroRewindMigrationService(
         }
 
         var source = paths.LegacyRootFolderPath!;
+        // A Load folder inside the data folder (or the other way round): setting the managed folder aside or deleting
+        // the source would take the other one with it. The legacy install simply stays where it is.
+        if (fileSystem.Path.IsDescendantPath(source, destination) || fileSystem.Path.IsDescendantPath(destination, source))
+        {
+            logger.LogWarning(
+                "Retro Rewind at {Source} and the managed folder {Destination} contain each other; leaving it in place",
+                source,
+                destination
+            );
+            return RetroRewindMigrationOutcome.Failed;
+        }
+
+        string? backup = null;
         try
         {
-            SetAsideExistingManagedInstall(destination);
+            backup = SetAsideExistingManagedInstall(destination);
 
             var parent = fileSystem.Path.GetDirectoryName(destination);
             if (!string.IsNullOrEmpty(parent))
@@ -75,6 +88,7 @@ public sealed class RetroRewindMigrationService(
             {
                 fileSystem.File.WriteAllText(paths.MigratedMarkerFilePath, source);
                 logger.LogInformation("Moved Retro Rewind from {Source} to {Destination}", source, destination);
+                CarryOverSaves(backup, destination);
                 return RetroRewindMigrationOutcome.Moved;
             }
 
@@ -82,6 +96,7 @@ public sealed class RetroRewindMigrationService(
             if (!HasRoomFor(source, parent ?? destination))
             {
                 logger.LogWarning("Not enough free space to move Retro Rewind from {Source}; checking again next start", source);
+                PutBackSetAsideInstall(backup, destination);
                 return RetroRewindMigrationOutcome.Deferred;
             }
 
@@ -92,6 +107,7 @@ public sealed class RetroRewindMigrationService(
             {
                 TryDelete(staging);
                 logger.LogError(result.Exception, "Moving Retro Rewind failed: {Message}", result.ErrorMessage);
+                PutBackSetAsideInstall(backup, destination);
                 return RetroRewindMigrationOutcome.Failed;
             }
 
@@ -103,12 +119,14 @@ public sealed class RetroRewindMigrationService(
             // The copy is complete and verified; the marker keeps a leftover from ever being picked again.
             if (!TryDelete(source))
                 logger.LogWarning("Moved Retro Rewind, but the old folder {Source} could not be removed", source);
+            CarryOverSaves(backup, destination);
             return RetroRewindMigrationOutcome.Moved;
         }
         catch (Exception exception)
         {
             TryDelete(staging);
             logger.LogError(exception, "Moving Retro Rewind from {Source} failed", source);
+            PutBackSetAsideInstall(backup, destination);
             return RetroRewindMigrationOutcome.Failed;
         }
     }
@@ -136,19 +154,68 @@ public sealed class RetroRewindMigrationService(
     /// A WiiCompiled-only install may already sit in the managed folder. The legacy install is the one Wheel
     /// Wizard has been using, so it wins; the other one is kept next to it instead of being deleted.
     /// </summary>
-    private void SetAsideExistingManagedInstall(string destination)
+    private string? SetAsideExistingManagedInstall(string destination)
     {
         if (!fileSystem.Directory.Exists(destination))
-            return;
+            return null;
         if (!fileSystem.Directory.EnumerateFileSystemEntries(destination).Any())
         {
             fileSystem.Directory.Delete(destination);
-            return;
+            return null;
         }
 
         var backup = $"{destination}.old-{time.GetLocalNow():yyyyMMdd-HHmmss}";
         fileSystem.Directory.Move(destination, backup);
         logger.LogInformation("Kept the existing managed Retro Rewind as {Backup}", backup);
+        return backup;
+    }
+
+    /// <summary>A move that did not happen leaves the managed folder as it found it, so the next try sets it aside again.</summary>
+    private void PutBackSetAsideInstall(string? backup, string destination)
+    {
+        if (backup is null)
+            return;
+        try
+        {
+            if (!fileSystem.Directory.Exists(destination) && fileSystem.Directory.Exists(backup))
+                fileSystem.Directory.Move(backup, destination);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not put the managed Retro Rewind back from {Backup}", backup);
+        }
+    }
+
+    /// <summary>
+    /// Saves that only the set-aside install has (a WiiCompiled-only setup that played there) are copied into the
+    /// moved install. A save the moved install already has is never overwritten; the backup keeps both either way.
+    /// </summary>
+    private void CarryOverSaves(string? backup, string destination)
+    {
+        if (backup is null)
+            return;
+        try
+        {
+            var backupSaves = fileSystem.Path.Combine(backup, "riivolution", "save");
+            if (!fileSystem.Directory.Exists(backupSaves))
+                return;
+
+            var destinationSaves = fileSystem.Path.Combine(destination, "riivolution", "save");
+            foreach (var file in fileSystem.Directory.GetFiles(backupSaves, "*", SearchOption.AllDirectories))
+            {
+                var target = fileSystem.Path.Combine(destinationSaves, fileSystem.Path.GetRelativePath(backupSaves, file));
+                if (fileSystem.File.Exists(target))
+                    continue;
+                fileSystem.Directory.CreateDirectory(fileSystem.Path.GetDirectoryName(target)!);
+                fileSystem.File.Copy(file, target, overwrite: false);
+                logger.LogInformation("Carried the save {File} over from {Backup}", file, backup);
+            }
+        }
+        catch (Exception exception)
+        {
+            // The backup still holds every save; this only spares the user from finding it there.
+            logger.LogWarning(exception, "Could not carry saves over from {Backup}", backup);
+        }
     }
 
     private bool HasRoomFor(string source, string destinationFolder)

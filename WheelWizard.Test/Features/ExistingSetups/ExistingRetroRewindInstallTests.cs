@@ -265,7 +265,7 @@ public class ExistingRetroRewindInstallTests
 
         Assert.Equal(install.ManagedRoot, session.Paths.RootFolderPath);
         Assert.Null(session.InstalledRetroRewindVersion());
-        Assert.Empty(install.Snapshot(install.ManagedRoot).Keys.Where(key => key != CustomDistributionPaths.MigratedMarkerFileName));
+        Assert.All(install.Snapshot(install.ManagedRoot).Keys, key => Assert.Equal(CustomDistributionPaths.MigratedMarkerFileName, key));
         AssertUserSettingsUntouched(session);
         Assert.False(session.Onboarding.IsRequired);
     }

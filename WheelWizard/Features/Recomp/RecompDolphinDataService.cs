@@ -144,7 +144,7 @@ public sealed class RecompDolphinDataService(
 
     public OperationResult ApplyPathsToRecompConfig()
     {
-        var nandFolderPath = NandFolderPath?.TrimEnd('\\', '/');
+        var nandFolderPath = NandFolderPath is { } nand ? NormalizeFolder(nand) : null;
         try
         {
             // The backend owns creating Config.toml, so reread first: right after an install the
@@ -192,10 +192,14 @@ public sealed class RecompDolphinDataService(
         if (!fileSystem.Directory.Exists(retroRewindFolderPath))
             return Ok();
 
-        return ForceWrite(settings.RECOMP_RETRO_REWIND_ROOT, fileSystem.Path.GetFullPath(retroRewindFolderPath).TrimEnd('\\', '/'))
+        return ForceWrite(settings.RECOMP_RETRO_REWIND_ROOT, NormalizeFolder(retroRewindFolderPath))
             ? Ok()
             : Fail("Wheel Wizard could not save the Retro Rewind folder to the WiiCompiled configuration.");
     }
+
+    // A trailing separator is dropped, but a drive or filesystem root keeps its own ("C:\" is not the drive-relative "C:").
+    private string NormalizeFolder(string folderPath) =>
+        fileSystem.Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(folderPath));
 
     // Reset before assigning so the write happens even when this process already holds the
     // same value in memory - a reinstall recreates Config.toml without the key, and only

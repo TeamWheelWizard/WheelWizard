@@ -142,6 +142,96 @@ public class RetroRewindMigrationServiceTests
         Assert.Equal([@"C:\launcher-data\RetroRewind"], fixture.Fs.Directory.GetDirectories(@"C:\launcher-data"));
     }
 
+    [Fact]
+    public void Migrate_CarriesOverASaveOnlyTheSetAsideInstallHas_WithoutOverwritingAny()
+    {
+        // A WiiCompiled-only setup played in the managed folder; the older Dolphin install has a save for another region only.
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory($"{Legacy}/RetroRewind6");
+        fixture.Fs.Directory.CreateDirectory($"{Legacy}/riivolution/save/RetroWFC/RMCE");
+        fixture.Fs.File.WriteAllText($"{Legacy}/riivolution/save/RetroWFC/RMCE/rksys.dat", "dolphin-usa");
+        fixture.Fs.Directory.CreateDirectory($"{Managed}/riivolution/save/RetroWFC/RMCP");
+        fixture.Fs.File.WriteAllText($"{Managed}/riivolution/save/RetroWFC/RMCP/rksys.dat", "wiicompiled-pal");
+        fixture.Fs.Directory.CreateDirectory($"{Managed}/riivolution/save/RetroWFC/RMCE");
+        fixture.Fs.File.WriteAllText($"{Managed}/riivolution/save/RetroWFC/RMCE/rksys.dat", "wiicompiled-usa");
+
+        Assert.Equal(RetroRewindMigrationOutcome.Moved, fixture.Service.Migrate().Value);
+
+        Assert.Equal("wiicompiled-pal", fixture.Fs.File.ReadAllText($"{Managed}/riivolution/save/RetroWFC/RMCP/rksys.dat"));
+        // The active install's own save wins; the other one stays in the backup.
+        Assert.Equal("dolphin-usa", fixture.Fs.File.ReadAllText($"{Managed}/riivolution/save/RetroWFC/RMCE/rksys.dat"));
+        var backup = Assert.Single(fixture.Fs.Directory.GetDirectories("/launcher-data", "RetroRewind.old-*"));
+        Assert.Equal("wiicompiled-usa", fixture.Fs.File.ReadAllText($"{backup}/riivolution/save/RetroWFC/RMCE/rksys.dat"));
+        Assert.Equal("wiicompiled-pal", fixture.Fs.File.ReadAllText($"{backup}/riivolution/save/RetroWFC/RMCP/rksys.dat"));
+    }
+
+    [Fact]
+    public void Migrate_LeavesNestedFolders_Alone()
+    {
+        // A custom Load folder inside the data folder: setting the managed folder aside would drag the legacy one along.
+        const string load = "/launcher-data/RetroRewind/Load";
+        var fixture = new Fixture(loadFolder: load);
+        fixture.Fs.Directory.CreateDirectory($"{load}/Riivolution/WheelWizard/riivolution/save/RetroWFC/RMCP");
+        fixture.Fs.File.WriteAllText($"{load}/Riivolution/WheelWizard/riivolution/save/RetroWFC/RMCP/rksys.dat", "save");
+
+        Assert.Equal(RetroRewindMigrationOutcome.Failed, fixture.Service.Migrate().Value);
+
+        Assert.Equal("save", fixture.Fs.File.ReadAllText($"{load}/Riivolution/WheelWizard/riivolution/save/RetroWFC/RMCP/rksys.dat"));
+        Assert.Equal($"{load}/Riivolution/WheelWizard", fixture.Paths.RootFolderPath);
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/launcher-data", "RetroRewind.old-*"));
+    }
+
+    [Fact]
+    public void Migrate_PutsTheSetAsideInstallBack_WhenTheCopyFails()
+    {
+        var fixture = CrossDriveFixture.Create();
+        fixture.Fs.Directory.CreateDirectory(@"D:\dolphin-user\Load\Riivolution\WheelWizard\riivolution\save");
+        fixture.Fs.File.WriteAllText(@"D:\dolphin-user\Load\Riivolution\WheelWizard\riivolution\save\rksys.dat", "dolphin");
+        fixture.Fs.Directory.CreateDirectory(@"C:\launcher-data\RetroRewind\riivolution\save");
+        fixture.Fs.File.WriteAllText(@"C:\launcher-data\RetroRewind\riivolution\save\rksys.dat", "wiicompiled");
+        using (
+            fixture.Fs.Intercept.Event(
+                _ => throw new IOException("The device is not ready."),
+                change =>
+                    change.ChangeType == WatcherChangeTypes.Changed
+                    && change.FileSystemType == FileSystemTypes.File
+                    && change.Path.Contains(".migrating", StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            Assert.Equal(RetroRewindMigrationOutcome.Failed, fixture.Service.Migrate().Value);
+        }
+
+        Assert.Equal("dolphin", fixture.Fs.File.ReadAllText(@"D:\dolphin-user\Load\Riivolution\WheelWizard\riivolution\save\rksys.dat"));
+        Assert.Equal("wiicompiled", fixture.Fs.File.ReadAllText(@"C:\launcher-data\RetroRewind\riivolution\save\rksys.dat"));
+        Assert.Equal([@"C:\launcher-data\RetroRewind"], fixture.Fs.Directory.GetDirectories(@"C:\launcher-data"));
+
+        // The next start moves it after all, and both saves survive.
+        Assert.Equal(RetroRewindMigrationOutcome.Moved, fixture.Service.Migrate().Value);
+        Assert.Equal("dolphin", fixture.Fs.File.ReadAllText(@"C:\launcher-data\RetroRewind\riivolution\save\rksys.dat"));
+        var backup = Assert.Single(fixture.Fs.Directory.GetDirectories(@"C:\launcher-data", "RetroRewind.old-*"));
+        Assert.Equal("wiicompiled", fixture.Fs.File.ReadAllText(fixture.Fs.Path.Combine(backup, "riivolution", "save", "rksys.dat")));
+    }
+
+    [Fact]
+    public void Migrate_IsIdempotent_OnceMoved()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory($"{Legacy}/riivolution/save/RetroWFC/RMCP");
+        fixture.Fs.File.WriteAllText($"{Legacy}/riivolution/save/RetroWFC/RMCP/rksys.dat", "save");
+        Assert.Equal(RetroRewindMigrationOutcome.Moved, fixture.Service.Migrate().Value);
+
+        // Dolphin recreates its Load folder content later; nothing moves again and the managed save stays as it was.
+        fixture.Fs.Directory.CreateDirectory($"{Legacy}/riivolution/save/RetroWFC/RMCP");
+        fixture.Fs.File.WriteAllText($"{Legacy}/riivolution/save/RetroWFC/RMCP/rksys.dat", "stale");
+
+        Assert.Equal(RetroRewindMigrationOutcome.NotNeeded, fixture.Service.Migrate().Value);
+        Assert.Equal(RetroRewindMigrationOutcome.NotNeeded, fixture.Service.Migrate().Value);
+        Assert.Equal("save", fixture.Fs.File.ReadAllText($"{Managed}/riivolution/save/RetroWFC/RMCP/rksys.dat"));
+        Assert.Equal("stale", fixture.Fs.File.ReadAllText($"{Legacy}/riivolution/save/RetroWFC/RMCP/rksys.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/launcher-data", "RetroRewind.old-*"));
+    }
+
     private sealed class Fixture
     {
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));

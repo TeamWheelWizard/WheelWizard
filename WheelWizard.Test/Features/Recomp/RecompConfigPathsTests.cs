@@ -38,6 +38,23 @@ public class RecompConfigPathsTests
     }
 
     [Fact]
+    public void ApplyPaths_KeepsAFilesystemRootNand_AndDropsOnlyTrailingSeparators()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/data/RetroRewind/RetroRewind6");
+        fixture.UseDolphinData.Set(true, skipSave: true);
+        fixture.NandOverride.Set("/", skipSave: true);
+
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal("/", fixture.NandRoot.Get());
+
+        fixture.Fs.Directory.CreateDirectory("/nand");
+        fixture.NandOverride.Set("/nand/", skipSave: true);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal("/nand", fixture.NandRoot.Get());
+    }
+
+    [Fact]
     public void NandChoices_ShareCopyAndPrivate_SetTheMatchingFlags()
     {
         var data = Substitute.For<IRecompDolphinDataService>();
@@ -66,20 +83,20 @@ public class RecompConfigPathsTests
         public WhWzSetting<string> NandRoot { get; } = new("nand_root", "");
         public WhWzSetting<string> RetroRewindRoot { get; } = new("retro_rewind_root", "");
         public WhWzSetting<bool> UseDolphinData { get; } = new("UseDolphinData", false);
+        public WhWzSetting<string> NandOverride { get; } = new("NandRootPath", "");
         public RecompDolphinDataService Service { get; }
 
         public Fixture()
         {
             var settings = Substitute.For<ISettingsManager>();
             var userFolder = new WhWzSetting<string>("UserFolderPath", "/dolphin");
-            var nandOverride = new WhWzSetting<string>("NandRootPath", "");
             var copy = new WhWzSetting<bool>("CopyNand", false);
             settings.RECOMP_NAND_ROOT.Returns(NandRoot);
             settings.RECOMP_RETRO_REWIND_ROOT.Returns(RetroRewindRoot);
             settings.RECOMP_USE_DOLPHIN_DATA.Returns(UseDolphinData);
             settings.RECOMP_COPY_DOLPHIN_NAND.Returns(copy);
             settings.USER_FOLDER_PATH.Returns(userFolder);
-            settings.NAND_ROOT_PATH.Returns(nandOverride);
+            settings.NAND_ROOT_PATH.Returns(NandOverride);
             settings.Get(Arg.Any<Setting<string>>()).Returns(call => call.Arg<Setting<string>>().Get());
             settings.Get(Arg.Any<Setting<bool>>()).Returns(call => call.Arg<Setting<bool>>().Get());
             settings
