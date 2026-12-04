@@ -83,7 +83,10 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
         this.logger = logger;
     }
 
-    public bool PreservesSharedDataOnUninstall => runtimeEnvironment.IsMacOS;
+    // The setup's own uninstall only removes the games it built. Everything else in the backend folder (Config.toml,
+    // the private NAND, the build workspace) is shared with a standalone WiiCompiled on both Linux and macOS, so
+    // Wheel Wizard only removes its own host, cache and state, never the user's saves.
+    public bool PreservesSharedDataOnUninstall => true;
 
     public bool OperationInFlight => _operationGate.CurrentCount == 0;
 
