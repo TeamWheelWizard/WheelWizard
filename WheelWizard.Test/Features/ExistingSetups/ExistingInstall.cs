@@ -430,7 +430,6 @@ internal sealed class Session
             Substitute.For<IDiscImageService>(),
             discovery,
             resolver,
-            commands,
             Substitute.For<ILinuxDolphinInstaller>(),
             ManagedDolphin,
             Substitute.For<IMiiRepositoryService>(),

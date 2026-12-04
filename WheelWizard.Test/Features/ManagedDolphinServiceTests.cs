@@ -111,7 +111,6 @@ public class ManagedDolphinServiceTests
                 Substitute.For<IDiscImageService>(),
                 discovery,
                 Substitute.For<IDolphinPathResolver>(),
-                Substitute.For<IUnixCommandService>(),
                 Substitute.For<ILinuxDolphinInstaller>(),
                 Managed,
                 Substitute.For<IMiiRepositoryService>(),

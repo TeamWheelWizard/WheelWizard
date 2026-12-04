@@ -123,6 +123,40 @@ public abstract class Setting<T>(string name, T defaultValue) : Setting(name)
         return this;
     }
 
+    /// <summary>
+    /// Puts back a choice that cannot be used right now (see <see cref="UnavailableValue"/>) and saves it, e.g. when
+    /// undoing a change that was made while its drive was unplugged. Returns <see langword="false"/> when this setting
+    /// does not retain unavailable values or the save failed; nothing changes then.
+    /// </summary>
+    public bool RestoreUnavailable(T value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (!_retainsUnavailable)
+            return false;
+
+        SaveError = null;
+        var previous = Value;
+        var previousUnavailable = _unavailable;
+        var hadUnavailable = _hasUnavailable;
+        Value = DefaultValue;
+        _unavailable = value;
+        _hasUnavailable = true;
+        try
+        {
+            ApplyValue(skipSave: false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            RestoreValueAfterSaveFailure(previous);
+            _unavailable = previousUnavailable;
+            _hasUnavailable = hadUnavailable;
+            SaveError = exception;
+            return false;
+        }
+        SignalChange();
+        return true;
+    }
+
     /// <summary>For the loaders, right after a stored value was rejected and the default put in its place.</summary>
     public void KeepUnavailable(T value)
     {

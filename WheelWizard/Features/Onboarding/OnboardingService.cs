@@ -34,7 +34,14 @@ public sealed record FrontendSettingsSnapshot(
     bool DolphinManaged,
     bool RecompSharesDolphinData,
     bool RecompCopiesDolphinNand
-);
+)
+{
+    /// <summary>A Dolphin location that was configured but not usable when captured (an unplugged drive).</summary>
+    public string? UnavailableDolphinLocation { get; init; }
+
+    /// <summary>A user folder that was configured but not usable when captured (an unplugged drive).</summary>
+    public string? UnavailableUserFolderPath { get; init; }
+}
 
 public interface IOnboardingService
 {
@@ -98,7 +105,6 @@ public sealed class OnboardingService(
     IDiscImageService discImages,
     IDolphinDiscoveryService discovery,
     IDolphinPathResolver dolphinPaths,
-    IUnixCommandService commands,
     ILinuxDolphinInstaller linuxDolphin,
     IManagedDolphinService managedDolphin,
     IMiiRepositoryService miiRepository,
@@ -299,25 +305,36 @@ public sealed class OnboardingService(
             settings.Get(settings.DOLPHIN_MANAGED),
             settings.Get(settings.RECOMP_USE_DOLPHIN_DATA),
             settings.Get(settings.RECOMP_COPY_DOLPHIN_NAND)
-        );
+        )
+        {
+            UnavailableDolphinLocation = settings.DOLPHIN_LOCATION.HasUnavailableValue ? settings.DOLPHIN_LOCATION.UnavailableValue : null,
+            UnavailableUserFolderPath = settings.USER_FOLDER_PATH.HasUnavailableValue ? settings.USER_FOLDER_PATH.UnavailableValue : null,
+        };
 
     public void RestoreFrontendSettings(FrontendSettingsSnapshot snapshot)
     {
         // The location goes first: whether a user folder is valid depends on the Dolphin it belongs to.
-        Restore(settings.DOLPHIN_LOCATION, snapshot.DolphinLocation);
-        Restore(settings.USER_FOLDER_PATH, snapshot.UserFolderPath);
+        Restore(settings.DOLPHIN_LOCATION, snapshot.DolphinLocation, snapshot.UnavailableDolphinLocation);
+        Restore(settings.USER_FOLDER_PATH, snapshot.UserFolderPath, snapshot.UnavailableUserFolderPath);
         Restore(settings.DOLPHIN_MANAGED, snapshot.DolphinManaged);
         Restore(settings.RECOMP_USE_DOLPHIN_DATA, snapshot.RecompSharesDolphinData);
         Restore(settings.RECOMP_COPY_DOLPHIN_NAND, snapshot.RecompCopiesDolphinNand);
     }
 
-    private void Restore<T>(Setting<T> setting, T value)
+    private void Restore<T>(Setting<T> setting, T value, T? unavailable = default)
     {
-        // Before the onboarding these are mostly unset, and the path validators reject an empty path.
-        if (EqualityComparer<T>.Default.Equals(value, setting.DefaultValue))
-            setting.Reset();
-        else
+        if (!EqualityComparer<T>.Default.Equals(value, setting.DefaultValue))
+        {
             settings.Set(setting, value);
+            return;
+        }
+
+        // A path on a drive that was unplugged at capture time is put back as remembered, so undoing never erases it.
+        if (unavailable is not null && setting.RestoreUnavailable(unavailable))
+            return;
+
+        // Before the onboarding these are mostly unset, and the path validators reject an empty path.
+        setting.Reset();
     }
 
     public OperationResult FinishDolphin()

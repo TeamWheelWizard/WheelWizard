@@ -10,6 +10,7 @@ using WheelWizard.Dolphin.Discovery;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.DolphinInstaller;
 using WheelWizard.Models.Enums;
+using WheelWizard.Onboarding;
 using WheelWizard.Recomp;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
@@ -445,8 +446,9 @@ public partial class WhWzSettings : UserControl
         var sourceWii = SettingsService.USER_FOLDER_PATH.IsValid() ? DolphinPaths.WiiFolderPath : null;
         var sourceConfig = SettingsService.USER_FOLDER_PATH.IsValid() ? DolphinPaths.ConfigFolderPath : null;
         // The switch points the settings at the managed Dolphin before the import; a failure goes back to the user's own.
-        var previousLocation = SettingsService.Get(SettingsService.DOLPHIN_LOCATION);
-        var previousUserFolder = SettingsService.Get(SettingsService.USER_FOLDER_PATH);
+        // The snapshot also restores paths that were empty (the validators reject "") or on an unplugged drive.
+        var onboarding = Services.GetRequiredService<IOnboardingService>();
+        var previousSettings = onboarding.CaptureFrontendSettings();
         var wasManaged = ManagedDolphin.IsActive;
 
         var window = new ProgressWindow(t("onboarding.dolphin_installing_title"));
@@ -469,11 +471,7 @@ public partial class WhWzSettings : UserControl
         }
 
         if (result.IsFailure && !wasManaged)
-        {
-            ManagedDolphin.Deactivate();
-            SettingsService.Set(SettingsService.DOLPHIN_LOCATION, previousLocation);
-            SettingsService.Set(SettingsService.USER_FOLDER_PATH, previousUserFolder);
-        }
+            onboarding.RestoreFrontendSettings(previousSettings);
 
         UpdateLocationRows();
         if (result.IsFailure)

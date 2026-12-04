@@ -142,6 +142,24 @@ public class OnboardingServiceTests
         Assert.True(fixture.CopyNand.Get());
     }
 
+    [Fact]
+    public void RestoringFrontendSettings_KeepsAPathOnAnUnpluggedDrive()
+    {
+        // Settings' "let Wheel Wizard manage Dolphin" rolls back through this; a folder on a drive that is not
+        // connected right now must come back as remembered, not be erased.
+        var fixture = new Fixture();
+        fixture.UserFolder.SetRetainUnavailable();
+        fixture.UserFolder.KeepUnavailable("/usb/Dolphin");
+        var snapshot = fixture.Service.CaptureFrontendSettings();
+        fixture.UserFolder.Set("/managed/User", skipSave: true);
+        Assert.False(fixture.UserFolder.HasUnavailableValue);
+
+        fixture.Service.RestoreFrontendSettings(snapshot);
+
+        Assert.Equal("", fixture.UserFolder.Get());
+        Assert.Equal("/usb/Dolphin", fixture.UserFolder.UnavailableValue);
+    }
+
     private sealed class Fixture
     {
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
@@ -185,7 +203,6 @@ public class OnboardingServiceTests
                 Substitute.For<IDiscImageService>(),
                 Substitute.For<IDolphinDiscoveryService>(),
                 Substitute.For<IDolphinPathResolver>(),
-                Substitute.For<IUnixCommandService>(),
                 Substitute.For<ILinuxDolphinInstaller>(),
                 Substitute.For<IManagedDolphinService>(),
                 Substitute.For<IMiiRepositoryService>(),

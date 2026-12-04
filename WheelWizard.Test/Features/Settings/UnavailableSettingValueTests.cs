@@ -156,6 +156,29 @@ public class UnavailableSettingValueTests
     }
 
     [Fact]
+    public void RestoringAnUnavailableChoice_PutsItBackAndSavesIt()
+    {
+        var (_, path, _, fs) = Create("{\"Folder\":\"/usb/Dolphin\"}", value => value == "/managed/User");
+        Assert.True(path.Set("/managed/User"));
+        Assert.False(path.HasUnavailableValue);
+
+        Assert.True(path.RestoreUnavailable("/usb/Dolphin"));
+
+        Assert.Equal("", path.Get());
+        Assert.Equal("/usb/Dolphin", path.UnavailableValue);
+        Assert.Contains("\"Folder\": \"/usb/Dolphin\"", fs.File.ReadAllText(Config));
+    }
+
+    [Fact]
+    public void RestoringAnUnavailableChoice_IsRefused_ForASettingThatDoesNotRetainOne()
+    {
+        var (_, _, other, _) = Create("{}", _ => true);
+
+        Assert.False(other.RestoreUnavailable(true));
+        Assert.False(other.HasUnavailableValue);
+    }
+
+    [Fact]
     public void ADolphinIniLoadPath_ThatIsNotThere_IsRememberedToo()
     {
         var fs = new MockFileSystem();
