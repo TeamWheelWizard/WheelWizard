@@ -53,6 +53,7 @@ public interface ISettingsProperties
     Setting<bool> USE_PATCHES_SYSTEM { get; }
     Setting<int> FOCUSED_USER { get; }
     Setting<bool> ENABLE_ANIMATIONS { get; }
+    Setting<bool> LOADING_MIIS { get; }
     Setting<bool> SIDEBAR_COLLAPSED { get; }
     Setting<bool> TESTING_MODE_ENABLED { get; }
     Setting<double> SAVED_WINDOW_SCALE { get; }
@@ -71,6 +72,7 @@ public interface ISettingsProperties
     Setting<string> RECOMP_GRAPHICS_API { get; }
     Setting<bool> RECOMP_SHOW_FPS { get; }
     Setting<bool> RECOMP_PREVENT_STUTTERS { get; }
+    Setting<bool> RECOMP_GX_WORKER { get; }
     Setting<string> RECOMP_NAND_ROOT { get; }
     Setting<string> RECOMP_RETRO_REWIND_ROOT { get; }
 }

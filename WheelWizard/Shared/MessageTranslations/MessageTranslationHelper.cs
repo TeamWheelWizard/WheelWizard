@@ -44,6 +44,7 @@ public enum MessageTranslation
     Warning_UnableToDownloadMod_Files = 1011,
     Warning_DolphinToolSelected = 1012,
     Warning_RecompOperationCancelled = 2013,
+    Warning_DiscordInviteNeedsWiiCompiled = 1014,
 
     #endregion
 
@@ -150,6 +151,10 @@ public static class MessageTranslationHelper
             MessageTranslation.Warning_RecompOperationCancelled => (
                 t("message_warning.recomp_operation_cancelled.title"),
                 t("message_warning.recomp_operation_cancelled.extra")
+            ),
+            MessageTranslation.Warning_DiscordInviteNeedsWiiCompiled => (
+                t("message_warning.discord_invite_needs_wiicompiled.title"),
+                t("message_warning.discord_invite_needs_wiicompiled.extra")
             ),
 
             #endregion

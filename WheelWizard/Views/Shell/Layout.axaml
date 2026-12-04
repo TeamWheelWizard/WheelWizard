@@ -21,7 +21,7 @@
         xmlns:design="clr-namespace:WheelWizard.Views.DesignTime"
         xmlns:miiImages="clr-namespace:WheelWizard.MiiImages.Views"
         xmlns:shellControls="clr-namespace:WheelWizard.Views.Shell.Controls">
-    <Grid x:Name="WindowFrame" RowDefinitions="30,*"
+    <Grid RowDefinitions="30,*"
           Background="{StaticResource FrameColor}">
         <Border Grid.Row="0" Background="Transparent"
                 WindowDecorationProperties.ElementRole="TitleBar"
@@ -96,7 +96,10 @@
 
         <TextBlock Text="{loc:T category.general}" Classes="SidebarSectionText"
                    VerticalAlignment="Bottom" Grid.Row="3" /> <!-- Repurposing this translation from settings -->
-        <StackPanel x:Name="SidePanelButtons" Grid.Column="0" components:Dropdown.AllowDismissInteraction="True" Grid.Row="4" VerticalAlignment="Top">
+        <!-- Clip navigation to the sidebar column, leaving room for the first and last curved joins. -->
+        <Border Grid.Column="0" Grid.Row="4" ClipToBounds="True" VerticalAlignment="Top"
+                Margin="0,-7,0,-7" Padding="0,7,0,7">
+        <StackPanel x:Name="SidePanelButtons" components:Dropdown.AllowDismissInteraction="True">
             <shellControls:SidebarRadioButton IconData="{StaticResource Home}"
                                            Text="{loc:T page_title.home}"
                                            PageType="{x:Type shellViews:HomePage}"
@@ -134,6 +137,7 @@
                                            PageType="{x:Type design:TestingPage}"
                                            Text="Testing Mode" x:Name="TestingButton" IsVisible="False" />
         </StackPanel>
+        </Border>
 
         <components:ActionButton Grid.Column="0" components:Dropdown.AllowDismissInteraction="True" Grid.Row="5"
                                     x:Name="SupportUsButton"
@@ -491,7 +495,5 @@
             </Grid.Styles>
         </Grid>
     </Grid>
-        <Border Grid.RowSpan="2" ZIndex="999" IsVisible="False" IsHitTestVisible="False"
-                x:Name="DisabledDarkenEffect" Background="Black" Opacity="0.3" />
     </Grid>
 </Window>

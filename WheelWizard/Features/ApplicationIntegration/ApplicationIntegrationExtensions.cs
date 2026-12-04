@@ -6,6 +6,7 @@ public static class ApplicationIntegrationExtensions
     {
         services.AddSingleton<IUrlProtocolRegistrationStore, WindowsUrlProtocolRegistrationStore>();
         services.AddSingleton<IUrlProtocolRegistration, UrlProtocolRegistration>();
+        services.AddSingleton<IDiscordInviteLauncher, DiscordInviteLauncher>();
         return services;
     }
 }

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WheelWizard.Models.Enums;
 using WheelWizard.Recomp.Domain;
+using WheelWizard.Shared.Platform;
 
 namespace WheelWizard.Recomp;
 
@@ -47,6 +48,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     };
 
     private readonly IRecompEnvironment environment;
+    private readonly IRuntimeEnvironment runtimeEnvironment;
     private readonly IRecompProcessRunner processRunner;
     private readonly RecompSetupHostAcquirer hosts;
     private readonly RecompLinuxProductInspector inspector;
@@ -67,10 +69,12 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
         RecompLinuxProductInspector inspector,
         IRecompRetroWfcPayloadProbe payloadProbe,
         IFileSystem fileSystem,
-        ILogger<RecompLinuxInstallService> logger
+        ILogger<RecompLinuxInstallService> logger,
+        IRuntimeEnvironment runtimeEnvironment
     )
     {
         this.environment = environment;
+        this.runtimeEnvironment = runtimeEnvironment;
         this.processRunner = processRunner;
         this.hosts = hosts;
         this.inspector = inspector;
@@ -78,6 +82,8 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
         this.fileSystem = fileSystem;
         this.logger = logger;
     }
+
+    public bool PreservesSharedDataOnUninstall => runtimeEnvironment.IsMacOS;
 
     public bool OperationInFlight => _operationGate.CurrentCount == 0;
 
@@ -222,11 +228,17 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     }
 
     /// <summary>
-    /// Decides based on the setup file path whether or not this is a bundled recomp setup binary
+    /// Decides based on the setup file path whether or not this is a bundled recomp setup binary. A
+    /// downloaded setup (the Linux AppImage or the macOS .run) shares the extension of this platform's
+    /// release asset; a bundled one, such as the Flatpak extension's wrapper, does not.
     /// </summary>
     private bool IsBundledRecomp(string setupFilePath)
     {
-        return !setupFilePath.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase);
+        return !string.Equals(
+            fileSystem.Path.GetExtension(setupFilePath),
+            runtimeEnvironment.IsMacOS ? ".run" : ".AppImage",
+            StringComparison.OrdinalIgnoreCase
+        );
     }
 
     private async Task<OperationResult> InstallCoreAsync(
@@ -512,9 +524,17 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     {
         _launchReconciled = false;
 
-        // Let the AppImage remove what it registered outside its folder (the application-menu entries)
-        // and whatever it installed. Its folder is removed below either way, so a failure here is logged,
-        // not fatal.
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // macOS shares its backend with the standalone package, even when only Wheel Wizard installed it.
+        if (
+            PreservesSharedDataOnUninstall
+            && !inspector.CanUninstallManagedProducts(environment.BackendStateFilePath, environment.InstallFolderPath)
+        )
+            return Fail("The WiiCompiled install record does not identify the managed games. Repair the installation before uninstalling.");
+        if (!HasInstalledHost && PreservesSharedDataOnUninstall && inspector.HasManagedProducts(environment.InstallFolderPath))
+            return Fail("The WiiCompiled setup host is missing. Reinstall it before uninstalling the managed games.");
+
         if (HasInstalledHost)
         {
             var uninstallResult = await processRunner.RunAsync(
@@ -524,25 +544,37 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
                 onStandardOutputLine: null,
                 cancellationToken
             );
-            if (uninstallResult.IsFailure || uninstallResult.Value != 0)
-                logger.LogWarning("The WiiCompiled AppImage did not uninstall cleanly; removing its folder anyway");
+            if (uninstallResult.IsFailure)
+                return uninstallResult.Error;
+            if (uninstallResult.Value != 0)
+                return Fail($"WiiCompiled uninstall exited with code {uninstallResult.Value}.");
         }
 
-        // The backend folder holds the products, the build workspace, Config.toml and the private NAND:
-        // everything the Windows uninstall removes as Install and UserData. The shared Retro Rewind
-        // installation lives elsewhere and survives on purpose.
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (PreservesSharedDataOnUninstall && inspector.HasManagedProducts(environment.InstallFolderPath))
+            return Fail("The WiiCompiled setup left installed games behind. Repair the installation before uninstalling.");
+
         return TryCatch(
             () =>
             {
-                DeleteFolderIfPresent(environment.InstallFolderPath);
+                if (!PreservesSharedDataOnUninstall)
+                    DeleteFolderIfPresent(environment.InstallFolderPath);
                 if (!IsBundledRecomp(environment.InstalledSetupFilePath))
                 {
                     // Deleting the Flatpak Extension binary must not be attempted
                     DeleteFolderIfPresent(fileSystem.Path.GetDirectoryName(environment.InstalledSetupFilePath));
                 }
+                if (fileSystem.File.Exists(environment.InstallStateFilePath))
+                    fileSystem.File.Delete(environment.InstallStateFilePath);
                 DeleteFolderIfPresent(environment.CacheFolderPath);
-                DeleteFolderIfPresent(environment.NandCopyFolderPath);
-                logger.LogInformation("Uninstalled WiiCompiled from {InstallFolder}", environment.InstallFolderPath);
+                // Config.toml may refer to this copy from the standalone runtime.
+                if (!PreservesSharedDataOnUninstall)
+                    DeleteFolderIfPresent(environment.NandCopyFolderPath);
+                if (PreservesSharedDataOnUninstall)
+                    logger.LogInformation("Removed the Wheel Wizard WiiCompiled host and cache; shared backend and NAND retained");
+                else
+                    logger.LogInformation("Uninstalled WiiCompiled from {InstallFolder}", environment.InstallFolderPath);
             },
             errorMessage: "Could not remove the WiiCompiled installation."
         );
@@ -807,8 +839,8 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
 
         try
         {
-            var normalizedFirst = Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(first));
-            var normalizedSecond = Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(second));
+            var normalizedFirst = fileSystem.Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(first));
+            var normalizedSecond = fileSystem.Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(second));
             return normalizedFirst.Equals(normalizedSecond, StringComparison.Ordinal);
         }
         catch (Exception exception)

@@ -1,3 +1,5 @@
+using WheelWizard.ApplicationIntegration;
+using WheelWizard.ApplicationIntegration.Presentation;
 using WheelWizard.AutoUpdating;
 using WheelWizard.AutoUpdating.Presentation;
 using WheelWizard.CustomDistributions;
@@ -36,6 +38,7 @@ public static class PresentationExtensions
         services.AddSingleton<IPollingScheduler, AvaloniaPollingScheduler>();
         services.AddSingleton<DevelopmentRefreshService>();
         services.AddSingleton<IModInstallRequestPresentation, ModInstallRequestPresentation>();
+        services.AddSingleton<IDiscordInvitePresentation, DiscordInvitePresentation>();
         services.AddSingleton<IStorageProviderAccessor, DesktopStorageProviderAccessor>();
         services.AddSingleton<IFilePickerService, FilePickerService>();
         services.AddSingleton<IDistributionPrompts, DistributionPrompts>();

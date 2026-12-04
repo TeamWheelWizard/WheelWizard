@@ -224,6 +224,7 @@ public class SettingsManager : ISettingsManager, IDisposable
         FOCUSED_USER = RegisterWhWz("FavoriteUser", 0, value => value >= 0 && value < 4);
 
         ENABLE_ANIMATIONS = RegisterWhWz("EnableAnimations", true);
+        LOADING_MIIS = RegisterWhWz("LoadingMiis", true);
         SIDEBAR_COLLAPSED = RegisterWhWz("SidebarCollapsed", false);
         TESTING_MODE_ENABLED = RegisterWhWz("TestingModeEnabled", false);
         SAVED_WINDOW_SCALE = RegisterWhWz("WindowScale", 1.0, SettingValues.IsValidWindowScale);
@@ -268,6 +269,7 @@ public class SettingsManager : ISettingsManager, IDisposable
         RECOMP_GRAPHICS_API = RegisterRecomp(("video", "graphics_api"), "auto");
         RECOMP_SHOW_FPS = RegisterRecomp(("video", "show_fps"), true);
         RECOMP_PREVENT_STUTTERS = RegisterRecomp(("video", "skip_unready_pipelines"), true);
+        RECOMP_GX_WORKER = RegisterRecomp(("video", "gx_worker"), true);
         // The Wii data folder the runtime should use, written by RecompDolphinDataService after an
         // install and whenever the sharing choice changes. Empty/absent means the runtime's private NAND.
         RECOMP_NAND_ROOT = RegisterRecomp(("paths", "nand_root"), "");
@@ -341,6 +343,7 @@ public class SettingsManager : ISettingsManager, IDisposable
     public Setting<bool> USE_PATCHES_SYSTEM { get; }
     public Setting<int> FOCUSED_USER { get; }
     public Setting<bool> ENABLE_ANIMATIONS { get; }
+    public Setting<bool> LOADING_MIIS { get; }
     public Setting<bool> SIDEBAR_COLLAPSED { get; }
     public Setting<bool> TESTING_MODE_ENABLED { get; }
     public Setting<double> SAVED_WINDOW_SCALE { get; }
@@ -360,6 +363,7 @@ public class SettingsManager : ISettingsManager, IDisposable
     public Setting<string> RECOMP_GRAPHICS_API { get; }
     public Setting<bool> RECOMP_SHOW_FPS { get; }
     public Setting<bool> RECOMP_PREVENT_STUTTERS { get; }
+    public Setting<bool> RECOMP_GX_WORKER { get; }
     public Setting<string> RECOMP_NAND_ROOT { get; }
     public Setting<string> RECOMP_RETRO_REWIND_ROOT { get; }
     #endregion

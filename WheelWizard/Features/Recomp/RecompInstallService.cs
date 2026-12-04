@@ -1,4 +1,4 @@
-﻿using System.IO.Abstractions;
+using System.IO.Abstractions;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WheelWizard.Models.Enums;
@@ -72,11 +72,13 @@ public interface IRecompInstallService : IDisposable
     Task<OperationResult> LaunchAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Removes the WiiCompiled installation, its runtime user state and the setup cache. The recomp is
-    /// a portable installation, which the contract says is uninstalled by deleting its directories:
-    /// no registry entry exists and the Retro Rewind installation is deliberately left in place.
+    /// Removes the managed WiiCompiled installation and setup cache. macOS keeps the shared backend
+    /// and NAND for standalone use or a later reinstall. Retro Rewind is deliberately left in place.
     /// </summary>
     Task<OperationResult> UninstallAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Whether uninstall keeps the backend and NAND for the standalone runtime or later reuse.</summary>
+    bool PreservesSharedDataOnUninstall => false;
 }
 
 /// <inheritdoc />
@@ -268,7 +270,7 @@ public sealed class RecompInstallService : IRecompInstallService
     {
         try
         {
-            var installRoot = Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(environment.InstallFolderPath));
+            var installRoot = fileSystem.Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(environment.InstallFolderPath));
             var parentFolderPath = fileSystem.Directory.GetParent(installRoot)?.FullName;
             if (parentFolderPath is null || !fileSystem.Directory.Exists(parentFolderPath))
                 return false;
@@ -846,8 +848,8 @@ public sealed class RecompInstallService : IRecompInstallService
 
         try
         {
-            var normalizedFirst = Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(first));
-            var normalizedSecond = Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(second));
+            var normalizedFirst = fileSystem.Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(first));
+            var normalizedSecond = fileSystem.Path.TrimEndingDirectorySeparator(fileSystem.Path.GetFullPath(second));
             return normalizedFirst.Equals(normalizedSecond, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception exception)

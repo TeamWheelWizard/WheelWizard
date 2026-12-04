@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using WheelWizard.ApplicationIntegration;
 using WheelWizard.ApplicationLifecycle;
 using WheelWizard.AutoUpdating;
 using WheelWizard.GameBanana.InstallRequests;
 using WheelWizard.Launching;
 using WheelWizard.Mods;
+using WheelWizard.RrRooms;
 using WheelWizard.Settings;
-using WheelWizard.WheelWizardData;
 
 namespace WheelWizard.Test.Features.ApplicationLifecycle;
 
@@ -25,6 +26,29 @@ public class ApplicationStartupTests
         Assert.False(StartupOptions.Parse(["--launch=unknown"]).LaunchRetroRewind);
     }
 
+    [Fact]
+    public void Options_RecognizeTheDiscordInviteLaunchProtocol()
+    {
+        var options = StartupOptions.Parse(["discord-1471316950004006963://"]);
+        Assert.True(options.AcceptDiscordInvite);
+        Assert.Null(options.ProtocolArgument);
+        Assert.False(options.LaunchRetroRewind);
+        Assert.False(StartupOptions.Parse(["discord-123://"]).AcceptDiscordInvite);
+        Assert.False(StartupOptions.Parse(["wheelwizard://123"]).AcceptDiscordInvite);
+    }
+
+    [Fact]
+    public async Task DiscordInvite_LaunchesThroughTheInviteLauncherInsteadOfTheSavedPreference()
+    {
+        var fixture = new Fixture();
+        fixture.Settings.Get<bool>(fixture.Settings.LAUNCH_RR_ON_STARTUP).Returns(true);
+        await fixture.Startup.RunAsync(new StartupOptions(null, false, AcceptDiscordInvite: true));
+
+        await fixture.DiscordInvites.Received(1).LaunchAsync();
+        fixture.Launchers.DidNotReceive().GetActiveLauncher();
+        await fixture.Requests.DidNotReceiveWithAnyArgs().HandleAsync(default!);
+    }
+
     [Theory]
     [InlineData(false, false, false, false)]
     [InlineData(true, false, false, true)]
@@ -36,7 +60,8 @@ public class ApplicationStartupTests
         fixture.Settings.Get<bool>(fixture.Settings.LAUNCH_RR_ON_STARTUP).Returns(saved);
         await fixture.Startup.RunAsync(new StartupOptions(protocol ? "wheelwizard://123" : null, cli));
 
-        await fixture.Launch.Received(expected ? 1 : 0).LaunchAsync(false);
+        fixture.Launchers.Received(expected ? 1 : 0).GetActiveLauncher();
+        await fixture.Launch.Received(expected ? 1 : 0).Launch();
         fixture.Live.Received(1).Start();
         await fixture.Requests.Received(protocol ? 1 : 0).HandleAsync(Arg.Any<string>());
     }
@@ -68,7 +93,8 @@ public class ApplicationStartupTests
 
         fixture.Live.DidNotReceive().Start();
         await fixture.Badges.DidNotReceive().LoadBadgesAsync();
-        await fixture.Launch.DidNotReceiveWithAnyArgs().LaunchAsync(default);
+        fixture.Launchers.DidNotReceive().GetActiveLauncher();
+        await fixture.Launch.DidNotReceive().Launch();
     }
 
     [Theory]
@@ -108,7 +134,8 @@ public class ApplicationStartupTests
             fixture.Updates.DidNotReceive().CheckForUpdatesAsync();
         fixture.Badges.DidNotReceive().LoadBadgesAsync();
         fixture.Live.DidNotReceive().Start();
-        fixture.Launch.DidNotReceiveWithAnyArgs().LaunchAsync(default);
+        fixture.Launchers.DidNotReceive().GetActiveLauncher();
+        fixture.Launch.DidNotReceive().Launch();
     }
 
     private sealed class QueuedContext : SynchronizationContext
@@ -143,10 +170,12 @@ public class ApplicationStartupTests
         public IModManager Mods { get; } = Substitute.For<IModManager>();
         public IModInstallRequestHandler Requests { get; } = Substitute.For<IModInstallRequestHandler>();
         public IAutoUpdaterSingletonService Updates { get; } = Substitute.For<IAutoUpdaterSingletonService>();
-        public IWhWzDataSingletonService Badges { get; } = Substitute.For<IWhWzDataSingletonService>();
+        public IRrBadgeSingletonService Badges { get; } = Substitute.For<IRrBadgeSingletonService>();
         public IApplicationLiveUpdates Live { get; } = Substitute.For<IApplicationLiveUpdates>();
         public ISettingsManager Settings { get; } = Substitute.For<ISettingsManager>();
-        public IRetroRewindLaunchService Launch { get; } = Substitute.For<IRetroRewindLaunchService>();
+        public ILauncherProvider Launchers { get; } = Substitute.For<ILauncherProvider>();
+        public ILauncher Launch { get; } = Substitute.For<ILauncher>();
+        public IDiscordInviteLauncher DiscordInvites { get; } = Substitute.For<IDiscordInviteLauncher>();
         public ApplicationStartup Startup { get; }
 
         public Fixture()
@@ -154,7 +183,9 @@ public class ApplicationStartupTests
             Mods.ReloadAsync().Returns(Ok());
             Requests.HandleAsync(Arg.Any<string>()).Returns(Ok());
             Badges.LoadBadgesAsync().Returns(Ok());
-            Launch.LaunchAsync(Arg.Any<bool>()).Returns(Ok());
+            Launchers.GetActiveLauncher().Returns(Launch);
+            Launch.Launch().Returns(Ok());
+            DiscordInvites.LaunchAsync().Returns(Ok());
             Startup = new ApplicationStartup(
                 Mods,
                 Requests,
@@ -162,7 +193,8 @@ public class ApplicationStartupTests
                 Badges,
                 Live,
                 Settings,
-                Launch,
+                Launchers,
+                DiscordInvites,
                 NullLogger<ApplicationStartup>.Instance
             );
         }

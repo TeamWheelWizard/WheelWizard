@@ -58,6 +58,35 @@ public sealed class RecompLinuxProductInspector(IFileSystem fileSystem, ILogger<
         return new(setupVersion, installFolderPath, RebuildRequired: false, @base, retroRewind);
     }
 
+    // The shared Mac backend also accepts custom install directories. Only the default
+    // product directories belong to the installation Wheel Wizard asked it to create.
+    public bool CanUninstallManagedProducts(string statePath, string backendFolder)
+    {
+        var state = ReadBackendState(statePath, out var malformed);
+        if (malformed)
+            return false;
+        foreach (var record in state?.Products ?? [])
+        {
+            if (
+                record.Profile is not (BaseProfile or RetroRewindProfile)
+                || record.InstallDirectory != ProductDirectory(backendFolder, record.Profile)
+            )
+                return false;
+        }
+        return (!fileSystem.Directory.Exists(ProductDirectory(backendFolder, BaseProfile)) || FindRecord(state, BaseProfile) is not null)
+            && (
+                !fileSystem.Directory.Exists(ProductDirectory(backendFolder, RetroRewindProfile))
+                || FindRecord(state, RetroRewindProfile) is not null
+            );
+    }
+
+    public bool HasManagedProducts(string backendFolder) =>
+        fileSystem.Directory.Exists(ProductDirectory(backendFolder, BaseProfile))
+        || fileSystem.Directory.Exists(ProductDirectory(backendFolder, RetroRewindProfile));
+
+    private string ProductDirectory(string backendFolder, string profile) =>
+        fileSystem.Path.Combine(backendFolder, "Install", profile == BaseProfile ? "Base" : "RetroRewind");
+
     private RecompProductStatus InspectPresence(RecompLinuxBackendState? state, string profile)
     {
         var record = FindRecord(state, profile);
@@ -106,7 +135,7 @@ public sealed class RecompLinuxProductInspector(IFileSystem fileSystem, ILogger<
     }
 
     private static RecompLinuxProductRecord? FindRecord(RecompLinuxBackendState? state, string profile) =>
-        state?.Products.FirstOrDefault(record => string.Equals(record.Profile, profile, StringComparison.OrdinalIgnoreCase));
+        state?.Products.FirstOrDefault(record => string.Equals(record.Profile, profile, StringComparison.Ordinal));
 
     private RecompLinuxBackendState? ReadBackendState(string path, out bool malformed)
     {
@@ -117,7 +146,11 @@ public sealed class RecompLinuxProductInspector(IFileSystem fileSystem, ILogger<
                 return null;
 
             var state = JsonSerializer.Deserialize<RecompLinuxBackendState>(fileSystem.File.ReadAllText(path), JsonOptions);
-            malformed = state is null;
+            malformed =
+                state is null
+                || state.SchemaVersion is not (null or 1)
+                || state.Products.Any(record => record is null || string.IsNullOrWhiteSpace(record.Profile))
+                || state.Products.GroupBy(record => record.Profile, StringComparer.Ordinal).Any(group => group.Count() > 1);
             return state;
         }
         catch (Exception exception)

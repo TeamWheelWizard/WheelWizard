@@ -28,6 +28,7 @@ public partial class AppearanceSettings : UserControl
         LocalizationService = localizationService;
         InitializeComponent();
         EnableAnimations.IsChecked = SettingsService.ENABLE_ANIMATIONS.Get();
+        LoadingMiis.IsChecked = SettingsService.LOADING_MIIS.Get();
         LoadSettings();
         _pageLoaded = true;
         WhWzLanguageDropdown.SelectionChanged += WhWzLanguageDropdown_OnSelectionChanged;
@@ -35,6 +36,9 @@ public partial class AppearanceSettings : UserControl
 
     private void EnableAnimations_OnClick(object sender, RoutedEventArgs e) =>
         SettingsEditing.Set(SettingsService, SettingsService.ENABLE_ANIMATIONS, EnableAnimations.IsChecked == true);
+
+    private void LoadingMiis_OnClick(object sender, RoutedEventArgs e) =>
+        SettingsEditing.Set(SettingsService, SettingsService.LOADING_MIIS, LoadingMiis.IsChecked == true);
 
     private void LoadSettings()
     {

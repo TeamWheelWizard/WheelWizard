@@ -68,13 +68,15 @@ public partial class DevToolWindow : ModalContent, IPollingListener
     private void LoadSettings()
     {
         WhWzTopMost.IsChecked = ViewUtils.GetLayout().Topmost;
+        SuccessStatusIconOverride.IsChecked = ViewUtils.GetLayout().DevSuccessStatusIconOverride;
     }
 
     private void WhWzTopMost_OnClick(object sender, RoutedEventArgs e) => ViewUtils.GetLayout().Topmost = WhWzTopMost.IsChecked == true;
 
-    private void ShowMiiAnimator_OnClick(object sender, RoutedEventArgs e) => Popups.Create<MiiAnimatorDevWindow>().Show();
+    private void SuccessStatusIconOverride_OnClick(object sender, RoutedEventArgs e) =>
+        ViewUtils.GetLayout().SetDevSuccessStatusIconOverride(SuccessStatusIconOverride.IsChecked == true);
 
-    private void ForceEnableLayout_OnClick(object sender, RoutedEventArgs e) => ViewUtils.GetLayout().SetInteractable(true);
+    private void ShowMiiAnimator_OnClick(object sender, RoutedEventArgs e) => Popups.Create<MiiAnimatorDevWindow>().Show();
 
     private void ClearCache_OnClick(object sender, RoutedEventArgs e) => ((MemoryCache)Cache).Clear();
 
@@ -120,6 +122,33 @@ public partial class DevToolWindow : ModalContent, IPollingListener
             progressWindow.Close();
             ProgressPopupTest.IsEnabled = true;
         });
+    }
+
+    /// <summary>Every loading popup Mii scene in turn, each with a slowly filling bar. Cancel stops.</summary>
+    private async void TestLoadingMiis_OnClick(object sender, RoutedEventArgs e)
+    {
+        LoadingMiisTest.IsEnabled = false;
+        var names = ProgressWindow.LoadingSceneNames;
+        for (var scene = 0; scene < names.Count; scene++)
+        {
+            using var cancel = new CancellationTokenSource();
+            var progressWindow = new ProgressWindow($"Loading Mii {scene + 1}/{names.Count}")
+                .WithLoadingScene(scene)
+                .SetExtraText(names[scene])
+                .SetCancellationTokenSource(cancel);
+            progressWindow.Show();
+            for (var step = 0; step <= 120 && !cancel.IsCancellationRequested; step++)
+            {
+                progressWindow.UpdateProgress(step * 100 / 120);
+                await Task.Delay(100);
+            }
+
+            progressWindow.Close();
+            if (cancel.IsCancellationRequested)
+                break;
+        }
+
+        LoadingMiisTest.IsEnabled = true;
     }
 
     private void TestMessagePopups_OnClick(object sender, RoutedEventArgs e)
