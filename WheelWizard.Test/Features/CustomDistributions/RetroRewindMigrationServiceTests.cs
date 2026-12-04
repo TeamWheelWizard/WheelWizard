@@ -20,7 +20,7 @@ public class RetroRewindMigrationServiceTests
         fixture.Fs.File.WriteAllText($"{Legacy}/RetroRewind6/version.txt", "6.5.0");
         fixture.Fs.Directory.CreateDirectory($"{Legacy}/riivolution/save/RetroWFC/RMCP");
         fixture.Fs.File.WriteAllText($"{Legacy}/riivolution/save/RetroWFC/RMCP/rksys.dat", "save");
-        Assert.True(fixture.Service.IsPending);
+        Assert.True(fixture.Paths.IsLegacyRootActive);
 
         var result = fixture.Service.Migrate();
 
@@ -29,7 +29,7 @@ public class RetroRewindMigrationServiceTests
         Assert.True(fixture.Fs.File.Exists(fixture.Paths.MigratedMarkerFilePath));
         Assert.False(fixture.Fs.Directory.Exists(Legacy));
         Assert.Equal(Managed, fixture.Paths.RootFolderPath);
-        Assert.False(fixture.Service.IsPending);
+        Assert.False(fixture.Paths.IsLegacyRootActive);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class RetroRewindMigrationServiceTests
 
         // An old install that shows up later (another Dolphin picked in settings) never takes over.
         fixture.Fs.Directory.CreateDirectory($"{Legacy}/RetroRewind6");
-        Assert.False(fixture.Service.IsPending);
+        Assert.False(fixture.Paths.IsLegacyRootActive);
         Assert.Equal(Managed, fixture.Paths.RootFolderPath);
     }
 
@@ -91,7 +91,7 @@ public class RetroRewindMigrationServiceTests
         // The drive is back on the next start, with the install and its saves.
         fixture.Fs.Directory.CreateDirectory($"{Legacy}/riivolution/save/RetroWFC/RMCP");
         fixture.Fs.File.WriteAllText($"{Legacy}/riivolution/save/RetroWFC/RMCP/rksys.dat", "save");
-        Assert.True(fixture.Service.IsPending);
+        Assert.True(fixture.Paths.IsLegacyRootActive);
 
         Assert.Equal(RetroRewindMigrationOutcome.Moved, fixture.Service.Migrate().Value);
         Assert.Equal("save", fixture.Fs.File.ReadAllText($"{Managed}/riivolution/save/RetroWFC/RMCP/rksys.dat"));
@@ -105,6 +105,33 @@ public class RetroRewindMigrationServiceTests
 
         Assert.Equal(RetroRewindMigrationOutcome.Deferred, fixture.Service.Migrate().Value);
         Assert.False(fixture.Fs.File.Exists(fixture.Paths.MigratedMarkerFilePath));
+    }
+
+    [Fact]
+    public void Migrate_WaitsForAMissingCustomLoadFolder_InsteadOfMovingAnOlderInstallFromTheDefaultOne()
+    {
+        var fixture = new Fixture(loadFolder: "/usb/Load");
+        fixture.Fs.Directory.CreateDirectory($"{Legacy}/riivolution/save/RetroWFC/RMCP");
+        fixture.Fs.File.WriteAllText($"{Legacy}/riivolution/save/RetroWFC/RMCP/rksys.dat", "older");
+
+        Assert.Equal(RetroRewindMigrationOutcome.Deferred, fixture.Service.Migrate().Value);
+
+        Assert.False(fixture.Fs.File.Exists(fixture.Paths.MigratedMarkerFilePath));
+        Assert.Equal("older", fixture.Fs.File.ReadAllText($"{Legacy}/riivolution/save/RetroWFC/RMCP/rksys.dat"));
+    }
+
+    [Fact]
+    public void Migrate_WaitsWhenTheSourceVanishesBeforeTheCopy_InsteadOfPublishingAnEmptyCopy()
+    {
+        var fixture = CrossDriveFixture.Create(vanishingSource: true);
+        fixture.Fs.Directory.CreateDirectory(@"D:\dolphin-user\Load\Riivolution\WheelWizard\riivolution\save");
+        fixture.Fs.File.WriteAllText(@"D:\dolphin-user\Load\Riivolution\WheelWizard\riivolution\save\rksys.dat", "save");
+
+        Assert.Equal(RetroRewindMigrationOutcome.Deferred, fixture.Service.Migrate().Value);
+
+        Assert.False(fixture.Fs.File.Exists(fixture.Paths.MigratedMarkerFilePath));
+        Assert.False(fixture.Fs.Directory.Exists(@"C:\launcher-data\RetroRewind"));
+        Assert.False(fixture.Fs.Directory.Exists(@"C:\launcher-data\RetroRewind.migrating"));
     }
 
     [Fact]
@@ -260,7 +287,7 @@ public class RetroRewindMigrationServiceTests
 
     private sealed record CrossDriveFixture(MockFileSystem Fs, CustomDistributionPaths Paths, RetroRewindMigrationService Service)
     {
-        public static CrossDriveFixture Create()
+        public static CrossDriveFixture Create(bool vanishingSource = false)
         {
             var fs = new MockFileSystem(options => options.SimulatingOperatingSystem(SimulationMode.Windows)).WithDrive("D:");
             // Windows cannot rename a folder onto another drive.
@@ -281,11 +308,22 @@ public class RetroRewindMigrationServiceTests
             var service = new RetroRewindMigrationService(
                 paths,
                 fs,
-                new DirectoryTransferService(fs),
+                vanishingSource ? new VanishingSourceTransfer() : new DirectoryTransferService(fs),
                 System.TimeProvider.System,
                 NullLogger<RetroRewindMigrationService>.Instance
             );
             return new(fs, paths, service);
         }
+    }
+
+    // The drive is unplugged between finding the install and copying it.
+    private sealed class VanishingSourceTransfer : IDirectoryTransferService
+    {
+        public DirectoryMoveContentsResult MoveContents(
+            string sourcePath,
+            string destinationPath,
+            bool deleteSource,
+            IProgress<double>? progress = null
+        ) => new(DirectoryMoveOutcome.NoOp, sourcePath, destinationPath, false, false, deleteSource, true);
     }
 }

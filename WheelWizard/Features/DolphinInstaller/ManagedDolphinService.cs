@@ -224,7 +224,8 @@ public sealed class ManagedDolphinService(
                 settings.Set(settings.DOLPHIN_LOCATION, location);
         }
 
-        if (!fileSystem.Path.PathsEqual(settings.Get(settings.USER_FOLDER_PATH), UserFolderPath))
+        var userFolder = settings.Get(settings.USER_FOLDER_PATH);
+        if (string.IsNullOrWhiteSpace(userFolder) || !fileSystem.Path.PathsEqual(userFolder, UserFolderPath))
             settings.Set(settings.USER_FOLDER_PATH, UserFolderPath);
     }
 

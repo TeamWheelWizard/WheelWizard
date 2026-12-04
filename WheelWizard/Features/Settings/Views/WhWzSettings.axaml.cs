@@ -450,6 +450,8 @@ public partial class WhWzSettings : UserControl
         var onboarding = Services.GetRequiredService<IOnboardingService>();
         var previousSettings = onboarding.CaptureFrontendSettings();
         var wasManaged = ManagedDolphin.IsActive;
+        // An already installed managed Dolphin keeps its own saves; only a fresh one gets the other Dolphin's data.
+        var wasInstalled = ManagedDolphin.IsInstalled;
 
         var window = new ProgressWindow(t("onboarding.dolphin_installing_title"));
         OperationResult result;
@@ -461,8 +463,8 @@ public partial class WhWzSettings : UserControl
                 window.SetExtraText(value.Message);
                 window.UpdateProgress(value.Percent);
             });
-            result = ManagedDolphin.IsInstalled ? ManagedDolphin.Activate() : await ManagedDolphin.InstallAsync(progress);
-            if (result.IsSuccess && sourceWii is not null && sourceConfig is not null)
+            result = wasInstalled ? ManagedDolphin.Activate() : await ManagedDolphin.InstallAsync(progress);
+            if (result.IsSuccess && !wasInstalled && sourceWii is not null && sourceConfig is not null)
                 result = await Task.Run(() => ManagedDolphin.ImportUserData(sourceWii, sourceConfig));
         }
         finally

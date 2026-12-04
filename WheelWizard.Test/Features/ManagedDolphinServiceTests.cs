@@ -57,6 +57,19 @@ public class ManagedDolphinServiceTests
         Assert.False(fixture.Fs.Directory.Exists($"{DataFolder}/Dolphin"));
     }
 
+    [Fact]
+    public void SyncSettings_RepairsAnEmptyUserFolder()
+    {
+        // A data folder moved outside the app leaves a saved path that no longer validates and loads as empty.
+        var fixture = new Fixture();
+        fixture.InstallManagedDolphin();
+        fixture.UserFolder.Set("", skipSave: true);
+
+        fixture.Managed.SyncSettings();
+
+        Assert.Equal(ManagedUser, fixture.UserFolder.Get());
+    }
+
     private sealed class Fixture
     {
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
