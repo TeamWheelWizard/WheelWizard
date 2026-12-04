@@ -19,8 +19,6 @@ public enum RetroRewindMigrationOutcome
 
 public interface IRetroRewindMigrationService
 {
-    bool IsPending { get; }
-
     /// <summary>
     /// Moves a Retro Rewind install out of Dolphin's Load folder into the managed folder, or records that there
     /// was none once that folder could actually be read, so this only ever happens once. A same-volume move
@@ -40,8 +38,6 @@ public sealed class RetroRewindMigrationService(
 {
     private const long FreeSpaceMargin = 64L * 1024 * 1024;
 
-    public bool IsPending => paths.IsLegacyRootActive;
-
     public OperationResult<RetroRewindMigrationOutcome> Migrate(Action? copyStarted = null, IProgress<double>? progress = null)
     {
         var destination = paths.ManagedRootFolderPath;
@@ -50,14 +46,16 @@ public sealed class RetroRewindMigrationService(
         // the copy is in place, so this is never the only copy.
         TryDelete(staging);
 
+        // Checked before picking a source: with a configured Load folder unplugged, the fallback Load folder may
+        // hold an older install that would otherwise be moved instead of the real one.
+        if (!paths.CanRuleOutLegacyRoot)
+        {
+            logger.LogInformation("The Dolphin folder that may hold Retro Rewind cannot be read; checking again next start");
+            return RetroRewindMigrationOutcome.Deferred;
+        }
+
         if (!paths.IsLegacyRootActive)
         {
-            if (!paths.CanRuleOutLegacyRoot)
-            {
-                logger.LogInformation("The Dolphin folder that may hold Retro Rewind cannot be read; checking again next start");
-                return RetroRewindMigrationOutcome.Deferred;
-            }
-
             MarkChecked();
             return RetroRewindMigrationOutcome.NotNeeded;
         }
@@ -103,6 +101,13 @@ public sealed class RetroRewindMigrationService(
             // Copy next to the managed root first, so an interrupted copy never becomes the active install.
             copyStarted?.Invoke();
             var result = transfer.MoveContents(source, staging, deleteSource: false, progress);
+            // NoOp means the source vanished mid-start (an unplugged drive); an empty copy must never take over.
+            if (result.Outcome == DirectoryMoveOutcome.NoOp)
+            {
+                TryDelete(staging);
+                PutBackSetAsideInstall(backup, destination);
+                return RetroRewindMigrationOutcome.Deferred;
+            }
             if (!result.IsSuccessful)
             {
                 TryDelete(staging);

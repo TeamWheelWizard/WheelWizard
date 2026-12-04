@@ -305,8 +305,9 @@ public sealed class OnboardingService(
     public bool HasDolphinNandToOffer =>
         RecompInstall?.IsInstalled == false && RecompData is { HasNandChoice: false, SourceNandFolderPath: not null };
 
+    // A backend that is already installed means the choice was made earlier (onboarding resumed after a restart).
     public Task<OperationResult> ApplyNandChoiceAsync(RecompNandChoice choice) =>
-        RecompData is { } data ? Task.Run(() => data.ApplyNandChoice(choice)) : Task.FromResult(Ok());
+        RecompData is { } data && RecompInstall?.IsInstalled != true ? Task.Run(() => data.ApplyNandChoice(choice)) : Task.FromResult(Ok());
 
     public Task<OperationResult> ApplyDefaultNandChoiceAsync() =>
         RecompData is { } data
@@ -375,7 +376,12 @@ public sealed class OnboardingService(
         if (!fileSystem.Directory.Exists(distributionPaths.RetroRewindFolderPath))
             return Fail(t("onboarding.rr_missing"));
 
-        var result = await install.InstallAsync(progress, confirmOfflineInstall: null, cancellationToken);
+        var presentation = services.GetService<IRecompPresentation>();
+        var result = await install.InstallAsync(
+            progress,
+            presentation is null ? null : presentation.ConfirmOfflineInstallAsync,
+            cancellationToken
+        );
         if (result.IsFailure)
             return result;
 

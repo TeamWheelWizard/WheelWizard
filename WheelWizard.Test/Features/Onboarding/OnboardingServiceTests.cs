@@ -54,6 +54,21 @@ public class OnboardingServiceTests
     }
 
     [Fact]
+    public async Task ResumingWithAnInstalledWiiCompiled_KeepsTheSaveDataChoiceMadeBefore()
+    {
+        var fixture = new Fixture();
+        var install = Substitute.For<IRecompInstallService>();
+        install.IsInstalled.Returns(true);
+        var data = Substitute.For<IRecompDolphinDataService>();
+        fixture.Services.GetService(typeof(IRecompInstallService)).Returns(install);
+        fixture.Services.GetService(typeof(IRecompDolphinDataService)).Returns(data);
+
+        Assert.True((await fixture.Service.ApplyNandChoiceAsync(RecompNandChoice.Private)).IsSuccess);
+
+        data.DidNotReceiveWithAnyArgs().ApplyNandChoice(default);
+    }
+
+    [Fact]
     public void AnEarlierSetupThatIsBrokenToday_GetsRepairedInsteadOfOnboarded()
     {
         // The Dolphin user folder is on a drive that is not plugged in on the first start of this version.
