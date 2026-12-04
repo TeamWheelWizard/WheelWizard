@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using MiiAnim.Core.Rig;
 using WheelWizard.MiiAnimations.Playback;
 using WheelWizard.MiiImages.Domain;
 
@@ -64,6 +65,19 @@ public sealed class MiiAnimatedImage : MiiImageControl
     public event Action<MiiHeadOnScreen?>? HeadMoved;
     private (IReadOnlyList<string> Entrance, IReadOnlyList<string>? Exit)? _arrival;
 
+    /// <summary>
+    /// Whether the Mii is live (realtime 3D) rather than a still picture (animations off, no OpenGL, or not started
+    /// yet), e.g. to hide a Mii that only makes sense when it moves. See <see cref="LiveChanged"/>.
+    /// </summary>
+    public bool IsLive => _view?.IsLive ?? false;
+
+    /// <summary>Fired when <see cref="IsLive"/> changes.</summary>
+    public event Action<bool>? LiveChanged;
+
+    /// <summary>Where a bone of the live Mii is in this control on its last drawn frame, e.g. to tie something to a hand.</summary>
+    public Point? BoneOnScreen(MiiBone bone) =>
+        _view?.BoneOnScreen(bone) is { } point && _view is { } view ? view.TranslatePoint(point, this) ?? point : null;
+
     /// <summary>Plays a random clip from <paramref name="folders"/> once (a reaction), then the performance carries on.</summary>
     public void Play(params string[] folders) => _view?.Play(folders);
 
@@ -83,10 +97,16 @@ public sealed class MiiAnimatedImage : MiiImageControl
     {
         base.OnApplyTemplate(e);
         if (_view is not null)
+        {
             _view.HeadMoved -= OnHeadMoved;
+            _view.LiveChanged -= OnLiveChanged;
+        }
         _view = e.NameScope.Find<MiiAnimatedView>("PART_Renderer");
         if (_view is not null)
+        {
             _view.HeadMoved += OnHeadMoved;
+            _view.LiveChanged += OnLiveChanged;
+        }
         if (_view is not null && _arrival is { } arrival)
         {
             _arrival = null;
@@ -95,6 +115,8 @@ public sealed class MiiAnimatedImage : MiiImageControl
     }
 
     private void OnHeadMoved(MiiHeadOnScreen? head) => HeadMoved?.Invoke(head);
+
+    private void OnLiveChanged(bool live) => LiveChanged?.Invoke(live);
 }
 
 /// <summary>Where a live Mii's head is in its control: the middle of the head and the top of it (hair included).</summary>

@@ -161,4 +161,17 @@ public static class MiiImageVariants
         CameraZoom = 1.32f,
         CameraVerticalOffset = 10f,
     };
+
+    /// <summary>
+    /// The loading popup's Miis (ProgressWindow): a 420 x 240 view over the popup's whole width, whole body at 0.8 px
+    /// per unit, with the stage's ground (y 0) on the view's middle row, where the clips touch the progress bar.
+    /// </summary>
+    public static readonly MiiImageSpecifications LoadingStage = new()
+    {
+        Name = "LoadingStage",
+        Type = MiiImageSpecifications.BodyType.all_body,
+        Size = MiiImageSpecifications.ImageSize.medium,
+        CameraZoom = 1.5f,
+        CameraVerticalOffset = -95f,
+    };
 }

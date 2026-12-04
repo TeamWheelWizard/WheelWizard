@@ -28,6 +28,7 @@ using WheelWizard.WheelWizardData;
 using WheelWizard.WheelWizardData.Domain;
 using WheelWizard.WheelWizardData.Views;
 using WheelWizard.WiiManagement.GameLicense;
+using WheelWizard.WiiManagement.MiiManagement.Domain.Mii;
 using WheelWizard.WiiManagement.MiiManagement.Views;
 using WheelWizard.WiiManagement.MiiManagement.Views.Editor;
 
@@ -399,6 +400,13 @@ public partial class Layout : BaseWindow, IPollingListener
         FriendsButton.BoxText = $"{onlineCount}/{friends.Count}";
         FriendsButton.BoxTip = onlineCount == 0 ? t("hover.friends_online.none") : t("hover.friends_online", count: onlineCount);
     }
+
+    /// <summary>
+    /// The Mii that keeps you company on loading popups: the current license's (as shown in the sidebar), or null with
+    /// animations or loading popup Miis turned off.
+    /// </summary>
+    public Mii? LoadingCompanionMii =>
+        SettingsService.ENABLE_ANIMATIONS.Get() && SettingsService.LOADING_MIIS.Get() ? SidebarCurrentUserProfile.Mii : null;
 
     public void UpdateSidebarProfile()
     {

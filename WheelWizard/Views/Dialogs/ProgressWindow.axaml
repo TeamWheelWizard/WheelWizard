@@ -7,7 +7,9 @@
                     xmlns:loc="clr-namespace:WheelWizard.Localization"
                     ClipToBounds="False"
                     mc:Ignorable="d" d:DesignHeight="170" d:DesignWidth="400"
-        xmlns:dialogBase="clr-namespace:WheelWizard.Views.Dialogs.Base">
+        xmlns:dialogBase="clr-namespace:WheelWizard.Views.Dialogs.Base"
+        xmlns:miiImages="clr-namespace:WheelWizard.MiiImages.Views"
+        xmlns:miiVars="using:WheelWizard.MiiImages.Domain">
     <Grid Width="400" MinHeight="150" MaxHeight="500">
         <Grid.RowDefinitions>
             <RowDefinition Height="40"/>
@@ -36,14 +38,30 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- Progress Bar -->
-            <ProgressBar Grid.Row="1" VerticalAlignment="Bottom" x:Name="ProgressBar" Height="20"
-                         Minimum="0" Maximum="100" Value="0"
-                         IsIndeterminate="False"
-                         BorderThickness="0"
-                         Foreground="{StaticResource Brand500}"
-                         Background="{StaticResource BackgroundLineColor}"
-                         Margin="0,10,0,0" />
+            <!-- Progress Bar, and the Mii that plays with it (see LoadingScene in the code behind). -->
+            <Grid Grid.Row="1" x:Name="BarHost" VerticalAlignment="Bottom" Margin="0,10,0,0" ClipToBounds="False">
+                <ProgressBar x:Name="ProgressBar" Height="20"
+                             Minimum="0" Maximum="100" Value="0"
+                             IsIndeterminate="False"
+                             BorderThickness="0"
+                             Foreground="{StaticResource Brand500}"
+                             Background="{StaticResource BackgroundLineColor}" />
+                <Canvas x:Name="RopeLayer" IsHitTestVisible="False" IsVisible="False" ClipToBounds="False">
+                    <Line x:Name="Rope" Stroke="{StaticResource Neutral300}" StrokeThickness="2" StrokeLineCap="Round" />
+                </Canvas>
+                <!-- 420 wide: the popup's whole width, padding included. Clips the Mii only for the peek scene. -->
+                <Panel x:Name="MiiFrame" IsVisible="False" IsHitTestVisible="False"
+                       Width="420" Height="240" HorizontalAlignment="Left" VerticalAlignment="Top"
+                       Margin="-10,0,0,0">
+                    <miiImages:MiiAnimatedImage x:Name="LoadingMii"
+                                                Width="420" Height="240" VerticalAlignment="Top"
+                                                LoadingColor="Transparent"
+                                                FallBackColor="Transparent"
+                                                MaxFramesPerSecond="0"
+                                                Opacity="0"
+                                                ImageVariant="{x:Static miiVars:MiiImageVariants.LoadingStage}" />
+                </Panel>
+            </Grid>
 
         </Grid>
         <components:ActionButton Grid.Row="2"
