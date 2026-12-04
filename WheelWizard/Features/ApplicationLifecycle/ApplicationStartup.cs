@@ -3,6 +3,7 @@ using WheelWizard.ApplicationIntegration;
 using WheelWizard.AutoUpdating;
 using WheelWizard.GameBanana.InstallRequests;
 using WheelWizard.Launching;
+using WheelWizard.Models.Enums;
 using WheelWizard.Mods;
 using WheelWizard.RrRooms;
 using WheelWizard.Settings;
@@ -66,9 +67,7 @@ public sealed class ApplicationStartup(
             }
             else if (options.LaunchRetroRewind || (!openedProtocol && settings.Get<bool>(settings.LAUNCH_RR_ON_STARTUP)))
             {
-                var result = await launchers.GetActiveLauncher().Launch().WaitAsync(cancellationToken);
-                if (result.IsFailure)
-                    logger.LogError(result.Error.Exception, "Failed to launch Retro Rewind on startup: {Message}", result.Error.Message);
+                await LaunchOnStartupAsync(cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
@@ -76,5 +75,33 @@ public sealed class ApplicationStartup(
         {
             logger.LogError(exception, "Failed to initialize application: {Message}", exception.Message);
         }
+    }
+
+    // Launching straight away would skip a pending update, so the player would start an outdated build every
+    // time one drops. Staying on Home instead leaves its Update button one click away (#543).
+    private async Task LaunchOnStartupAsync(CancellationToken cancellationToken)
+    {
+        if (updates.IsUpdateAvailable)
+        {
+            logger.LogInformation("Skipping the startup launch because a Wheel Wizard update is available.");
+            return;
+        }
+
+        var launcher = launchers.GetActiveLauncher();
+        var status = await launcher.GetCurrentStatus().WaitAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (status is not (WheelWizardStatus.Ready or WheelWizardStatus.NoServerButInstalled))
+        {
+            logger.LogInformation(
+                "Skipping the startup launch because {Game} is not ready to play ({Status}).",
+                launcher.GameTitle,
+                status
+            );
+            return;
+        }
+
+        var result = await launcher.Launch().WaitAsync(cancellationToken);
+        if (result.IsFailure)
+            logger.LogError(result.Error.Exception, "Failed to launch Retro Rewind on startup: {Message}", result.Error.Message);
     }
 }
