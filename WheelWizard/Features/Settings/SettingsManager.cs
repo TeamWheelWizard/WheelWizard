@@ -244,6 +244,7 @@ public class SettingsManager : ISettingsManager, IDisposable
             value => (value) is "0x00000001" or "0x00000002" or "0x00000004" or "0x00000008"
         );
 
+        // Readonly settings
         MACADDRESS = RegisterDolphin(("Dolphin.ini", "General", "WirelessMac"), "02:01:02:03:04:05", SettingValues.IsValidMacAddress);
         #endregion
 
