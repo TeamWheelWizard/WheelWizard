@@ -4,6 +4,7 @@ using System.Net.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testably.Abstractions.Testing;
 using WheelWizard.ApplicationData;
+using WheelWizard.MiiRendering;
 using WheelWizard.MiiRendering.Configuration;
 using WheelWizard.MiiRendering.Domain;
 using WheelWizard.MiiRendering.Services;
@@ -89,5 +90,32 @@ public class ManagedResourcePathTests
         Assert.Equal(new byte[] { 1, 2, 3, 4 }, fs.File.ReadAllBytes(initialTarget));
         Assert.False(fs.File.Exists(paths.ManagedResourcePath));
         Assert.False(fs.File.Exists(fs.Path.Combine(fs.Path.GetDirectoryName(initialTarget)!, "FFLResHigh.dat.partial")));
+    }
+
+    [Fact]
+    public async Task FailedResourceDownload_NamesTheArchiveUrlAndLastError()
+    {
+        var fs = new MockFileSystem();
+        var location = Substitute.For<IApplicationDataLocation>();
+        location.DirectoryPath.Returns(fs.Path.GetFullPath("/data"));
+        var api = Substitute.For<IMiiRenderingAssetApi>();
+        api.DownloadArchiveAsync(Arg.Any<CancellationToken>())
+            .Returns<Task<HttpResponseMessage>>(_ => throw new HttpRequestException("The SSL connection could not be established."));
+        var installer = new MiiRenderingResourceInstaller(
+            api,
+            Substitute.For<IMiiRenderingResourceLocator>(),
+            fs,
+            new MiiRenderingConfiguration { MinimumExpectedSizeBytes = 4 },
+            new MiiRenderingPaths(location, fs),
+            NullLogger<MiiRenderingResourceInstaller>.Instance
+        );
+
+        var result = await installer.DownloadAndInstallAsync();
+
+        Assert.True(result.IsFailure);
+        Assert.Contains(MiiRenderingEndpoints.ResourceArchiveUrl, result.Error!.Message);
+        Assert.Contains("The SSL connection could not be established.", result.Error.Message);
+        Assert.Contains("web.archive.org", result.Error.Message);
+        await api.Received(3).DownloadArchiveAsync(Arg.Any<CancellationToken>());
     }
 }

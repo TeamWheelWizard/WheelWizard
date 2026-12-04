@@ -89,6 +89,7 @@ public sealed class MiiRenderingResourceInstaller(
         CancellationToken cancellationToken
     )
     {
+        string? lastFailure = null;
         for (var attempt = 1; attempt <= MaxDownloadAttempts; attempt++)
         {
             progress?.Report(new($"Downloading archive (attempt {attempt}/{MaxDownloadAttempts})", 0, null));
@@ -105,6 +106,7 @@ public sealed class MiiRenderingResourceInstaller(
                         (int)response.StatusCode,
                         response.ReasonPhrase
                     );
+                    lastFailure = $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}".TrimEnd();
                     continue;
                 }
 
@@ -126,6 +128,8 @@ public sealed class MiiRenderingResourceInstaller(
                 if (validationResult.IsSuccess)
                     return archiveBytes;
 
+                lastFailure = validationResult.Error?.Message;
+
                 logger.LogWarning(
                     "Downloaded Mii rendering archive was invalid on attempt {Attempt}: {Message}",
                     attempt,
@@ -140,11 +144,16 @@ public sealed class MiiRenderingResourceInstaller(
                     attempt,
                     MaxDownloadAttempts
                 );
+                lastFailure = exception.Message;
             }
         }
 
-        // #todo: (#482) include the archive url in download errors so blocked hosts are easier to spot.
-        return Fail("Failed to download a valid Mii rendering archive after multiple attempts.");
+        return Fail(
+            $"Failed to download a valid Mii rendering archive after {MaxDownloadAttempts} attempts from "
+                + $"{MiiRenderingEndpoints.ResourceArchiveUrl}"
+                + (lastFailure is null ? "." : $" (last error: {lastFailure}).")
+                + $" If a firewall, antivirus or network filter blocks {new Uri(MiiRenderingEndpoints.ArchiveBaseUrl).Host}, allow it and try again."
+        );
     }
 
     private async Task ExtractResourceAsync(byte[] archiveBytes, string extractedPath, CancellationToken cancellationToken)
