@@ -77,8 +77,6 @@ public sealed class ApplicationStartup(
         }
     }
 
-    // An outdated Retro Rewind gets updated first, so players never start an old build when an update drops (#543).
-    // Wheel Wizard's own update prompt has already been answered by the time this runs.
     private async Task LaunchOnStartupAsync(CancellationToken cancellationToken)
     {
         var launcher = launchers.GetActiveLauncher();
