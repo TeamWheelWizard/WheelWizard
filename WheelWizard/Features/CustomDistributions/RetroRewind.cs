@@ -52,17 +52,20 @@ public class RetroRewind : IDistribution
     public string XMLFolderName => "riivolution";
     public string XMLFileName => "RetroRewind6";
 
+    //where the RR distribution lives
+    private string DistributionDataPath => _fileSystem.Path.Combine(_paths.RootFolderPath, FolderName);
+
+    //where the RR wiiDisc xml file lives
+    private string RiivolutionDiscXmlPath => _fileSystem.Path.Combine(_paths.RootFolderPath, XMLFolderName, $"{XMLFileName}.xml");
+
+    //where the previous install is kept while a new one is put in place
+    private string BackupDataPath => $"{DistributionDataPath}.old";
+    private string BackupDiscXmlPath => $"{RiivolutionDiscXmlPath}.old";
+
     public async Task<OperationResult> InstallAsync(DistributionOperation operation)
     {
-        // #todo: download and validate the replacement before removing the current install, then roll back if publishing fails.
         if (operation.CancellationToken.IsCancellationRequested)
             return Fail("Distribution installation was cancelled.");
-        if (GetCurrentVersion() is not null)
-        {
-            var removeResult = await RemoveAsync(operation);
-            if (removeResult.IsFailure)
-                return removeResult;
-        }
 
         if (HasOldRksys())
         {
@@ -73,20 +76,60 @@ public class RetroRewind : IDistribution
         if (serverResponse.IsFailure)
             return Fail("Could not connect to the server");
 
-        var downloadResult = await DownloadAndExtractRetroRewind(operation);
-        if (downloadResult.IsFailure)
-            return downloadResult;
+        // The current install stays untouched until the new one is downloaded and extracted.
+        // Only then it is moved aside, and it is put back when anything after that fails.
+        var tempExtractionPath = _paths.DownloadFolderPath;
+        try
+        {
+            var stageResult = await DownloadAndExtractRetroRewind(operation);
+            if (stageResult.IsFailure)
+                return stageResult;
 
-        if (operation.CancellationToken.IsCancellationRequested)
-            return Fail("Retro Rewind installation was cancelled.");
+            if (operation.CancellationToken.IsCancellationRequested)
+                return Fail("Retro Rewind installation was cancelled.");
 
-        var updateResult = await UpdateAsync(operation);
-        if (updateResult.IsFailure)
-            return updateResult;
+            var backupResult = BackupCurrentInstall();
+            if (backupResult.IsFailure)
+            {
+                // The backup can have moved part of the install aside before it failed, that part only lives in the backup now.
+                var rollbackResult = TryCatch(RestoreMissingFromBackup);
+                if (rollbackResult.IsFailure)
+                    _logger.LogError("Failed to roll back the {Title} backup: {Error}", Title, rollbackResult.Error.Message);
+                return backupResult;
+            }
 
-        return Ok();
+            var publishedFiles = new List<string>();
+            var installResult = await PublishAndUpdateAsync(tempExtractionPath, publishedFiles, operation);
+            if (installResult.IsFailure)
+            {
+                var restoreResult = RestoreBackup(publishedFiles);
+                if (restoreResult.IsFailure)
+                    _logger.LogError("Failed to restore the previous {Title} install: {Error}", Title, restoreResult.Error.Message);
+                return installResult;
+            }
+
+            var cleanupResult = TryCatch(DeleteBackup);
+            if (cleanupResult.IsFailure)
+                _logger.LogWarning("Failed to delete the previous {Title} install: {Error}", Title, cleanupResult.Error.Message);
+
+            return Ok();
+        }
+        finally
+        {
+            var tempCleanupResult = TryCatch(() =>
+            {
+                if (_fileSystem.Directory.Exists(tempExtractionPath))
+                    _fileSystem.Directory.Delete(tempExtractionPath, recursive: true);
+            });
+            if (tempCleanupResult.IsFailure)
+                _logger.LogWarning("Failed to delete the {Title} download folder: {Error}", Title, tempCleanupResult.Error.Message);
+        }
     }
 
+    /// <summary>
+    /// Downloads the full Retro Rewind archive and extracts it into the download folder.
+    /// Nothing outside the download folder is touched.
+    /// </summary>
     private async Task<OperationResult> DownloadAndExtractRetroRewind(DistributionOperation operation)
     {
         operation.Report(new(Message: t("progress.installing_rr_first_time")));
@@ -94,10 +137,6 @@ public class RetroRewind : IDistribution
         // where we'll do the extraction
         var tempExtractionPath = _paths.DownloadFolderPath;
 
-        //where all distributions are stored
-        var destinationParentDir = _fileSystem.DirectoryInfo.New(_paths.RootFolderPath);
-
-        OperationResult? result = null;
         try
         {
             // 1) Download
@@ -121,31 +160,49 @@ public class RetroRewind : IDistribution
             operation.Report(new(Message: t("state.extracting")));
 
             var extractResult = await Task.Run(() => ExtractZipFile(downloadedZipPath, tempExtractionPath, operation));
-
             if (extractResult.IsFailure)
-            {
-                result = extractResult;
-                throw extractResult.Error.Exception ?? new Exception(extractResult.Error.Message);
-            }
+                return extractResult;
 
             // 3) Locate the extracted sub-folder
             var sourceFolder = _fileSystem.Path.Combine(tempExtractionPath, FolderName);
             if (!_fileSystem.Directory.Exists(sourceFolder))
-                throw new DirectoryNotFoundException($"Could not find a '{FolderName}' folder inside {tempExtractionPath}");
+                return Fail($"Could not find a '{FolderName}' folder inside the downloaded Retro Rewind files.");
 
-            // 4) Remove existing install, if any
-            var removeResult = await RemoveAsync(operation);
-            if (removeResult.IsFailure)
-            {
-                result = removeResult;
-                throw removeResult.Error.Exception ?? new Exception(removeResult.Error.Message);
-            }
+            return Ok();
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, e.Message);
+            return Fail(e);
+        }
+        finally
+        {
+            if (_fileSystem.File.Exists(downloadedZipPath))
+                _fileSystem.File.Delete(downloadedZipPath);
+        }
+    }
 
-            // 5) Move over RetroRewind
+    /// <summary>
+    /// Moves the extracted files into place and brings them up to date.
+    /// Every file that is moved into place is added to <paramref name="publishedFiles"/> so a failure can undo it.
+    /// </summary>
+    private async Task<OperationResult> PublishAndUpdateAsync(
+        string tempExtractionPath,
+        List<string> publishedFiles,
+        DistributionOperation operation
+    )
+    {
+        try
+        {
+            //where all distributions are stored
+            var destinationParentDir = _fileSystem.DirectoryInfo.New(_paths.RootFolderPath);
+            var sourceFolder = _fileSystem.Path.Combine(tempExtractionPath, FolderName);
             var xmlFolderSource = _fileSystem.Path.Combine(tempExtractionPath, XMLFolderName);
-            var riivolutionFiles = _fileSystem.Directory.EnumerateFiles(xmlFolderSource, "*", SearchOption.AllDirectories);
+            var riivolutionFiles = _fileSystem.Directory.Exists(xmlFolderSource)
+                ? _fileSystem.Directory.EnumerateFiles(xmlFolderSource, "*", SearchOption.AllDirectories)
+                : [];
             var retroRewindFiles = _fileSystem.Directory.EnumerateFiles(sourceFolder, "*", SearchOption.AllDirectories);
-            foreach (var file in riivolutionFiles.Concat(retroRewindFiles))
+            foreach (var file in riivolutionFiles.Concat(retroRewindFiles).ToList())
             {
                 var destinationPath = _fileSystem.Path.Combine(
                     destinationParentDir.FullName,
@@ -153,28 +210,41 @@ public class RetroRewind : IDistribution
                 );
                 var destinationDirectoryName = _fileSystem.Path.GetDirectoryName(destinationPath);
                 if (destinationDirectoryName != null)
-                {
-                    var directory = _fileSystem.DirectoryInfo.New(destinationDirectoryName);
-                    if (!directory?.Exists ?? false)
-                        directory?.Create();
-                }
+                    _fileSystem.Directory.CreateDirectory(destinationDirectoryName);
                 _fileSystem.File.Move(file, destinationPath, false); //skip existing files for safety
+                // Moving never overwrites, so every file in this list is new and safe to remove again.
+                publishedFiles.Add(destinationPath);
             }
         }
         catch (Exception e)
         {
-            result ??= Fail(e);
             _logger.LogError(e, e.Message);
+            return Fail(e);
         }
-        finally
-        {
-            if (_fileSystem.File.Exists(downloadedZipPath))
-                _fileSystem.File.Delete(downloadedZipPath);
 
-            if (_fileSystem.Directory.Exists(tempExtractionPath))
-                _fileSystem.Directory.Delete(tempExtractionPath, recursive: true);
+        if (operation.CancellationToken.IsCancellationRequested)
+            return Fail("Retro Rewind installation was cancelled.");
+
+        // The archive can be older than the latest version, so apply the updates that came after it.
+        // This does not go through UpdateAsync, since that can start another install while this one is not finished yet.
+        var installedVersion = GetCurrentVersion();
+        if (installedVersion == null)
+            return Fail("The downloaded Retro Rewind files do not contain a valid version.");
+
+        var isUpToDate = await IsRRUpToDate(installedVersion);
+        if (isUpToDate.IsFailure)
+            return isUpToDate;
+        if (isUpToDate.Value)
+            return Ok();
+
+        try
+        {
+            return await ApplyUpdates(installedVersion, operation);
         }
-        return result ?? Ok();
+        catch (Exception e)
+        {
+            return e;
+        }
     }
 
     private async Task BackupOldrksys()
@@ -543,28 +613,100 @@ public class RetroRewind : IDistribution
 
     public Task<OperationResult> RemoveAsync(DistributionOperation operation)
     {
-        //where the RR distribution lives
-        var distributionDataDestination = _fileSystem.Path.Combine(_paths.RootFolderPath, FolderName);
-        //where the RR wiiDisc xml file lives
-        var riivolutionDiscXMLFile = _fileSystem.Path.Combine(_paths.RootFolderPath, XMLFolderName, $"{XMLFileName}.xml");
+        var result = TryCatch(
+            () =>
+            {
+                if (_fileSystem.Directory.Exists(DistributionDataPath))
+                    _fileSystem.Directory.Delete(DistributionDataPath, recursive: true);
+                if (_fileSystem.File.Exists(RiivolutionDiscXmlPath))
+                    _fileSystem.File.Delete(RiivolutionDiscXmlPath);
+                // A backup that is left behind would otherwise be seen as an interrupted install the next time.
+                DeleteBackup();
+            },
+            $"Failed to remove the current {Title} install"
+        );
 
-        if (_fileSystem.Directory.Exists(distributionDataDestination))
-            _fileSystem.Directory.Delete(distributionDataDestination, recursive: true);
-        if (_fileSystem.File.Exists(riivolutionDiscXMLFile))
-            _fileSystem.File.Delete(riivolutionDiscXMLFile);
-
-        return Task.FromResult(Ok());
+        return Task.FromResult(result);
     }
 
-    public async Task<OperationResult> ReinstallAsync(DistributionOperation operation)
-    {
-        // #todo: use the staged install flow here too so a failed download doesn't leave the user without a working install.
-        //Remove and install
-        var removeResult = await RemoveAsync(operation);
-        if (removeResult.IsFailure)
-            return removeResult;
+    // Installing already replaces the current install (and restores it when the install fails), so there is nothing extra to do here.
+    public Task<OperationResult> ReinstallAsync(DistributionOperation operation) => InstallAsync(operation);
 
-        return await InstallAsync(operation);
+    /// <summary>
+    /// Moves the current install (and its wiiDisc xml file) aside so it can be restored when the install fails.
+    /// </summary>
+    private OperationResult BackupCurrentInstall() =>
+        TryCatch(
+            () =>
+            {
+                // A backup can still be there when a previous install was interrupted. Whatever it holds that the
+                // current install is missing is the only copy of it left, so that has to go back before we replace it.
+                RestoreMissingFromBackup();
+                DeleteBackup();
+
+                if (_fileSystem.Directory.Exists(DistributionDataPath))
+                    _fileSystem.Directory.Move(DistributionDataPath, BackupDataPath);
+                if (_fileSystem.File.Exists(RiivolutionDiscXmlPath))
+                    _fileSystem.File.Move(RiivolutionDiscXmlPath, BackupDiscXmlPath, overwrite: true);
+            },
+            $"Failed to back up the current {Title} install"
+        );
+
+    /// <summary>
+    /// Puts back the parts of the backup that the current install is missing,
+    /// which is what an interrupted or half finished backup leaves behind.
+    /// </summary>
+    private void RestoreMissingFromBackup()
+    {
+        if (!_fileSystem.Directory.Exists(DistributionDataPath) && _fileSystem.Directory.Exists(BackupDataPath))
+            _fileSystem.Directory.Move(BackupDataPath, DistributionDataPath);
+        if (!_fileSystem.File.Exists(RiivolutionDiscXmlPath) && _fileSystem.File.Exists(BackupDiscXmlPath))
+            MoveDiscXmlBackupBack();
+    }
+
+    /// <summary>
+    /// Restores the install exactly as it was before it was moved aside,
+    /// so whatever the failed install added is removed as well.
+    /// </summary>
+    private OperationResult RestoreBackup(IEnumerable<string> publishedFiles) =>
+        TryCatch(
+            () =>
+            {
+                // Whatever the failed install left behind is worthless, only the backup is a real install.
+                if (_fileSystem.Directory.Exists(DistributionDataPath))
+                    _fileSystem.Directory.Delete(DistributionDataPath, recursive: true);
+                if (_fileSystem.File.Exists(RiivolutionDiscXmlPath))
+                    _fileSystem.File.Delete(RiivolutionDiscXmlPath);
+                // These files did not exist before the install (it never overwrites), so this never touches user files like saves.
+                foreach (var file in publishedFiles)
+                {
+                    if (_fileSystem.File.Exists(file))
+                        _fileSystem.File.Delete(file);
+                }
+
+                // Only the parts that were there before have a backup, so this restores that exact state.
+                if (_fileSystem.Directory.Exists(BackupDataPath))
+                    _fileSystem.Directory.Move(BackupDataPath, DistributionDataPath);
+                if (_fileSystem.File.Exists(BackupDiscXmlPath))
+                    MoveDiscXmlBackupBack();
+            },
+            $"Failed to restore the previous {Title} install"
+        );
+
+    private void MoveDiscXmlBackupBack()
+    {
+        var xmlFolder = _fileSystem.Path.GetDirectoryName(RiivolutionDiscXmlPath);
+        if (!string.IsNullOrEmpty(xmlFolder))
+            _fileSystem.Directory.CreateDirectory(xmlFolder);
+        _fileSystem.File.Move(BackupDiscXmlPath, RiivolutionDiscXmlPath, overwrite: true);
+    }
+
+    private void DeleteBackup()
+    {
+        if (_fileSystem.Directory.Exists(BackupDataPath))
+            _fileSystem.Directory.Delete(BackupDataPath, recursive: true);
+        if (_fileSystem.File.Exists(BackupDiscXmlPath))
+            _fileSystem.File.Delete(BackupDiscXmlPath);
     }
 
     public async Task<OperationResult<WheelWizardStatus>> GetCurrentStatusAsync()
