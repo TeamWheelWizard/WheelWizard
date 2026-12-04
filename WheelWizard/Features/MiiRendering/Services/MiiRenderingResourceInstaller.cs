@@ -148,8 +148,6 @@ public sealed class MiiRenderingResourceInstaller(
             }
         }
 
-        // Name the address: a firewall or filter blocking web.archive.org is the usual cause, and users could only
-        // find the host by reading the source (#482).
         return Fail(
             $"Failed to download a valid Mii rendering archive after {MaxDownloadAttempts} attempts from "
                 + $"{MiiRenderingEndpoints.ResourceArchiveUrl}"
