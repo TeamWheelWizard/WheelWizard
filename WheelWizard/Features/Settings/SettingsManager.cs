@@ -68,6 +68,12 @@ public class SettingsManager : ISettingsManager, IDisposable
         RECOMP_USE_DOLPHIN_DATA = RegisterWhWz("RecompUseDolphinData", false);
         // Whether private mode was initialized from the Wheel Wizard-owned Dolphin clone.
         RECOMP_COPY_DOLPHIN_NAND = RegisterWhWz("RecompCopyDolphinNand", false);
+        // Remembers that the data choice above was made, so a reinstall never asks again and flips it.
+        RECOMP_NAND_CHOICE_MADE = RegisterWhWz("RecompNandChoiceMade", false);
+        // What Wheel Wizard last wrote into WiiCompiled's Config.toml, to tell its own values from hand edits.
+        RECOMP_APPLIED_NAND_ROOT = RegisterWhWz("RecompAppliedNandRoot", "");
+        RECOMP_NAND_ROOT_APPLIED = RegisterWhWz("RecompNandRootApplied", false);
+        RECOMP_APPLIED_RETRO_REWIND_ROOT = RegisterWhWz("RecompAppliedRetroRewindRoot", "");
         DOLPHIN_LOCATION = RegisterWhWz(
             "DolphinLocation",
             // Use the wrapper for the Flatpak as the default value as a hint for curious users
@@ -339,6 +345,10 @@ public class SettingsManager : ISettingsManager, IDisposable
     public Setting<bool> ENABLE_RECOMP { get; }
     public Setting<bool> RECOMP_USE_DOLPHIN_DATA { get; }
     public Setting<bool> RECOMP_COPY_DOLPHIN_NAND { get; }
+    public Setting<bool> RECOMP_NAND_CHOICE_MADE { get; }
+    public Setting<string> RECOMP_APPLIED_NAND_ROOT { get; }
+    public Setting<bool> RECOMP_NAND_ROOT_APPLIED { get; }
+    public Setting<string> RECOMP_APPLIED_RETRO_REWIND_ROOT { get; }
     public Setting<bool> PREFERS_MODS_ROW_VIEW { get; }
     public Setting<bool> USE_PATCHES_SYSTEM { get; }
     public Setting<int> FOCUSED_USER { get; }

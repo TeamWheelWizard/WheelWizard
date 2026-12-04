@@ -41,6 +41,9 @@ public sealed record FrontendSettingsSnapshot(
 
     /// <summary>A user folder that was configured but not usable when captured (an unplugged drive).</summary>
     public string? UnavailableUserFolderPath { get; init; }
+
+    /// <summary>Whether WiiCompiled's data choice had been made, so backing out of the NAND step asks it again.</summary>
+    public bool RecompNandChoiceMade { get; init; }
 }
 
 public interface IOnboardingService
@@ -85,6 +88,12 @@ public interface IOnboardingService
     bool HasDolphinNandToOffer { get; }
 
     Task<OperationResult> ApplyNandChoiceAsync(RecompNandChoice choice);
+
+    /// <summary>
+    /// Without Dolphin data to offer: a WiiCompiled whose data choice was made before keeps it, anything else starts
+    /// with its own data.
+    /// </summary>
+    Task<OperationResult> ApplyDefaultNandChoiceAsync();
 
     /// <summary>Remembers the settings a frontend path writes, so backing out to the frontend choice can undo that path.</summary>
     FrontendSettingsSnapshot CaptureFrontendSettings();
@@ -293,11 +302,19 @@ public sealed class OnboardingService(
         : settings.Set(settings.GAME_LOCATION, path) ? Ok()
         : Fail(t("message_error.invalid_game_file.unreadable"));
 
-    public bool HasDolphinNandToOffer => RecompInstall?.IsInstalled == false && RecompData?.SourceNandFolderPath is not null;
+    public bool HasDolphinNandToOffer =>
+        RecompInstall?.IsInstalled == false && RecompData is { HasNandChoice: false, SourceNandFolderPath: not null };
 
     // A backend that is already installed means the choice was made earlier (onboarding resumed after a restart).
     public Task<OperationResult> ApplyNandChoiceAsync(RecompNandChoice choice) =>
         RecompData is { } data && RecompInstall?.IsInstalled != true ? Task.Run(() => data.ApplyNandChoice(choice)) : Task.FromResult(Ok());
+
+    public Task<OperationResult> ApplyDefaultNandChoiceAsync() =>
+        RecompData is { } data
+            ? Task.Run(
+                () => RecompInstall?.IsInstalled == true || data.HasNandChoice ? Ok() : data.ApplyNandChoice(RecompNandChoice.Private)
+            )
+            : Task.FromResult(Ok());
 
     public FrontendSettingsSnapshot CaptureFrontendSettings() =>
         new(
@@ -310,6 +327,7 @@ public sealed class OnboardingService(
         {
             UnavailableDolphinLocation = settings.DOLPHIN_LOCATION.HasUnavailableValue ? settings.DOLPHIN_LOCATION.UnavailableValue : null,
             UnavailableUserFolderPath = settings.USER_FOLDER_PATH.HasUnavailableValue ? settings.USER_FOLDER_PATH.UnavailableValue : null,
+            RecompNandChoiceMade = settings.Get(settings.RECOMP_NAND_CHOICE_MADE),
         };
 
     public void RestoreFrontendSettings(FrontendSettingsSnapshot snapshot)
@@ -320,6 +338,7 @@ public sealed class OnboardingService(
         Restore(settings.DOLPHIN_MANAGED, snapshot.DolphinManaged);
         Restore(settings.RECOMP_USE_DOLPHIN_DATA, snapshot.RecompSharesDolphinData);
         Restore(settings.RECOMP_COPY_DOLPHIN_NAND, snapshot.RecompCopiesDolphinNand);
+        Restore(settings.RECOMP_NAND_CHOICE_MADE, snapshot.RecompNandChoiceMade);
     }
 
     private void Restore<T>(Setting<T> setting, T value, T? unavailable = default)
