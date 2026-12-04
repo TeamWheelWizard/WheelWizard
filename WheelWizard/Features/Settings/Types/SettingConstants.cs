@@ -26,6 +26,13 @@ public static class SettingValues
         return scale >= MinWindowScale && scale <= MaxWindowScale;
     }
 
+    /// <summary>Six colon-separated hex pairs, the form Dolphin writes for <c>WirelessMac</c>.</summary>
+    public static bool IsValidMacAddress(string? value)
+    {
+        var parts = value?.Trim().Split(':');
+        return parts is { Length: 6 } && parts.All(part => part.Length == 2 && part.All(char.IsAsciiHexDigit));
+    }
+
     public static readonly Dictionary<string, string> GFXRenderers = new() //Display name, value
     {
 #if WINDOWS

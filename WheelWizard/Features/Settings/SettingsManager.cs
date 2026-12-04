@@ -245,8 +245,9 @@ public class SettingsManager : ISettingsManager, IDisposable
         );
 
         // Readonly settings
-        // #todo: (#377) validate blank mac settings and guide recovery before mii creation; add a regression test.
-        MACADDRESS = RegisterDolphin(("Dolphin.ini", "General", "WirelessMac"), "02:01:02:03:04:05");
+        // Dolphin leaves WirelessMac blank until it first needs one, so a blank or malformed value falls back to the
+        // default instead of reaching Mii creation as an unusable system ID (#377). Loading never writes it back.
+        MACADDRESS = RegisterDolphin(("Dolphin.ini", "General", "WirelessMac"), "02:01:02:03:04:05", SettingValues.IsValidMacAddress);
         #endregion
 
         #region Recomp settings
