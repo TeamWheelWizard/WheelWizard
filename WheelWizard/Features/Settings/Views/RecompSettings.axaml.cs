@@ -380,6 +380,8 @@ public partial class RecompSettings : UserControl
                 return;
             }
 
+            // The next install asks about the data again, unless WiiCompiled's data was kept (then it stays in use).
+            DolphinData?.ForgetNandChoice();
             ViewUtils.ShowSnackbar(t("status.recomp_uninstalled"));
         }
         finally

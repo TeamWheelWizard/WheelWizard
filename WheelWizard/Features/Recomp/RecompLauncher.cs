@@ -136,10 +136,12 @@ public class RecompLauncher(
     /// existing Dolphin NAND, a copy of it, or nothing. Dolphin advises against other programs using
     /// its NAND in place, so that trade-off is the user's call, not a silent default. An installed
     /// setup keeps whatever was chosen before; the Recomp Settings page is where that changes later.
+    /// "Installed" only looks at the setup host, which an update or a cleanup can remove, so a choice that was
+    /// already made (or WiiCompiled data that is already there) counts too: asking again could switch to other data.
     /// </summary>
     private async Task<OperationResult> AskForDolphinNandChoiceAsync()
     {
-        if (installService.IsInstalled)
+        if (installService.IsInstalled || await Task.Run(() => dolphinData.HasNandChoice))
             return Ok();
 
         // There is no Dolphin data to offer, so the recomp simply starts with its own.

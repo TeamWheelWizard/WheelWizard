@@ -55,6 +55,163 @@ public class RecompConfigPathsTests
     }
 
     [Fact]
+    public void ApplyPaths_KeepsAHandEditedNandRoot_UntilTheSharingChoiceChanges()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/dolphin/Wii");
+        fixture.UseDolphinData.Set(true, skipSave: true);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal("/dolphin/Wii", fixture.NandRoot.Get());
+
+        // Someone points Config.toml at another NAND by hand; launches and updates leave it alone.
+        fixture.NandRoot.Set("/my/own/nand", skipSave: true);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal("/my/own/nand", fixture.NandRoot.Get());
+        fixture.RecompSettings.DidNotReceive().RemoveTomlSetting(Arg.Any<string>(), "paths", "nand_root");
+
+        // Turning sharing off in Wheel Wizard is a real change, so Wheel Wizard's answer is written again.
+        fixture.UseDolphinData.Set(false, skipSave: true);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal("", fixture.NandRoot.Get());
+        fixture.RecompSettings.Received(1).RemoveTomlSetting(fixture.ConfigPath, "paths", "nand_root");
+    }
+
+    [Fact]
+    public void ApplyPaths_RewritesAKeyThatARecreatedConfigLost()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/dolphin/Wii");
+        fixture.UseDolphinData.Set(true, skipSave: true);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+
+        fixture.NandRoot.Set("", skipSave: true);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+
+        Assert.Equal("/dolphin/Wii", fixture.NandRoot.Get());
+    }
+
+    [Fact]
+    public void ApplyPaths_ReplacesItsOwnStaleRetroRewindRoot_ButKeepsAHandEditedOne()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/data/RetroRewind/RetroRewind6");
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+
+        // A hand edit is kept while Wheel Wizard's Retro Rewind stays where it is.
+        fixture.RetroRewindRoot.Set("/elsewhere/RetroRewind6", skipSave: true);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal("/elsewhere/RetroRewind6", fixture.RetroRewindRoot.Get());
+
+        // Retro Rewind moves (a relocated data folder): the root follows it.
+        fixture.Fs.Directory.CreateDirectory("/moved/RetroRewind/RetroRewind6");
+        fixture.Distribution.RetroRewindFolderPath.Returns("/moved/RetroRewind/RetroRewind6");
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal("/moved/RetroRewind/RetroRewind6", fixture.RetroRewindRoot.Get());
+    }
+
+    [Fact]
+    public void ApplyPaths_FirstRun_TakesOverWhatAnOlderWheelWizardWrote()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/dolphin/Wii");
+        fixture.UseDolphinData.Set(true, skipSave: true);
+        fixture.NandRoot.Set("/older/wheelwizard/value", skipSave: true);
+
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+
+        Assert.Equal("/dolphin/Wii", fixture.NandRoot.Get());
+        Assert.Equal("/dolphin/Wii", fixture.AppliedNandRoot.Get());
+        Assert.True(fixture.NandRootApplied.Get());
+    }
+
+    [Fact]
+    public void CopyNand_KeepsTheEarlierCopy_AsATimestampedBackup()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/dolphin/Wii/title");
+        fixture.Fs.File.WriteAllText("/dolphin/Wii/title/rksys.dat", "dolphin");
+        fixture.Fs.Directory.CreateDirectory("/data/Recomp/Nand/title");
+        fixture.Fs.File.WriteAllText("/data/Recomp/Nand/title/rksys.dat", "wiicompiled progress");
+
+        Assert.True(fixture.Service.CopyNandForRecomp().IsSuccess);
+
+        Assert.Equal("dolphin", fixture.Fs.File.ReadAllText("/data/Recomp/Nand/title/rksys.dat"));
+        var backup = Assert.Single(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+        Assert.Equal("wiicompiled progress", fixture.Fs.File.ReadAllText($"{backup}/title/rksys.dat"));
+
+        // A second copy in the same second never replaces the first backup.
+        Assert.True(fixture.Service.CopyNandForRecomp().IsSuccess);
+        Assert.Contains(
+            fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"),
+            folder => fixture.Fs.File.ReadAllText($"{folder}/title/rksys.dat") == "wiicompiled progress"
+        );
+    }
+
+    [Fact]
+    public void CopyNand_ThatFails_PutsTheEarlierCopyBack()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/dolphin/Wii/title");
+        fixture.Fs.File.WriteAllText("/dolphin/Wii/title/rksys.dat", "dolphin");
+        fixture.Fs.Directory.CreateDirectory("/data/Recomp/Nand/title");
+        fixture.Fs.File.WriteAllText("/data/Recomp/Nand/title/rksys.dat", "wiicompiled progress");
+        using (
+            fixture.Fs.Intercept.Event(
+                _ => throw new IOException("The disk is full."),
+                change =>
+                    change.ChangeType == WatcherChangeTypes.Changed
+                    && change.FileSystemType == FileSystemTypes.File
+                    && change.Path.StartsWith("/data/Recomp/Nand/", StringComparison.Ordinal)
+            )
+        )
+        {
+            Assert.True(fixture.Service.CopyNandForRecomp().IsFailure);
+        }
+
+        Assert.Equal("wiicompiled progress", fixture.Fs.File.ReadAllText("/data/Recomp/Nand/title/rksys.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+    }
+
+    [Fact]
+    public void CopyNand_ThatCannotMoveTheEarlierCopyAside_LeavesItAlone()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/dolphin/Wii/title");
+        fixture.Fs.File.WriteAllText("/dolphin/Wii/title/rksys.dat", "dolphin");
+        fixture.Fs.Directory.CreateDirectory("/data/Recomp/Nand/title");
+        fixture.Fs.File.WriteAllText("/data/Recomp/Nand/title/rksys.dat", "wiicompiled progress");
+        using (
+            fixture.Fs.Intercept.Event(
+                _ => throw new IOException("The file is in use."),
+                change => change.ChangeType == WatcherChangeTypes.Renamed && change.FileSystemType == FileSystemTypes.Directory
+            )
+        )
+        {
+            Assert.True(fixture.Service.CopyNandForRecomp().IsFailure);
+        }
+
+        Assert.Equal("wiicompiled progress", fixture.Fs.File.ReadAllText("/data/Recomp/Nand/title/rksys.dat"));
+    }
+
+    [Fact]
+    public void NandChoice_IsRemembered_AndInferredFromExistingWiiCompiledData()
+    {
+        var fixture = new Fixture(withConfig: false);
+        Assert.False(fixture.Service.HasNandChoice);
+
+        fixture.Service.SetSharingEnabled(false);
+        Assert.True(fixture.Service.HasNandChoice);
+
+        fixture.Service.ForgetNandChoice();
+        Assert.False(fixture.Service.HasNandChoice);
+
+        // A setup from before the choice was remembered: WiiCompiled's own NAND is there.
+        fixture.Fs.Directory.CreateDirectory("/data/Recomp/UserData/NAND");
+        Assert.True(fixture.Service.HasNandChoice);
+    }
+
+    [Fact]
     public void NandChoices_ShareCopyAndPrivate_SetTheMatchingFlags()
     {
         var data = Substitute.For<IRecompDolphinDataService>();
@@ -79,14 +236,19 @@ public class RecompConfigPathsTests
 
     private sealed class Fixture
     {
+        public string ConfigPath => "/data/Recomp/UserData/Config.toml";
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
         public WhWzSetting<string> NandRoot { get; } = new("nand_root", "");
         public WhWzSetting<string> RetroRewindRoot { get; } = new("retro_rewind_root", "");
         public WhWzSetting<bool> UseDolphinData { get; } = new("UseDolphinData", false);
         public WhWzSetting<string> NandOverride { get; } = new("NandRootPath", "");
+        public WhWzSetting<string> AppliedNandRoot { get; } = new("RecompAppliedNandRoot", "");
+        public WhWzSetting<bool> NandRootApplied { get; } = new("RecompNandRootApplied", false);
+        public IRecompSettingManager RecompSettings { get; } = Substitute.For<IRecompSettingManager>();
+        public ICustomDistributionPaths Distribution { get; } = Substitute.For<ICustomDistributionPaths>();
         public RecompDolphinDataService Service { get; }
 
-        public Fixture()
+        public Fixture(bool withConfig = true)
         {
             var settings = Substitute.For<ISettingsManager>();
             var userFolder = new WhWzSetting<string>("UserFolderPath", "/dolphin");
@@ -95,6 +257,10 @@ public class RecompConfigPathsTests
             settings.RECOMP_RETRO_REWIND_ROOT.Returns(RetroRewindRoot);
             settings.RECOMP_USE_DOLPHIN_DATA.Returns(UseDolphinData);
             settings.RECOMP_COPY_DOLPHIN_NAND.Returns(copy);
+            settings.RECOMP_NAND_CHOICE_MADE.Returns(new WhWzSetting<bool>("RecompNandChoiceMade", false));
+            settings.RECOMP_APPLIED_NAND_ROOT.Returns(AppliedNandRoot);
+            settings.RECOMP_NAND_ROOT_APPLIED.Returns(NandRootApplied);
+            settings.RECOMP_APPLIED_RETRO_REWIND_ROOT.Returns(new WhWzSetting<string>("RecompAppliedRetroRewindRoot", ""));
             settings.USER_FOLDER_PATH.Returns(userFolder);
             settings.NAND_ROOT_PATH.Returns(NandOverride);
             settings.Get(Arg.Any<Setting<string>>()).Returns(call => call.Arg<Setting<string>>().Get());
@@ -102,22 +268,30 @@ public class RecompConfigPathsTests
             settings
                 .Set(Arg.Any<Setting<string>>(), Arg.Any<string>(), Arg.Any<bool>())
                 .Returns(call => call.Arg<Setting<string>>().Set(call.ArgAt<string>(1), skipSave: true));
+            settings
+                .Set(Arg.Any<Setting<bool>>(), Arg.Any<bool>(), Arg.Any<bool>())
+                .Returns(call => call.Arg<Setting<bool>>().Set(call.ArgAt<bool>(1), skipSave: true));
 
             var paths = Substitute.For<IRecompPaths>();
-            paths.ConfigFilePath.Returns("/data/Recomp/UserData/Config.toml");
-            Fs.Directory.CreateDirectory("/data/Recomp/UserData");
-            Fs.File.WriteAllText("/data/Recomp/UserData/Config.toml", "[paths]\n");
+            paths.ConfigFilePath.Returns(ConfigPath);
+            paths.NandCopyFolderPath.Returns("/data/Recomp/Nand");
+            paths.PrivateNandFolderPath.Returns("/data/Recomp/UserData/NAND");
+            if (withConfig)
+            {
+                Fs.Directory.CreateDirectory("/data/Recomp/UserData");
+                Fs.File.WriteAllText(ConfigPath, "[paths]\n");
+            }
 
-            var distribution = Substitute.For<ICustomDistributionPaths>();
-            distribution.RetroRewindFolderPath.Returns("/data/RetroRewind/RetroRewind6");
+            Distribution.RetroRewindFolderPath.Returns("/data/RetroRewind/RetroRewind6");
 
             Service = new RecompDolphinDataService(
                 settings,
-                Substitute.For<IRecompSettingManager>(),
+                RecompSettings,
                 Fs,
                 Substitute.For<IDolphinDiscoveryService>(),
                 paths,
-                distribution
+                Distribution,
+                System.TimeProvider.System
             );
         }
     }

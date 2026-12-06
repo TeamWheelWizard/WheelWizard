@@ -175,6 +175,45 @@ public class OnboardingServiceTests
         Assert.Equal("/usb/Dolphin", fixture.UserFolder.UnavailableValue);
     }
 
+    [Fact]
+    public void BackingOutOfTheNandStep_AsksTheDataQuestionAgain()
+    {
+        var fixture = new Fixture();
+        var snapshot = fixture.Service.CaptureFrontendSettings();
+        fixture.NandChoiceMade.Set(true, skipSave: true);
+        fixture.ShareNand.Set(true, skipSave: true);
+
+        fixture.Service.RestoreFrontendSettings(snapshot);
+
+        Assert.False(fixture.NandChoiceMade.Get());
+        Assert.False(fixture.ShareNand.Get());
+    }
+
+    [Fact]
+    public void AWiiCompiledWhoseDataChoiceWasMade_IsNotAskedAgain_NorSwitchedToPrivate()
+    {
+        var fixture = new Fixture();
+        var install = Substitute.For<IRecompInstallService>();
+        install.IsInstalled.Returns(false); // the setup host went missing
+        var data = Substitute.For<IRecompDolphinDataService>();
+        data.SourceNandFolderPath.Returns("/dolphin/Wii");
+        data.HasNandChoice.Returns(true);
+        fixture.Services.GetService(typeof(IRecompInstallService)).Returns(install);
+        fixture.Services.GetService(typeof(IRecompDolphinDataService)).Returns(data);
+
+        Assert.False(fixture.Service.HasDolphinNandToOffer);
+        Assert.True(fixture.Service.ApplyDefaultNandChoiceAsync().Result.IsSuccess);
+        data.DidNotReceive().SetSharingEnabled(Arg.Any<bool>());
+        data.DidNotReceive().SetCopyEnabled(Arg.Any<bool>());
+
+        // A first install without any choice yet starts private.
+        data.HasNandChoice.Returns(false);
+        data.SourceNandFolderPath.Returns((string?)null);
+        Assert.True(fixture.Service.ApplyDefaultNandChoiceAsync().Result.IsSuccess);
+        data.Received(1).SetSharingEnabled(false);
+        data.Received(1).SetCopyEnabled(false);
+    }
+
     private sealed class Fixture
     {
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
@@ -188,6 +227,7 @@ public class OnboardingServiceTests
         public WhWzSetting<bool> Managed { get; } = new("DolphinManaged", false);
         public WhWzSetting<bool> ShareNand { get; } = new("RecompUseDolphinData", false);
         public WhWzSetting<bool> CopyNand { get; } = new("RecompCopyDolphinNand", false);
+        public WhWzSetting<bool> NandChoiceMade { get; } = new("RecompNandChoiceMade", false);
         public OnboardingService Service { get; }
 
         public Fixture(string defaultLocation = "")
@@ -202,6 +242,7 @@ public class OnboardingServiceTests
             Settings.DOLPHIN_MANAGED.Returns(Managed);
             Settings.RECOMP_USE_DOLPHIN_DATA.Returns(ShareNand);
             Settings.RECOMP_COPY_DOLPHIN_NAND.Returns(CopyNand);
+            Settings.RECOMP_NAND_CHOICE_MADE.Returns(NandChoiceMade);
             Settings.Get(Arg.Any<Setting<string>>()).Returns(call => call.Arg<Setting<string>>().Get());
             Settings.Get(Arg.Any<Setting<bool>>()).Returns(call => call.Arg<Setting<bool>>().Get());
             Settings

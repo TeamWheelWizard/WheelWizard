@@ -49,6 +49,17 @@ public interface ISettingsProperties
     Setting<bool> ENABLE_RECOMP { get; }
     Setting<bool> RECOMP_USE_DOLPHIN_DATA { get; }
     Setting<bool> RECOMP_COPY_DOLPHIN_NAND { get; }
+
+    /// <summary>The user answered where WiiCompiled's Wii data comes from; a reinstall or a missing setup host keeps that answer.</summary>
+    Setting<bool> RECOMP_NAND_CHOICE_MADE { get; }
+
+    /// <summary>The <c>nand_root</c> Wheel Wizard last wrote into Config.toml ("" for none), once <see cref="RECOMP_NAND_ROOT_APPLIED"/> is set.</summary>
+    Setting<string> RECOMP_APPLIED_NAND_ROOT { get; }
+
+    Setting<bool> RECOMP_NAND_ROOT_APPLIED { get; }
+
+    /// <summary>The <c>retro_rewind_root</c> Wheel Wizard last wrote into Config.toml, or "" before its first write.</summary>
+    Setting<string> RECOMP_APPLIED_RETRO_REWIND_ROOT { get; }
     Setting<bool> PREFERS_MODS_ROW_VIEW { get; }
     Setting<bool> USE_PATCHES_SYSTEM { get; }
     Setting<int> FOCUSED_USER { get; }
