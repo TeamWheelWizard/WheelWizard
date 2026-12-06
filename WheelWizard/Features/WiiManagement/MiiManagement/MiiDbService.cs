@@ -114,23 +114,15 @@ public class MiiDbService(IMiiRepositoryService repository, TimeProvider timePro
         if (newMii == null)
             return Fail("Mii cannot be null", MessageTranslation.Error_MiiSerializer_MiiNotNull);
 
-        var macParts = macAddress.Split(':');
-        if (macParts.Length != 6)
+        if (!MacAddress.TryParse(macAddress, out var mac))
             return Fail("Invalid MAC address format.", MessageTranslation.Error_UpdateMiiDb_InvalidMac);
         newMii.IsInvalid = false;
 
-        var getMacAddress = TryCatch(() =>
-        {
-            var macBytes = new byte[6];
-            for (var i = 0; i < 6; i++)
-                macBytes[i] = byte.Parse(macParts[i], System.Globalization.NumberStyles.HexNumber);
-            newMii.SystemId0 = (byte)((macBytes[0] + macBytes[1] + macBytes[2]) & 0xFF);
-            newMii.SystemId1 = macBytes[3];
-            newMii.SystemId2 = macBytes[4];
-            newMii.SystemId3 = macBytes[5];
-        });
-        if (getMacAddress.IsFailure)
-            return getMacAddress;
+        var systemId = MacAddress.ToMiiSystemId(mac);
+        newMii.SystemId0 = systemId[0];
+        newMii.SystemId1 = systemId[1];
+        newMii.SystemId2 = systemId[2];
+        newMii.SystemId3 = systemId[3];
 
         var miiId = GenerateMiiId();
         newMii.MiiId1 = miiId[0];
