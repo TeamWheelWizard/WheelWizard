@@ -165,6 +165,21 @@ public class MiiFaceLibraryTests
     }
 
     [Fact]
+    public void Library_ReadsAGameFileWithoutTheLibraryOnceUntilItChanges()
+    {
+        var (library, discImages, fs) = Fixture(gameLocation: "/games/other.iso");
+        fs.File.WriteAllBytes("/games/other.iso", [1]);
+        discImages.ReadFile("/games/other.iso", RflResource.DiscPath).Returns(new OperationError { Message = "No face library." });
+
+        Assert.True(library.Load().IsFailure);
+        Assert.True(library.Load().IsFailure);
+        fs.File.WriteAllBytes("/games/other.iso", [1, 2]);
+        Assert.True(library.Load().IsFailure);
+
+        discImages.Received(2).ReadFile("/games/other.iso", RflResource.DiscPath);
+    }
+
+    [Fact]
     public void Library_ReadsTheRealDiscLayout()
     {
         var fs = new MockFileSystem();

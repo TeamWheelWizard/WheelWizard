@@ -141,6 +141,8 @@ internal sealed unsafe class MiiGpuRenderer : IDisposable
         // Where the frame goes (the UI's framebuffer). It's drawn into the multisampled one when the driver can.
         var output = (uint)_gl.GetInteger(GetPName.DrawFramebufferBinding);
         var target = BeginMultisample(width, height) ? _msaaFbo : output;
+        // A multisample setup that just failed leaves its own (deleted) framebuffer bound.
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, target);
 
         _gl.Enable(EnableCap.DepthTest);
         _gl.DepthFunc(DepthFunction.Lequal);

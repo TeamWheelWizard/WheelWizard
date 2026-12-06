@@ -10,11 +10,14 @@ public interface IMiiFaceLibrary
     OperationResult<RflResource> Load();
 }
 
-/// <summary>Reads the face library from the game file once, and again only when the game file changes.</summary>
+/// <summary>
+/// Reads the face library from the game file once, and again only when the game file changes. A game file without one
+/// is remembered too: every Mii on screen asks again each frame, and reading the disc each time would be slow.
+/// </summary>
 public sealed class MiiFaceLibrary(ISettingsManager settings, IDiscImageService discImages, IFileSystem fileSystem) : IMiiFaceLibrary
 {
     private readonly object _lock = new();
-    private (string Path, long Length, DateTime LastWrite, RflResource Resource)? _cache;
+    private (string Path, long Length, DateTime LastWrite, OperationResult<RflResource> Result)? _cache;
 
     public OperationResult<RflResource> Load()
     {
@@ -28,17 +31,12 @@ public sealed class MiiFaceLibrary(ISettingsManager settings, IDiscImageService 
             if (!file.Exists)
                 return Fail($"Game file not found: {path}");
             if (_cache is { } cached && cached.Path == path && cached.Length == file.Length && cached.LastWrite == file.LastWriteTimeUtc)
-                return cached.Resource;
+                return cached.Result;
 
             var archive = discImages.ReadFile(path, RflResource.DiscPath);
-            if (archive.IsFailure)
-                return archive.Error!;
-            var resource = RflResource.FromArchive(archive.Value);
-            if (resource.IsFailure)
-                return resource.Error!;
-
-            _cache = (path, file.Length, file.LastWriteTimeUtc, resource.Value);
-            return resource.Value;
+            OperationResult<RflResource> result = archive.IsFailure ? archive.Error! : RflResource.FromArchive(archive.Value);
+            _cache = (path, file.Length, file.LastWriteTimeUtc, result);
+            return result;
         }
     }
 }
