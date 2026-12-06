@@ -33,7 +33,11 @@ public class RecompUninstallTests
             .Returns(_ =>
             {
                 if (recovered)
+                {
+                    // Like the real setup: its uninstall removes only the games it built.
+                    fixture.FileSystem.Directory.Delete(fixture.Backend + "/Install", true);
                     return Task.FromResult(Ok(0));
+                }
                 if (outcome.StartsWith("cancelled"))
                     cancellation.Cancel();
                 if (outcome == "cancelled-throw")
@@ -59,43 +63,27 @@ public class RecompUninstallTests
         recovered = true;
         Assert.True((await fixture.Service.UninstallAsync()).IsSuccess);
         Assert.False(fixture.FileSystem.File.Exists(fixture.Host));
+        Assert.Equal("private save", fixture.FileSystem.File.ReadAllText(fixture.Backend + "/NAND/title/save"));
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Linux_Success_RemovesManagedFiles_AndKeepsBundledHost(bool bundled)
+    [InlineData(true, false, false, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(true, true, true, false)]
+    [InlineData(false, false, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, false, true)]
+    public async Task Uninstall_KeepsSharedBackendAndNand_WithOrWithoutStandaloneOrManagedHost(
+        bool mac,
+        bool standalone,
+        bool missingHost,
+        bool bundled
+    )
     {
-        using var fixture = new Fixture(bundled: bundled);
-        Assert.False(fixture.Service.PreservesSharedDataOnUninstall);
-
-        Assert.True((await fixture.Service.UninstallAsync()).IsSuccess);
-
-        await fixture
-            .Runner.Received(1)
-            .RunAsync(
-                fixture.Host,
-                Arg.Is<IReadOnlyList<string>>(args => args.SequenceEqual(new[] { "uninstall" })),
-                null,
-                null,
-                CancellationToken.None
-            );
-        Assert.False(fixture.FileSystem.Directory.Exists(fixture.Backend));
-        Assert.False(fixture.FileSystem.Directory.Exists(fixture.Cache));
-        Assert.False(fixture.FileSystem.Directory.Exists(fixture.NandCopy));
-        Assert.False(fixture.FileSystem.File.Exists(fixture.State));
-        Assert.Equal(bundled, fixture.FileSystem.File.Exists(fixture.Host));
-        fixture.AssertRetroRewind();
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task Mac_Uninstall_KeepsSharedBackendAndNand_WithOrWithoutStandaloneOrManagedHost(bool standalone, bool missingHost)
-    {
-        using var fixture = new Fixture(mac: true);
+        // Linux used to delete ~/.local/share/WiiCompiled outright, taking a standalone install's saves with it.
+        using var fixture = new Fixture(mac: mac, bundled: bundled);
         var sharedFiles = fixture
             .Snapshot(fixture.Backend)
             .Where(pair =>
@@ -104,7 +92,9 @@ public class RecompUninstallTests
             )
             .Concat(fixture.Snapshot(fixture.NandCopy))
             .ToDictionary(pair => pair.Key, pair => pair.Value);
-        const string standaloneApp = "/Applications/WiiCompiled.app/Contents/MacOS/WiiCompiled";
+        var standaloneApp = mac
+            ? "/Applications/WiiCompiled.app/Contents/MacOS/WiiCompiled"
+            : "/home/user/Applications/WiiCompiled.AppImage";
         if (standalone)
             fixture.Write(standaloneApp, "standalone runtime");
         if (missingHost)
@@ -146,7 +136,10 @@ public class RecompUninstallTests
             );
         fixture.AssertFiles(sharedFiles);
         Assert.Equal(standalone, fixture.FileSystem.File.Exists(standaloneApp));
-        Assert.False(fixture.FileSystem.Directory.Exists(fixture.HostFolder));
+        // A bundled (Flatpak extension) host belongs to the sandbox and is never deleted.
+        Assert.Equal(bundled, fixture.FileSystem.File.Exists(fixture.Host));
+        if (!bundled)
+            Assert.False(fixture.FileSystem.Directory.Exists(fixture.HostFolder));
         Assert.False(fixture.FileSystem.Directory.Exists(fixture.Cache));
         Assert.False(fixture.FileSystem.File.Exists(fixture.State));
         Assert.False(fixture.FileSystem.Directory.Exists(fixture.Backend + "/Install/Base"));
@@ -173,13 +166,15 @@ public class RecompUninstallTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("not json")]
-    [InlineData("""{"Products":[]}""")]
-    [InlineData("""{"Products":[{"Profile":"base","InstallDirectory":"/Applications"}]}""")]
-    public async Task Mac_KeepsRecoveryFiles_WhenRecordsCannotIdentifyManagedProducts(string? contents)
+    [InlineData(true, null)]
+    [InlineData(true, "not json")]
+    [InlineData(true, """{"Products":[]}""")]
+    [InlineData(true, """{"Products":[{"Profile":"base","InstallDirectory":"/Applications"}]}""")]
+    [InlineData(false, null)]
+    [InlineData(false, """{"Products":[]}""")]
+    public async Task KeepsRecoveryFiles_WhenRecordsCannotIdentifyManagedProducts(bool mac, string? contents)
     {
-        using var fixture = new Fixture(mac: true);
+        using var fixture = new Fixture(mac: mac);
         var path = fixture.Backend + "/install-state.json";
         if (contents is null)
             fixture.FileSystem.File.Delete(path);
@@ -191,10 +186,12 @@ public class RecompUninstallTests
         fixture.AssertFiles(files);
     }
 
-    [Fact]
-    public async Task Mac_KeepsRecoveryFiles_WhenBackendLeavesGamesBehind()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task KeepsRecoveryFiles_WhenBackendLeavesGamesBehind(bool mac)
     {
-        using var fixture = new Fixture(mac: true);
+        using var fixture = new Fixture(mac: mac);
         fixture
             .Runner.RunAsync(
                 Arg.Any<string>(),

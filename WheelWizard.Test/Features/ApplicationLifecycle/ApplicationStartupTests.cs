@@ -4,6 +4,7 @@ using WheelWizard.ApplicationLifecycle;
 using WheelWizard.AutoUpdating;
 using WheelWizard.GameBanana.InstallRequests;
 using WheelWizard.Launching;
+using WheelWizard.Models.Enums;
 using WheelWizard.Mods;
 using WheelWizard.RrRooms;
 using WheelWizard.Settings;
@@ -64,6 +65,67 @@ public class ApplicationStartupTests
         await fixture.Launch.Received(expected ? 1 : 0).Launch();
         fixture.Live.Received(1).Start();
         await fixture.Requests.Received(protocol ? 1 : 0).HandleAsync(Arg.Any<string>());
+    }
+
+    [Theory]
+    [InlineData(WheelWizardStatus.Ready, true)]
+    [InlineData(WheelWizardStatus.NoServerButInstalled, true)]
+    [InlineData(WheelWizardStatus.NotInstalled, false)]
+    [InlineData(WheelWizardStatus.ConfigNotFinished, false)]
+    [InlineData(WheelWizardStatus.NoServer, false)]
+    public async Task StartupLaunch_OnlyLaunchesWhenTheGameIsReadyToPlay(WheelWizardStatus status, bool expected)
+    {
+        var fixture = new Fixture();
+        fixture.Settings.Get<bool>(fixture.Settings.LAUNCH_RR_ON_STARTUP).Returns(true);
+        fixture.Launch.GetCurrentStatus().Returns(status);
+
+        await fixture.Startup.RunAsync(new StartupOptions(null, false));
+
+        await fixture.Launch.DidNotReceive().Update();
+        await fixture.Launch.Received(expected ? 1 : 0).Launch();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StartupLaunch_UpdatesAnOutdatedGameFirstThenLaunches(bool cli)
+    {
+        var fixture = new Fixture();
+        fixture.Settings.Get<bool>(fixture.Settings.LAUNCH_RR_ON_STARTUP).Returns(!cli);
+        fixture.Launch.GetCurrentStatus().Returns(WheelWizardStatus.OutOfDate);
+        var updated = false;
+        fixture
+            .Launch.Update()
+            .Returns(_ =>
+            {
+                updated = true;
+                return Ok();
+            });
+        fixture
+            .Launch.Launch()
+            .Returns(_ =>
+            {
+                Assert.True(updated);
+                return Ok();
+            });
+
+        await fixture.Startup.RunAsync(new StartupOptions(null, cli));
+
+        await fixture.Launch.Received(1).Update();
+        await fixture.Launch.Received(1).Launch();
+    }
+
+    [Fact]
+    public async Task StartupLaunch_DoesNotLaunchWhenTheUpdateFails()
+    {
+        var fixture = new Fixture();
+        fixture.Settings.Get<bool>(fixture.Settings.LAUNCH_RR_ON_STARTUP).Returns(true);
+        fixture.Launch.GetCurrentStatus().Returns(WheelWizardStatus.OutOfDate);
+        fixture.Launch.Update().Returns(Fail("download failed"));
+
+        await fixture.Startup.RunAsync(new StartupOptions(null, false));
+
+        await fixture.Launch.DidNotReceive().Launch();
     }
 
     [Fact]
@@ -185,6 +247,7 @@ public class ApplicationStartupTests
             Badges.LoadBadgesAsync().Returns(Ok());
             Launchers.GetActiveLauncher().Returns(Launch);
             Launch.Launch().Returns(Ok());
+            Launch.GetCurrentStatus().Returns(WheelWizardStatus.Ready);
             DiscordInvites.LaunchAsync().Returns(Ok());
             Startup = new ApplicationStartup(
                 Mods,

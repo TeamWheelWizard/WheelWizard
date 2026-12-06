@@ -166,6 +166,139 @@ public class DistributionInstallTests
         Assert.False(fixture.Fs.Directory.Exists(beta ? fixture.Paths.BetaFolderPath : fixture.Paths.RetroRewindFolderPath));
     }
 
+    [Fact]
+    public async Task StableReinstall_KeepsExistingInstall_WhenDownloadFails()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture
+            .Downloads.DownloadAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<bool>(),
+                Arg.Any<IProgress<DownloadProgress>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Task.FromResult<OperationResult<string>>(Fail("Server offline")));
+
+        var result = await fixture.Stable.ReinstallAsync(new());
+
+        Assert.True(result.IsFailure);
+        fixture.AssertExistingInstallIsIntact();
+    }
+
+    [Fact]
+    public async Task StableReinstall_KeepsExistingInstall_WhenExtractionFails()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Archive = "this is not a zip file"u8.ToArray();
+
+        var result = await fixture.Stable.ReinstallAsync(new());
+
+        Assert.True(result.IsFailure);
+        fixture.AssertExistingInstallIsIntact();
+        Assert.False(fixture.Fs.Directory.Exists(fixture.Paths.DownloadFolderPath));
+    }
+
+    [Fact]
+    public async Task StableReinstall_RestoresExactPreviousInstall_WhenTheNewFilesAreInvalid()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        // No version file, so the install is only found to be broken after it was moved into place.
+        fixture.Archive = Zip(
+            ("RetroRewind6/data.bin", "new payload"),
+            ("riivolution/RetroRewind6.xml", "new xml"),
+            ("riivolution/Extra.xml", "extra")
+        );
+
+        var result = await fixture.Stable.ReinstallAsync(new());
+
+        Assert.True(result.IsFailure);
+        fixture.AssertExistingInstallIsIntact();
+        Assert.False(fixture.Fs.File.Exists(fixture.Fs.Path.Combine(fixture.Paths.RetroRewindFolderPath, "data.bin")));
+        Assert.False(fixture.Fs.File.Exists(fixture.Fs.Path.Combine(fixture.Paths.XmlFolderPath, "Extra.xml")));
+    }
+
+    [Fact]
+    public async Task StableReinstall_ReplacesExistingInstall_WhenSuccessful()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Archive = Zip(
+            ("RetroRewind6/version.txt", "6.0.0"),
+            ("RetroRewind6/data.bin", "new payload"),
+            ("riivolution/RetroRewind6.xml", "new xml")
+        );
+
+        var result = await fixture.Stable.ReinstallAsync(new());
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : "");
+        Assert.Equal("6.0.0", fixture.Stable.GetCurrentVersion()!.ToString());
+        Assert.Equal("new payload", fixture.Fs.File.ReadAllText(fixture.Fs.Path.Combine(fixture.Paths.RetroRewindFolderPath, "data.bin")));
+        Assert.Equal("new xml", fixture.Fs.File.ReadAllText(fixture.Paths.XmlFilePath));
+        Assert.False(fixture.Fs.File.Exists(fixture.OldOnlyFilePath));
+        Assert.Equal("save", fixture.Fs.File.ReadAllText(fixture.SaveFilePath));
+        Assert.False(fixture.Fs.Directory.Exists(fixture.BackupFolderPath));
+        Assert.False(fixture.Fs.File.Exists(fixture.BackupXmlFilePath));
+    }
+
+    [Fact]
+    public async Task StableReinstall_RecoversTheBackupOfAnInterruptedInstall_WhenThereIsNoInstallLeft()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        // An install that got interrupted right after it moved the previous install aside.
+        fixture.Fs.Directory.Move(fixture.Paths.RetroRewindFolderPath, fixture.BackupFolderPath);
+        fixture.Fs.File.Move(fixture.Paths.XmlFilePath, fixture.BackupXmlFilePath);
+        fixture.Archive = Zip(("RetroRewind6/data.bin", "new payload"));
+
+        var result = await fixture.Stable.ReinstallAsync(new());
+
+        Assert.True(result.IsFailure);
+        fixture.AssertExistingInstallIsIntact();
+    }
+
+    [Fact]
+    public async Task StableReinstall_KeepsExistingInstall_WhenOnlyPartOfItCouldBeBackedUp()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Archive = Zip(("RetroRewind6/version.txt", "6.0.0"), ("riivolution/RetroRewind6.xml", "new xml"));
+        // Moving the xml file aside fails, which only happens after the install folder already moved.
+        fixture.Fs.Intercept.Event(
+            _ => throw new IOException("The xml file is in use."),
+            change => change.Path.EndsWith(".xml.old", StringComparison.OrdinalIgnoreCase)
+        );
+
+        var result = await fixture.Stable.ReinstallAsync(new());
+
+        Assert.True(result.IsFailure);
+        Assert.Contains("Failed to back up", result.Error.Message);
+        Assert.Equal("5.0.0", fixture.Stable.GetCurrentVersion()!.ToString());
+        Assert.Equal("old xml", fixture.Fs.File.ReadAllText(fixture.Paths.XmlFilePath));
+        Assert.False(fixture.Fs.Directory.Exists(fixture.BackupFolderPath));
+    }
+
+    [Fact]
+    public async Task StableRemove_DeletesTheInstallAndAnyLeftoverBackup()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Fs.Directory.CreateDirectory(fixture.BackupFolderPath);
+        fixture.Fs.File.WriteAllText(fixture.BackupXmlFilePath, "stale");
+
+        var result = await fixture.Stable.RemoveAsync(new());
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : "");
+        Assert.False(fixture.Fs.Directory.Exists(fixture.Paths.RetroRewindFolderPath));
+        Assert.False(fixture.Fs.File.Exists(fixture.Paths.XmlFilePath));
+        Assert.False(fixture.Fs.Directory.Exists(fixture.BackupFolderPath));
+        Assert.False(fixture.Fs.File.Exists(fixture.BackupXmlFilePath));
+        Assert.Equal("save", fixture.Fs.File.ReadAllText(fixture.SaveFilePath));
+    }
+
     private sealed class Fixture
     {
         public MockFileSystem Fs { get; } = new();
@@ -175,6 +308,34 @@ public class DistributionInstallTests
         public byte[] Archive { get; set; } = [];
         public RetroRewind Stable { get; }
         public RetroRewindBeta Beta { get; }
+
+        public string BackupFolderPath => $"{Paths.RetroRewindFolderPath}.old";
+        public string BackupXmlFilePath => $"{Paths.XmlFilePath}.old";
+        public string OldOnlyFilePath => Fs.Path.Combine(Paths.RetroRewindFolderPath, "old-only.bin");
+        public string PatchFilePath => Fs.Path.Combine(Paths.PatchesFolderPath, "MyPatch.szs");
+        public string SaveFilePath => Fs.Path.Combine(Paths.SaveFolderPath, "RMCP", "rksys.dat");
+
+        public void CreateExistingInstall()
+        {
+            Fs.Directory.CreateDirectory(Paths.PatchesFolderPath);
+            Fs.Directory.CreateDirectory(Fs.Path.GetDirectoryName(SaveFilePath)!);
+            Fs.File.WriteAllText(Fs.Path.Combine(Paths.RetroRewindFolderPath, "version.txt"), "5.0.0");
+            Fs.File.WriteAllText(OldOnlyFilePath, "old");
+            Fs.File.WriteAllText(PatchFilePath, "patch");
+            Fs.File.WriteAllText(Paths.XmlFilePath, "old xml");
+            Fs.File.WriteAllText(SaveFilePath, "save");
+        }
+
+        public void AssertExistingInstallIsIntact()
+        {
+            Assert.Equal("5.0.0", Fs.File.ReadAllText(Fs.Path.Combine(Paths.RetroRewindFolderPath, "version.txt")));
+            Assert.Equal("old", Fs.File.ReadAllText(OldOnlyFilePath));
+            Assert.Equal("patch", Fs.File.ReadAllText(PatchFilePath));
+            Assert.Equal("old xml", Fs.File.ReadAllText(Paths.XmlFilePath));
+            Assert.Equal("save", Fs.File.ReadAllText(SaveFilePath));
+            Assert.False(Fs.Directory.Exists(BackupFolderPath));
+            Assert.False(Fs.File.Exists(BackupXmlFilePath));
+        }
 
         public Fixture()
         {
