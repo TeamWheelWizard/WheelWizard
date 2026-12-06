@@ -174,6 +174,27 @@ public class RecompConfigPathsTests
     }
 
     [Fact]
+    public void CopyNand_ThatCannotMoveTheEarlierCopyAside_LeavesItAlone()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/dolphin/Wii/title");
+        fixture.Fs.File.WriteAllText("/dolphin/Wii/title/rksys.dat", "dolphin");
+        fixture.Fs.Directory.CreateDirectory("/data/Recomp/Nand/title");
+        fixture.Fs.File.WriteAllText("/data/Recomp/Nand/title/rksys.dat", "wiicompiled progress");
+        using (
+            fixture.Fs.Intercept.Event(
+                _ => throw new IOException("The file is in use."),
+                change => change.ChangeType == WatcherChangeTypes.Renamed && change.FileSystemType == FileSystemTypes.Directory
+            )
+        )
+        {
+            Assert.True(fixture.Service.CopyNandForRecomp().IsFailure);
+        }
+
+        Assert.Equal("wiicompiled progress", fixture.Fs.File.ReadAllText("/data/Recomp/Nand/title/rksys.dat"));
+    }
+
+    [Fact]
     public void NandChoice_IsRemembered_AndInferredFromExistingWiiCompiledData()
     {
         var fixture = new Fixture(withConfig: false);

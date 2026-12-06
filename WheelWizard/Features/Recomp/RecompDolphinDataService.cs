@@ -160,10 +160,19 @@ public sealed class RecompDolphinDataService(
             return Fail("No Dolphin Wii data folder was found to copy.");
 
         var destination = paths.NandCopyFolderPath;
-        string? backup = null;
+        string? backup;
         try
         {
             backup = SetAsideExistingCopy(destination);
+        }
+        catch (Exception)
+        {
+            // The earlier copy is still in place, so there is nothing of this attempt to clean up.
+            return Fail("Wheel Wizard could not move the earlier WiiCompiled Wii data copy aside.");
+        }
+
+        try
+        {
             CopyDirectory(source, destination);
         }
         catch (Exception)
