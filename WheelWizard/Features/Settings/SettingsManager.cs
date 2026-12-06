@@ -8,6 +8,7 @@ using WheelWizard.Settings.Types;
 using WheelWizard.Shared.IO;
 using WheelWizard.Shared.Platform;
 using WheelWizard.Shared.Processes;
+using WheelWizard.WiiManagement;
 
 namespace WheelWizard.Settings;
 
@@ -264,8 +265,7 @@ public class SettingsManager : ISettingsManager, IDisposable
         );
 
         // Readonly settings
-        // #todo: (#377) validate blank mac settings and guide recovery before mii creation; add a regression test.
-        MACADDRESS = RegisterDolphin(("Dolphin.ini", "General", "WirelessMac"), "02:01:02:03:04:05");
+        MACADDRESS = RegisterDolphin(("Dolphin.ini", "General", "WirelessMac"), "02:01:02:03:04:05", MacAddress.IsValid);
         #endregion
 
         #region Recomp settings
