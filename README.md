@@ -28,9 +28,9 @@ Wheel Wizard, our mod manager, is created for the sole purpose of convenience. T
 
 In order to play, a Mario Kart Wii game backup, dumped by you, is required. Accepted formats are .iso, .gcm, .gcz, .ciso, .wbfs, .wia and .rvz. Depending on what you like to play, a specific game version may be required.
 
-| Retro Rewind in Dolphin | Wiicompiled (with or without Retro Rewind) |
-|-------------------------|--------------------------------------------|
-| Any region              | PAL only                                   |
+| Retro Rewind in Dolphin | Wiicompiled                                                           |
+|-------------------------|-----------------------------------------------------------------------|
+| Any region              | PAL (Europe & Australia), NTSC-U (America) or NTSC-J (Japan & Taiwan) |
 
 
 ## Free and Open Source
