@@ -254,6 +254,13 @@ public sealed class RecompDolphinDataService(
             ? settings.Get<string>(settings.RECOMP_APPLIED_NAND_ROOT)
             : null;
         var current = settings.Get<string>(settings.RECOMP_NAND_ROOT);
+        // Older versions kept no history. Preserve a working NAND and track our own default for later changes.
+        if (lastApplied is null && !settings.Get(settings.RECOMP_NAND_CHOICE_MADE) && ValidateNandFolder(current) is not null)
+        {
+            RememberAppliedNandRoot(desired);
+            return Ok();
+        }
+
         if (!ShouldWrite(current, desired, lastApplied))
         {
             if (SamePath(current, desired))

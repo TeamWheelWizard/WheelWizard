@@ -54,6 +54,63 @@ public class ExistingRecompSetupTests
     }
 
     [Fact]
+    public void ACustomNandSurvivesMigrationAndLaunchUntilSharingIsEnabled()
+    {
+        var install = RecompUser(out var toml);
+        install.WithRetroRewind();
+        const string custom = @"D:\My Wii Data";
+        install.Fs.Directory.CreateDirectory(custom);
+        WriteToml(install, toml, $"[paths]\nnand_root = \"{Escape(custom)}\"\n");
+        install.FlushConfig();
+
+        install.Boot();
+
+        var session = install.Boot(runStartup: false);
+        Assert.Equal(custom, session.Settings.RECOMP_NAND_ROOT.Get());
+        Assert.Equal(install.Combine(install.ManagedRoot, "RetroRewind6"), session.Settings.RECOMP_RETRO_REWIND_ROOT.Get());
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(custom, install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+
+        session.RecompData.SetSharingEnabled(true);
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(install.Combine(install.UserFolder, "Wii"), install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+    }
+
+    [Fact]
+    public void ACustomNandSurvivesTheFirstLaunchWithSharingEnabled()
+    {
+        var install = RecompUser(out var toml);
+        install.WithRetroRewind(install.ManagedRoot);
+        const string custom = @"D:\Custom NAND";
+        install.Fs.Directory.CreateDirectory(custom);
+        WriteToml(install, toml, $"[paths]\nnand_root = '{custom}'\n");
+        install.WithConfig("RecompUseDolphinData", true).FlushConfig();
+
+        var session = install.Boot();
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(custom, install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+
+        session.RecompData.SetSharingEnabled(false);
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.DoesNotContain("nand_root", install.Fs.File.ReadAllText(toml));
+    }
+
+    [Fact]
+    public void EnablingSharingBeforeTheFirstLaunchReplacesACustomNand()
+    {
+        var install = RecompUser(out var toml);
+        const string custom = @"D:\Custom NAND";
+        install.Fs.Directory.CreateDirectory(custom);
+        WriteToml(install, toml, $"[paths]\nnand_root = '{custom}'\n");
+        install.FlushConfig();
+
+        var session = install.Boot();
+        session.RecompData.SetSharingEnabled(true);
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(install.Combine(install.UserFolder, "Wii"), install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+    }
+
+    [Fact]
     public void AWiiCompiledOnlyUser_KeepsTheirConfigWorkingBeforeEveryLaunch()
     {
         var install = RecompUser(out var toml, dolphinConfigured: false);
