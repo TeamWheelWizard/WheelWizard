@@ -57,6 +57,28 @@ public class CrashReportCollectorTests
     }
 
     [Fact]
+    public void WiiCompiledCrash_WithoutAUsableSnapshot_IsNotPickedUp()
+    {
+        var fixture = new Fixture();
+        fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"an old crash"}""", LaunchedAt.AddSeconds(1));
+
+        Assert.Null(fixture.Collector.FindWiiCompiledCrash(WiiCompiledRunSnapshot.Unavailable));
+    }
+
+    [Fact]
+    public void WiiCompiledCrash_FirstRunEver_IsPickedUp()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.Delete(RunsFolder);
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
+        fixture.Fs.Directory.CreateDirectory(RunsFolder);
+        fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"a native crash occurred"}""", LaunchedAt.AddSeconds(5));
+
+        Assert.True(before.IsAvailable);
+        Assert.NotNull(fixture.Collector.FindWiiCompiledCrash(before));
+    }
+
+    [Fact]
     public void WiiCompiledCrash_KeepsTheEndOfALongConsoleLog()
     {
         var fixture = new Fixture();

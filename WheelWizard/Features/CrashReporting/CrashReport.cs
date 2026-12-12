@@ -25,8 +25,16 @@ public sealed record CrashReport(
     IReadOnlyList<CrashReportFile> Files
 );
 
-/// <summary>The WiiCompiled run folders that existed before a launch; only a folder that is not in here can hold its crash.</summary>
-public sealed record WiiCompiledRunSnapshot(IReadOnlySet<string> RunFolders)
+/// <summary>
+/// The WiiCompiled run folders that existed before a launch; only a folder that is not in here can hold its crash.
+/// When the folders could not be listed, <see cref="IsAvailable"/> is false: then every folder would look new, so no
+/// crash is attributed to the launch at all.
+/// </summary>
+public sealed record WiiCompiledRunSnapshot(IReadOnlySet<string> RunFolders, bool IsAvailable = true)
 {
+    /// <summary>No run folders yet, e.g. before the first run ever.</summary>
     public static WiiCompiledRunSnapshot Empty { get; } = new(new HashSet<string>());
+
+    /// <summary>Listing the run folders failed, so it is unknown which ones are new.</summary>
+    public static WiiCompiledRunSnapshot Unavailable { get; } = new(new HashSet<string>(), IsAvailable: false);
 }

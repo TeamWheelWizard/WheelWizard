@@ -68,12 +68,15 @@ public sealed class CrashReportCollector(
         catch (Exception exception)
         {
             logger.LogWarning(exception, "Could not list WiiCompiled's run folders");
-            return WiiCompiledRunSnapshot.Empty;
+            return WiiCompiledRunSnapshot.Unavailable;
         }
     }
 
     public CrashReport? FindWiiCompiledCrash(WiiCompiledRunSnapshot before)
     {
+        // Without a usable snapshot an earlier run's crash could pass for this launch's and hide the real launch error.
+        if (!before.IsAvailable)
+            return null;
         try
         {
             var logsFolder = WiiCompiledLogsFolderPath();
