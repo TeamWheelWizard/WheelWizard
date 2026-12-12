@@ -49,6 +49,9 @@ public interface IRecompDolphinDataService
     /// A value someone edited by hand is kept until Wheel Wizard's own answer changes (see the remarks there).
     /// </summary>
     OperationResult ApplyPathsToRecompConfig();
+
+    /// <summary>Apply a confirmed settings change even if the same NAND mode was already selected.</summary>
+    OperationResult ApplySelectedNand();
 }
 
 public sealed class RecompDolphinDataService(
@@ -217,7 +220,11 @@ public sealed class RecompDolphinDataService(
         return backup;
     }
 
-    public OperationResult ApplyPathsToRecompConfig()
+    public OperationResult ApplySelectedNand() => ApplyPathsToRecompConfig(explicitChoice: true);
+
+    public OperationResult ApplyPathsToRecompConfig() => ApplyPathsToRecompConfig(explicitChoice: false);
+
+    private OperationResult ApplyPathsToRecompConfig(bool explicitChoice)
     {
         var nandFolderPath = NandFolderPath is { } nand ? NormalizeFolder(nand) : null;
         try
@@ -229,7 +236,7 @@ public sealed class RecompDolphinDataService(
             if (!fileSystem.File.Exists(paths.ConfigFilePath))
                 return Ok();
 
-            var nandResult = ApplyNandRoot(nandFolderPath);
+            var nandResult = ApplyNandRoot(nandFolderPath, explicitChoice);
             if (nandResult.IsFailure)
                 return nandResult;
 
@@ -241,7 +248,7 @@ public sealed class RecompDolphinDataService(
         }
     }
 
-    private OperationResult ApplyNandRoot(string? nandFolderPath)
+    private OperationResult ApplyNandRoot(string? nandFolderPath, bool explicitChoice)
     {
         // Sharing Dolphin's NAND while Dolphin's folder is out of reach (an unplugged drive): this runs before every
         // launch now, and dropping the key would start the runtime on a new empty NAND instead of the shared one.
@@ -250,23 +257,23 @@ public sealed class RecompDolphinDataService(
 
         // An absent key is the runtime's own NAND, which is what private mode without a copy means.
         var desired = nandFolderPath ?? "";
-        var lastApplied = settings.Get<bool>(settings.RECOMP_NAND_ROOT_APPLIED)
-            ? settings.Get<string>(settings.RECOMP_APPLIED_NAND_ROOT)
-            : null;
+        var lastApplied =
+            !explicitChoice && settings.Get<bool>(settings.RECOMP_NAND_ROOT_APPLIED)
+                ? settings.Get<string>(settings.RECOMP_APPLIED_NAND_ROOT)
+                : null;
         var current = settings.Get<string>(settings.RECOMP_NAND_ROOT);
-        // Older versions kept no history. Preserve a working NAND and track our own default for later changes.
-        if (lastApplied is null && !settings.Get(settings.RECOMP_NAND_CHOICE_MADE) && ValidateNandFolder(current) is not null)
-        {
-            RememberAppliedNandRoot(desired);
-            return Ok();
-        }
+        // Older versions kept no history. Preserve a custom NAND and track our own default for later changes.
+        if (
+            !explicitChoice
+            && lastApplied is null
+            && !settings.Get(settings.RECOMP_NAND_CHOICE_MADE)
+            && !string.IsNullOrWhiteSpace(current)
+            && (desired.Length == 0 || ValidateNandFolder(current) is not null)
+        )
+            return RememberAppliedNandRoot(desired);
 
         if (!ShouldWrite(current, desired, lastApplied))
-        {
-            if (SamePath(current, desired))
-                RememberAppliedNandRoot(desired);
-            return Ok();
-        }
+            return SamePath(current, desired) ? RememberAppliedNandRoot(desired) : Ok();
 
         if (desired.Length == 0)
         {
@@ -278,15 +285,15 @@ public sealed class RecompDolphinDataService(
             return Fail("Wheel Wizard could not save the Wii data folder to the WiiCompiled configuration.");
         }
 
-        RememberAppliedNandRoot(desired);
-        return Ok();
+        return RememberAppliedNandRoot(desired);
     }
 
-    private void RememberAppliedNandRoot(string value)
-    {
-        settings.Set(settings.RECOMP_APPLIED_NAND_ROOT, value);
-        settings.Set(settings.RECOMP_NAND_ROOT_APPLIED, true);
-    }
+    private OperationResult RememberAppliedNandRoot(string value) =>
+        settings.Set(settings.RECOMP_APPLIED_NAND_ROOT, value) && settings.Set(settings.RECOMP_NAND_ROOT_APPLIED, true)
+            ? Ok()
+            : Fail(
+                "Wheel Wizard could not save the WiiCompiled data folder setting. Check that you can write to config.json and try again."
+            );
 
     private OperationResult ApplyRetroRewindRoot()
     {

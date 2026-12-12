@@ -226,8 +226,6 @@ public partial class RecompSettings : UserControl
         var userFolder = DolphinData.LinkedUserFolderPath ?? await Task.Run(DolphinData.FindCandidateUserFolder);
         if (userFolder is null)
         {
-            DolphinData.SetSharingEnabled(false);
-            await ApplyNandSettingAsync();
             LoadSettings();
             await new MessageBoxWindow()
                 .SetMessageType(MessageBoxWindow.MessageType.Warning)
@@ -252,8 +250,6 @@ public partial class RecompSettings : UserControl
         var result = DolphinData.Link(userFolder);
         if (result.IsFailure)
         {
-            DolphinData.SetSharingEnabled(false);
-            await ApplyNandSettingAsync();
             await new MessageBoxWindow()
                 .SetMessageType(MessageBoxWindow.MessageType.Error)
                 .SetTitleText(t("status.recomp_dolphin_data_not_found"))
@@ -315,8 +311,8 @@ public partial class RecompSettings : UserControl
             // A clone is private data, so completing one also leaves direct sharing mode.
             DolphinData.SetCopyEnabled(true);
             DolphinData.SetSharingEnabled(false);
-            await ApplyNandSettingAsync();
-            ViewUtils.ShowSnackbar(t("status.recomp_dolphin_data_cloned"));
+            if (await ApplyNandSettingAsync())
+                ViewUtils.ShowSnackbar(t("status.recomp_dolphin_data_cloned"));
         }
         finally
         {
@@ -330,15 +326,16 @@ public partial class RecompSettings : UserControl
     /// The runtime reads <c>paths.nand_root</c> from its Config.toml at launch, so a changed sharing
     /// choice takes effect on the next launch without reinstalling anything.
     /// </summary>
-    private async Task ApplyNandSettingAsync()
+    private async Task<bool> ApplyNandSettingAsync()
     {
         var dolphinData = DolphinData;
         if (dolphinData is null)
-            return;
+            return false;
 
-        var result = await Task.Run(dolphinData.ApplyPathsToRecompConfig);
+        var result = await Task.Run(dolphinData.ApplySelectedNand);
         if (result.IsFailure)
             MessageTranslationHelper.ShowMessage(result.Error);
+        return result.IsSuccess;
     }
 
     private void OpenInstallFolder_OnClick(object? sender, RoutedEventArgs e)
