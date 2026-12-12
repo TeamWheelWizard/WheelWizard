@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testably.Abstractions.Testing;
@@ -63,6 +64,34 @@ public class CrashReportCollectorTests
         fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"an old crash"}""", LaunchedAt.AddSeconds(1));
 
         Assert.Null(fixture.Collector.FindWiiCompiledCrash(WiiCompiledRunSnapshot.Unavailable));
+    }
+
+    [Fact]
+    public void WiiCompiledCrash_WhenTheRunsFolderCouldNotBeRead_IsNotPickedUpAfterAccessRecovers()
+    {
+        var fixture = new Fixture();
+        fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"an old crash"}""", LaunchedAt.AddSeconds(1));
+        // Like the real Directory.Exists, a denied folder reads as missing while listing it throws.
+        var denied = true;
+        var directory = Substitute.For<IDirectory>();
+        directory.Exists(Arg.Any<string?>()).Returns(call => !denied && fixture.Fs.Directory.Exists(call.Arg<string?>()));
+        directory
+            .EnumerateDirectories(Arg.Any<string>())
+            .Returns(call =>
+                denied ? throw new UnauthorizedAccessException() : fixture.Fs.Directory.EnumerateDirectories(call.Arg<string>())
+            );
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.Directory.Returns(directory);
+        fileSystem.File.Returns(fixture.Fs.File);
+        fileSystem.FileInfo.Returns(fixture.Fs.FileInfo);
+        fileSystem.Path.Returns(fixture.Fs.Path);
+        var collector = fixture.CollectorOver(fileSystem);
+
+        var before = collector.SnapshotWiiCompiledRuns();
+        denied = false;
+
+        Assert.False(before.IsAvailable);
+        Assert.Null(collector.FindWiiCompiledCrash(before));
     }
 
     [Fact]
@@ -222,6 +251,10 @@ public class CrashReportCollectorTests
 
     private sealed class Fixture
     {
+        private readonly IRecompPaths _recompPaths = Substitute.For<IRecompPaths>();
+        private readonly IDolphinPaths _dolphinPaths = Substitute.For<IDolphinPaths>();
+        private readonly IApplicationDataLocation _applicationData = Substitute.For<IApplicationDataLocation>();
+
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
         public CrashReportCollector Collector { get; }
 
@@ -230,14 +263,14 @@ public class CrashReportCollectorTests
             Fs.Directory.CreateDirectory(RunsFolder);
             Fs.Directory.CreateDirectory("/dolphin/Wii/shared2/Pulsar/RetroRewind6");
             Fs.Directory.CreateDirectory("/whwz/logs");
-            var recompPaths = Substitute.For<IRecompPaths>();
-            recompPaths.ConfigFilePath.Returns("/wiicompiled/Config.toml");
-            var dolphinPaths = Substitute.For<IDolphinPaths>();
-            dolphinPaths.WiiFolderPath.Returns("/dolphin/Wii");
-            var applicationData = Substitute.For<IApplicationDataLocation>();
-            applicationData.DirectoryPath.Returns("/whwz");
-            Collector = new(Fs, recompPaths, dolphinPaths, applicationData, NullLogger<CrashReportCollector>.Instance);
+            _recompPaths.ConfigFilePath.Returns("/wiicompiled/Config.toml");
+            _dolphinPaths.WiiFolderPath.Returns("/dolphin/Wii");
+            _applicationData.DirectoryPath.Returns("/whwz");
+            Collector = CollectorOver(Fs);
         }
+
+        public CrashReportCollector CollectorOver(IFileSystem fileSystem) =>
+            new(fileSystem, _recompPaths, _dolphinPaths, _applicationData, NullLogger<CrashReportCollector>.Instance);
 
         public string WriteRun(string name, string summary, DateTimeOffset writtenAt)
         {

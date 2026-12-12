@@ -61,9 +61,15 @@ public sealed class CrashReportCollector(
         try
         {
             var logsFolder = WiiCompiledLogsFolderPath();
-            if (logsFolder is null || !fileSystem.Directory.Exists(logsFolder))
+            if (logsFolder is null)
                 return WiiCompiledRunSnapshot.Empty;
+            // Listing straight away instead of asking Directory.Exists first: Exists also says false when access fails,
+            // and only a folder that is really missing may count as "no runs yet".
             return new(fileSystem.Directory.EnumerateDirectories(logsFolder).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return WiiCompiledRunSnapshot.Empty;
         }
         catch (Exception exception)
         {
