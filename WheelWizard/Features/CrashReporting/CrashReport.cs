@@ -24,3 +24,9 @@ public sealed record CrashReport(
     string? LocalFolderPath,
     IReadOnlyList<CrashReportFile> Files
 );
+
+/// <summary>The WiiCompiled run folders that existed before a launch; only a folder that is not in here can hold its crash.</summary>
+public sealed record WiiCompiledRunSnapshot(IReadOnlySet<string> RunFolders)
+{
+    public static WiiCompiledRunSnapshot Empty { get; } = new(new HashSet<string>());
+}

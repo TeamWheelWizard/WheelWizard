@@ -121,7 +121,8 @@ public class RetroRewindLaunchServiceTests
             Substitute.For<ICustomDistributionPaths>(),
             new InlineModPresentation(),
             Substitute.For<IRecompPresentation>(),
-            Substitute.For<ILaunchPrompts>()
+            Substitute.For<ILaunchPrompts>(),
+            Substitute.For<ICrashReportCollector>()
         );
         var rrCount = 0;
         var recompCount = 0;

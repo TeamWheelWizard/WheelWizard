@@ -1,5 +1,4 @@
 using Testably.Abstractions;
-using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Launching;
 using WheelWizard.Localization;
@@ -87,50 +86,6 @@ public class HomeViewModelTests
 
         fixture.Presentation.Received(1).ShowRecompSetupError(Arg.Is<OperationError>(error => error.Message == "setup failed"));
         fixture.Presentation.DidNotReceive().ShowError(Arg.Any<OperationError>());
-    }
-
-    [Fact]
-    public async Task CrashedRecompGame_ShowsTheCrashDialogInsteadOfTheExitCode()
-    {
-        using var fixture = new Fixture();
-        fixture.Settings.IsRecompModeActive().Returns(true);
-        fixture.Launcher.Launch().Returns((OperationResult)Fail("WiiCompiled exited with code 1."));
-        var crash = new CrashReport(CrashReportSource.WiiCompiled, "a_native_crash_occurred", "a native crash occurred", null, null, []);
-        fixture.CrashReports.FindWiiCompiledCrash(Arg.Any<DateTimeOffset>()).Returns(crash);
-        await fixture.Model.RefreshAsync();
-
-        await fixture.Model.ExecuteMainAsync();
-
-        await fixture.Presentation.Received(1).ShowCrashReportAsync(crash);
-        fixture.Presentation.DidNotReceive().ShowError(Arg.Any<OperationError>());
-        fixture.Presentation.DidNotReceive().ShowRecompSetupError(Arg.Any<OperationError>());
-    }
-
-    [Fact]
-    public async Task FailedRecompLaunchWithoutCrash_ShowsThePlainError()
-    {
-        using var fixture = new Fixture();
-        fixture.Settings.IsRecompModeActive().Returns(true);
-        fixture.Launcher.Launch().Returns((OperationResult)Fail("WiiCompiled exited with code 1."));
-        fixture.CrashReports.FindWiiCompiledCrash(Arg.Any<DateTimeOffset>()).Returns((CrashReport?)null);
-        await fixture.Model.RefreshAsync();
-
-        await fixture.Model.ExecuteMainAsync();
-
-        fixture.Presentation.Received(1).ShowError(Arg.Any<OperationError>());
-        await fixture.Presentation.DidNotReceive().ShowCrashReportAsync(Arg.Any<CrashReport>());
-    }
-
-    [Fact]
-    public async Task DolphinLaunch_DoesNotLookForWiiCompiledCrashes()
-    {
-        using var fixture = new Fixture();
-        fixture.Launcher.Launch().Returns(Ok());
-        await fixture.Model.RefreshAsync();
-
-        await fixture.Model.ExecuteMainAsync();
-
-        fixture.CrashReports.DidNotReceive().FindWiiCompiledCrash(Arg.Any<DateTimeOffset>());
     }
 
     [Fact]
@@ -275,7 +230,6 @@ public class HomeViewModelTests
         public IDolphinLaunchService Dolphin { get; } = Substitute.For<IDolphinLaunchService>();
         public IHomePresentation Presentation { get; } = Substitute.For<IHomePresentation>();
         public ISeasonalCalendar Calendar { get; } = Substitute.For<ISeasonalCalendar>();
-        public ICrashReportCollector CrashReports { get; } = Substitute.For<ICrashReportCollector>();
         public HomeViewModel Model { get; }
 
         public Fixture()
@@ -293,8 +247,7 @@ public class HomeViewModelTests
                 Calendar,
                 Substitute.For<IRandomSystem>(),
                 new ElapsedTimeProvider(),
-                Substitute.For<IRetroRewindBackgroundInstall>(),
-                CrashReports
+                Substitute.For<IRetroRewindBackgroundInstall>()
             );
         }
 

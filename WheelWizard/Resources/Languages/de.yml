@@ -744,6 +744,7 @@ de:
     brsar_entry: "%{fileType} Eintrag %{entryId}"
     brsar_entry_with_rwar: "%{fileType} Eintrag %{entryId} + RWAR"
     crash_report_id: "Hochgeladen als %{id}. Die ID wurde in die Zwischenablage kopiert; gib sie an, wenn du den Absturz meldest."
+    crash_report_id_not_copied: "Hochgeladen als %{id}. Gib diese ID an, wenn du den Absturz meldest."
     crash_report_notice: "Absturzprotokolle können Informationen über deine Spielsitzung enthalten."
     crash_report_uploaded: "Hochgeladen"
     crash_upload_failed: "Das Hochladen hat nicht geklappt. Versuche es später erneut oder erstelle ein Issue und hänge die Protokolle an."

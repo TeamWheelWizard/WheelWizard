@@ -439,6 +439,7 @@ tr:
     warning: Uyarı
   text:
     crash_report_id: "%{id} olarak yüklendi. Kimlik panoya kopyalandı; çökmeyi bildirirken bunu belirt."
+    crash_report_id_not_copied: "%{id} olarak yüklendi. Çökmeyi bildirirken bu kimliği belirt."
     crash_report_notice: "Çökme kayıtları oyun oturumun hakkında bilgi içerebilir."
     crash_report_uploaded: "Yüklendi"
     crash_upload_failed: "Yükleme başarısız oldu. Daha sonra tekrar dene ya da bir issue oluşturup kayıtları ekle."

@@ -395,6 +395,7 @@ cs:
     warning: Varování
   text:
     crash_report_id: "Nahráno jako %{id}. ID je zkopírováno do schránky; uveď ho, až budeš pád hlásit."
+    crash_report_id_not_copied: "Nahráno jako %{id}. Uveď toto ID, až budeš pád hlásit."
     crash_report_notice: "Záznamy o pádu mohou obsahovat informace o tvé hře."
     crash_report_uploaded: "Nahráno"
     crash_upload_failed: "Nahrání se nezdařilo. Zkus to později, nebo založ issue a přilož záznamy."

@@ -20,6 +20,7 @@ public class CrashReportCollectorTests
     {
         var fixture = new Fixture();
         fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"an old crash"}""", LaunchedAt.AddHours(-1));
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
         var run = fixture.WriteRun(
             "retro_rewind_2_pid2",
             """{"schema":1,"category":"a native crash occurred","details":"Exception 0xC0000005"}""",
@@ -31,7 +32,7 @@ public class CrashReportCollectorTests
         fixture.Fs.File.WriteAllBytes($"{run}/mem1.bin.mem2", new byte[1024]);
         fixture.Fs.File.WriteAllText("/whwz/logs/log20261212.txt", "wheel wizard log");
 
-        var report = fixture.Collector.FindWiiCompiledCrash(LaunchedAt);
+        var report = fixture.Collector.FindWiiCompiledCrash(before);
 
         Assert.NotNull(report);
         Assert.Equal(CrashReportSource.WiiCompiled, report.Source);
@@ -44,18 +45,22 @@ public class CrashReportCollectorTests
     }
 
     [Fact]
-    public void WiiCompiledCrash_FromBeforeTheLaunch_IsNotPickedUp()
+    public void WiiCompiledCrash_FromARunBeforeTheLaunch_IsNotPickedUp_EvenWhenItIsSecondsOld()
     {
         var fixture = new Fixture();
-        fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"an old crash"}""", LaunchedAt.AddMinutes(-10));
+        // A relaunch right after a crash: the previous run's summary is newer than any clock slack could tell apart.
+        fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"an old crash"}""", LaunchedAt.AddSeconds(1));
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
+        fixture.Fs.Directory.CreateDirectory($"{RunsFolder}/retro_rewind_2_pid2");
 
-        Assert.Null(fixture.Collector.FindWiiCompiledCrash(LaunchedAt));
+        Assert.Null(fixture.Collector.FindWiiCompiledCrash(before));
     }
 
     [Fact]
     public void WiiCompiledCrash_KeepsTheEndOfALongConsoleLog()
     {
         var fixture = new Fixture();
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
         var run = fixture.WriteRun("retro_rewind_2_pid2", """{"schema":1,"category":"x"}""", LaunchedAt.AddMinutes(1));
         var log = new StringBuilder();
         while (log.Length < 2 * 1024 * 1024)
@@ -63,7 +68,7 @@ public class CrashReportCollectorTests
         log.Append("the last line before the crash\n");
         fixture.Fs.File.WriteAllText($"{run}/console.log", log.ToString());
 
-        var report = fixture.Collector.FindWiiCompiledCrash(LaunchedAt);
+        var report = fixture.Collector.FindWiiCompiledCrash(before);
 
         var console = Encoding.UTF8.GetString(Assert.Single(report!.Files, file => file.Name == "console.log").Content);
         Assert.StartsWith("[... ", console);
@@ -75,9 +80,10 @@ public class CrashReportCollectorTests
     public void UnreadableSummary_StillReportsTheCrash()
     {
         var fixture = new Fixture();
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
         fixture.WriteRun("retro_rewind_2_pid2", "{not json", LaunchedAt.AddMinutes(1));
 
-        var report = fixture.Collector.FindWiiCompiledCrash(LaunchedAt);
+        var report = fixture.Collector.FindWiiCompiledCrash(before);
 
         Assert.NotNull(report);
         Assert.Equal("a_fatal_error_occurred", report.Reason);
@@ -113,6 +119,23 @@ public class CrashReportCollectorTests
         Assert.Equal(CrashPul(error: 3), crashPul.Content);
         Assert.Contains(report.Files, file => file.Name == "OSReport.txt");
         Assert.Null(fixture.Collector.TakeNewDolphinCrash());
+    }
+
+    [Fact]
+    public void DolphinCrash_ThatCouldNotBeCollected_IsOfferedOnTheNextLaunch()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.File.WriteAllBytes(CrashPulPath, CrashPul(error: 2));
+        fixture.Collector.TakeNewDolphinCrash();
+        fixture.Fs.File.WriteAllBytes(CrashPulPath, CrashPul(error: 3));
+        fixture.Fs.File.WriteAllText(OsReportPath, "OSReport output");
+
+        using (fixture.Fs.File.Open(OsReportPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Null(fixture.Collector.TakeNewDolphinCrash());
+
+        var report = fixture.Collector.TakeNewDolphinCrash();
+        Assert.NotNull(report);
+        Assert.Equal("os_error_3", report.Reason);
     }
 
     [Fact]

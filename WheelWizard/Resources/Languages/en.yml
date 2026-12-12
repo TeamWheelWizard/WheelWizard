@@ -896,6 +896,7 @@ en:
     brsar_entry: "%{fileType} entry %{entryId}"
     brsar_entry_with_rwar: "%{fileType} entry %{entryId} + RWAR"
     crash_report_id: "Uploaded as %{id}. The ID is copied to your clipboard; mention it when you report the crash."
+    crash_report_id_not_copied: "Uploaded as %{id}. Mention this ID when you report the crash."
     crash_report_notice: "Crash logs can contain information about your play session."
     crash_report_uploaded: "Uploaded"
     crash_upload_failed: "The upload did not go through. Try again later, or create an issue and attach the logs."

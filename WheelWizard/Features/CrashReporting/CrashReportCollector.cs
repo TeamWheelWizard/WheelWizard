@@ -13,11 +13,14 @@ namespace WheelWizard.CrashReporting;
 
 public interface ICrashReportCollector
 {
+    /// <summary>Notes which WiiCompiled run folders exist, right before a launch.</summary>
+    WiiCompiledRunSnapshot SnapshotWiiCompiledRuns();
+
     /// <summary>
-    /// The WiiCompiled run that crashed since <paramref name="launchedAt"/>, or <see langword="null"/> when no run wrote a
-    /// crash summary in that time. Older crashes are never picked up.
+    /// The WiiCompiled run that crashed since <paramref name="before"/> was taken, or <see langword="null"/> when no new run
+    /// wrote a crash summary. A crash from an earlier run is never picked up, however recent.
     /// </summary>
-    CrashReport? FindWiiCompiledCrash(DateTimeOffset launchedAt);
+    CrashReport? FindWiiCompiledCrash(WiiCompiledRunSnapshot before);
 
     /// <summary>A report for a failed WiiCompiled install or update, made from Wheel Wizard's own log.</summary>
     CrashReport CollectSetupFailure(OperationError error);
@@ -51,28 +54,39 @@ public sealed class CrashReportCollector(
     private const int MaxCrashLogs = 6;
     private const int MaxCrashPulBytes = 64 * 1024;
 
-    // A file's write time and the launch time come from different clocks only in name; allow for coarse timestamps.
-    private static readonly TimeSpan ClockSlack = TimeSpan.FromSeconds(5);
-
     private string WheelWizardLogsFolderPath => fileSystem.Path.Combine(applicationData.DirectoryPath, LogFileFactory.LogsFolderName);
 
-    public CrashReport? FindWiiCompiledCrash(DateTimeOffset launchedAt)
+    public WiiCompiledRunSnapshot SnapshotWiiCompiledRuns()
     {
         try
         {
-            var configFolder = fileSystem.Path.GetDirectoryName(recompPaths.ConfigFilePath);
-            if (string.IsNullOrEmpty(configFolder))
-                return null;
-            // The runtime writes one folder per run into Logs beside its Config.toml.
-            var logsFolder = fileSystem.Path.Combine(configFolder, "Logs");
-            if (!fileSystem.Directory.Exists(logsFolder))
+            var logsFolder = WiiCompiledLogsFolderPath();
+            if (logsFolder is null || !fileSystem.Directory.Exists(logsFolder))
+                return WiiCompiledRunSnapshot.Empty;
+            return new(fileSystem.Directory.EnumerateDirectories(logsFolder).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not list WiiCompiled's run folders");
+            return WiiCompiledRunSnapshot.Empty;
+        }
+    }
+
+    public CrashReport? FindWiiCompiledCrash(WiiCompiledRunSnapshot before)
+    {
+        try
+        {
+            var logsFolder = WiiCompiledLogsFolderPath();
+            if (logsFolder is null || !fileSystem.Directory.Exists(logsFolder))
                 return null;
 
-            var since = launchedAt.UtcDateTime - ClockSlack;
+            // Every run gets a folder of its own (product, start time and process id), so a crash of this launch can only
+            // be in a folder that did not exist before it. File times alone cannot tell a quick relaunch apart.
             var runFolder = fileSystem
                 .Directory.EnumerateDirectories(logsFolder)
+                .Where(folder => !before.RunFolders.Contains(folder))
                 .Select(folder => (Folder: folder, Summary: fileSystem.FileInfo.New(fileSystem.Path.Combine(folder, CrashSummaryFileName))))
-                .Where(run => run.Summary.Exists && run.Summary.LastWriteTimeUtc >= since)
+                .Where(run => run.Summary.Exists)
                 .OrderByDescending(run => run.Summary.LastWriteTimeUtc)
                 .Select(run => run.Folder)
                 .FirstOrDefault();
@@ -149,10 +163,11 @@ public sealed class CrashReportCollector(
             if (string.Equals(previous, hash, StringComparison.OrdinalIgnoreCase))
                 return null;
 
-            fileSystem.Directory.CreateDirectory(stateFolder);
-            fileSystem.File.WriteAllText(statePath, hash);
             if (previous is null)
+            {
+                RememberDolphinCrash(stateFolder, statePath, hash);
                 return null;
+            }
 
             var files = new List<CrashReportFile> { new("Crash.pul", crash, IsBinary: true) };
             // Pulsar only creates OSReport.txt once something was logged, so it is often missing.
@@ -161,7 +176,7 @@ public sealed class CrashReportCollector(
 
             var osError = ReadPulsarOsError(crash);
             var reason = osError is { } error ? $"os_error_{error}" : "dolphin_crash";
-            return new(
+            var report = new CrashReport(
                 CrashReportSource.Dolphin,
                 reason,
                 "Retro Rewind crashed in Dolphin",
@@ -169,6 +184,9 @@ public sealed class CrashReportCollector(
                 fileSystem.Path.GetDirectoryName(crashPath),
                 files
             );
+            // Only now: if collecting failed above, the crash stays new and is offered on the next launch.
+            RememberDolphinCrash(stateFolder, statePath, hash);
+            return report;
         }
         catch (Exception exception)
         {
@@ -176,6 +194,19 @@ public sealed class CrashReportCollector(
             logger.LogWarning(exception, "Could not check Retro Rewind's Crash.pul");
             return null;
         }
+    }
+
+    /// <summary>The runtime writes one folder per run into Logs beside its Config.toml.</summary>
+    private string? WiiCompiledLogsFolderPath()
+    {
+        var configFolder = fileSystem.Path.GetDirectoryName(recompPaths.ConfigFilePath);
+        return string.IsNullOrEmpty(configFolder) ? null : fileSystem.Path.Combine(configFolder, "Logs");
+    }
+
+    private void RememberDolphinCrash(string stateFolder, string statePath, string hash)
+    {
+        fileSystem.Directory.CreateDirectory(stateFolder);
+        fileSystem.File.WriteAllText(statePath, hash);
     }
 
     /// <summary>Crash.pul starts with the magic <c>PULD</c>, the region, the file version and the OS error, all big-endian.</summary>

@@ -428,6 +428,7 @@ ja:
     warning: 警告
   text:
     crash_report_id: "%{id} として送信しました。ID はクリップボードにコピーされています。クラッシュを報告する際に記載してください。"
+    crash_report_id_not_copied: "%{id} として送信しました。クラッシュを報告する際にこの ID を記載してください。"
     crash_report_notice: "クラッシュログにはプレイ内容に関する情報が含まれる場合があります。"
     crash_report_uploaded: "送信済み"
     crash_upload_failed: "送信できませんでした。後でもう一度試すか、Issue を作成してログを添付してください。"

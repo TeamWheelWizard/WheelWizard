@@ -80,7 +80,8 @@ public partial class MessageBoxWindow : ModalContent
 
     /// <summary>
     /// Adds a button after OK that runs async work. The button shows a spinner and ignores clicks until the work is done;
-    /// <paramref name="onClick"/> gets the button so it can change its text or disable it afterwards.
+    /// <paramref name="onClick"/> gets the button so it can change its text or disable it afterwards. The message cannot be
+    /// closed meanwhile, so the result is never shown in a message that is already gone.
     /// </summary>
     public MessageBoxWindow AddAsyncAction(
         string text,
@@ -95,6 +96,9 @@ public partial class MessageBoxWindow : ModalContent
             if (button.IsLoading)
                 return;
             button.IsLoading = true;
+            var wasDismissible = IsDismissible;
+            IsDismissible = false;
+            CancelButton.IsEnabled = false;
             try
             {
                 await onClick(button);
@@ -102,6 +106,8 @@ public partial class MessageBoxWindow : ModalContent
             finally
             {
                 button.IsLoading = false;
+                IsDismissible = wasDismissible;
+                CancelButton.IsEnabled = true;
             }
         };
         return this;

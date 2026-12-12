@@ -647,6 +647,7 @@ fi:
     recomp_uninstalled: WiiCompiledin asennus on poistettu
   text:
     crash_report_id: "Lähetetty tunnuksella %{id}. Tunnus on kopioitu leikepöydälle; mainitse se, kun ilmoitat kaatumisesta."
+    crash_report_id_not_copied: "Lähetetty tunnuksella %{id}. Mainitse tämä tunnus, kun ilmoitat kaatumisesta."
     crash_report_notice: "Kaatumislokit voivat sisältää tietoja pelikerrastasi."
     crash_report_uploaded: "Lähetetty"
     crash_upload_failed: "Lähetys epäonnistui. Yritä myöhemmin uudelleen, tai luo issue ja liitä lokit mukaan."

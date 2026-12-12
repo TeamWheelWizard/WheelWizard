@@ -15,8 +15,6 @@ public sealed class HomePresentation(INavigationService navigation, ICrashReport
 
     public void ShowRecompSetupError(OperationError error) => crashDialog.ShowSetupError(error, crashReports.CollectSetupFailure(error));
 
-    public Task ShowCrashReportAsync(CrashReport report) => crashDialog.ShowCrashAsync(report);
-
     public void OpenSettings() => navigation.NavigateTo<SettingsPage>();
 
     public void SetCloseGuarded(bool guarded) => ViewUtils.GetLayout().SetCloseGuarded(guarded);

@@ -449,6 +449,7 @@ it:
     warning: Avviso
   text:
     crash_report_id: "Caricato come %{id}. L'ID è stato copiato negli appunti; indicalo quando segnali il crash."
+    crash_report_id_not_copied: "Caricato come %{id}. Indica questo ID quando segnali il crash."
     crash_report_notice: "I log dei crash possono contenere informazioni sulla tua sessione di gioco."
     crash_report_uploaded: "Caricato"
     crash_upload_failed: "Il caricamento non è riuscito. Riprova più tardi, oppure apri una issue e allega i log."

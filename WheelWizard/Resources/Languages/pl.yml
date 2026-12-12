@@ -463,6 +463,7 @@ pl:
     warning: Ostrzeżenie
   text:
     crash_report_id: "Wysłano jako %{id}. Identyfikator został skopiowany do schowka; podaj go, zgłaszając awarię."
+    crash_report_id_not_copied: "Wysłano jako %{id}. Podaj ten identyfikator, zgłaszając awarię."
     crash_report_notice: "Logi awarii mogą zawierać informacje o Twojej sesji gry."
     crash_report_uploaded: "Wysłano"
     crash_upload_failed: "Nie udało się wysłać. Spróbuj ponownie później albo utwórz zgłoszenie (issue) i dołącz logi."

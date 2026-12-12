@@ -664,6 +664,7 @@ es:
     brsar_entry: "%{fileType} entrada %{entryId}"
     brsar_entry_with_rwar: "%{fileType} entrada %{entryId} + RWAR"
     crash_report_id: "Subido como %{id}. El ID se ha copiado al portapapeles; menciónalo cuando informes del fallo."
+    crash_report_id_not_copied: "Subido como %{id}. Menciona este ID cuando informes del fallo."
     crash_report_notice: "Los registros de fallos pueden contener información sobre tu sesión de juego."
     crash_report_uploaded: "Subido"
     crash_upload_failed: "No se pudo subir. Inténtalo más tarde, o crea un issue y adjunta los registros."

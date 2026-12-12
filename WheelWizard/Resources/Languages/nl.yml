@@ -452,6 +452,7 @@ nl:
     warning: Waarschuwing
   text:
     crash_report_id: "Geüpload als %{id}. Het ID staat op je klembord; noem het als je de crash meldt."
+    crash_report_id_not_copied: "Geüpload als %{id}. Noem dit ID als je de crash meldt."
     crash_report_notice: "Crashlogs kunnen informatie over je speelsessie bevatten."
     crash_report_uploaded: "Geüpload"
     crash_upload_failed: "Het uploaden is niet gelukt. Probeer het later opnieuw, of maak een issue aan en voeg de logs toe."

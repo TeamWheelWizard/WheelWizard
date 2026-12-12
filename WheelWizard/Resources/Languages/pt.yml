@@ -504,6 +504,7 @@ pt:
     brsar_entry: "%{fileType} entrada %{entryId}"
     brsar_entry_with_rwar: "%{fileType} entrada %{entryId} + RWAR"
     crash_report_id: "Enviado como %{id}. O ID foi copiado para a área de transferência; mencione-o ao relatar o erro."
+    crash_report_id_not_copied: "Enviado como %{id}. Mencione este ID ao relatar o erro."
     crash_report_notice: "Os registros de erro podem conter informações sobre sua sessão de jogo."
     crash_report_uploaded: "Enviado"
     crash_upload_failed: "Não foi possível enviar. Tente novamente mais tarde, ou crie uma issue e anexe os registros."
