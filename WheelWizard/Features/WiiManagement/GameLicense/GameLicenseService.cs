@@ -81,12 +81,12 @@ public interface IGameLicenseSingletonService
     OperationResult ChangeMii(int userIndex, Mii? newMii);
 
     /// <summary>
-    /// Adds a friend to the specified license slot in rksys.dat.
+    /// Adds a friend to the specified license slot.
     /// </summary>
     OperationResult AddFriend(int userIndex, string friendCode, Mii friendMii, uint vr = 5000, uint br = 5000);
 
     /// <summary>
-    /// Removes a friend from the specified license slot in rksys.dat.
+    /// Removes a friend from the specified license slot.
     /// </summary>
     OperationResult RemoveFriend(int userIndex, string friendCode);
 }
@@ -149,23 +149,12 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
     private const int MaxPlayerNum = 4;
     private const int RkpdSize = 0x8CC0;
     private const string RkpdMagic = "RKPD";
-    private const int MaxFriendNum = 30;
-    private const int FriendDataOffset = 0x56D0;
-    private const int FriendDataSize = 0x1C0;
-    private const int FriendSecondaryDataOffset = 0x8B50;
-    private const int FriendSecondaryDataSize = 0x0C;
     private const int MiiSize = 0x4A;
 
     // Friend flags: bit0 the entry is in use, bit1 the game still has to download the friend's info.
     private const ushort FriendFlagAdded = 0x0001;
     private const ushort FriendFlagInfoPending = 0x0002;
     private const int FriendDwcIndexOffset = 0x66;
-
-    // First word of the DWC friend data: bits 11-12 hold the type, bit 13 is set once the friend added you back.
-    private const uint DwcFriendTypeMask = 0x1800;
-    private const uint DwcFriendTypeFriendKey = 0x1000;
-    private const uint DwcFriendTypeProfileId = 0x1800;
-    private const uint DwcFriendBuddyFlag = 0x2000;
 
     // Retro Rewind stores a friend's VR/BR in rksys.dat as whole hundreds (29,367 VR is stored as 293).
     private const uint FriendRatingScale = 100;
@@ -244,7 +233,8 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         _rksysData = loadSaveDataResult.IsSuccess ? loadSaveDataResult.Value : null;
         if (_rksysData != null && ValidateMagicNumber())
         {
-            return ParseUsers();
+            var result = ReadRrFriends(RrFriendPath);
+            return ParseUsers(result.IsSuccess ? result.Value : null);
         }
 
         // If the file was invalid or not found, create 4 dummy licenses
@@ -272,7 +262,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         return dummyLicense;
     }
 
-    private OperationResult ParseUsers()
+    private OperationResult ParseUsers(byte[]? rrFriends)
     {
         Licenses.Users.Clear();
         if (_rksysData == null)
@@ -288,7 +278,8 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
                 continue;
             }
 
-            var user = ParseLicenseUser(rkpdOffset);
+            var roster = rrFriends == null ? FriendRoster.FromSave(_rksysData, rkpdOffset) : FriendRoster.FromRrFriend(rrFriends, i);
+            var user = ParseLicenseUser(rkpdOffset, roster);
             if (user.IsFailure)
             {
                 Licenses.Users.Add(CreateDummyLicense());
@@ -306,7 +297,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         return Ok();
     }
 
-    private OperationResult<LicenseProfile> ParseLicenseUser(int rkpdOffset)
+    private OperationResult<LicenseProfile> ParseLicenseUser(int rkpdOffset, FriendRoster roster)
     {
         if (_rksysData == null)
             return new ArgumentNullException(nameof(_rksysData));
@@ -366,7 +357,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
             Statistics = statistics,
         };
 
-        ParseFriends(user, rkpdOffset);
+        ParseFriends(user, roster);
         return user;
     }
 
@@ -410,40 +401,36 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         return rawMiiResult.Value;
     }
 
-    private void ParseFriends(LicenseProfile licenseProfile, int userOffset)
+    private void ParseFriends(LicenseProfile licenseProfile, FriendRoster roster)
     {
-        if (_rksysData == null)
-            return;
+        var data = roster.Data;
 
-        for (var i = 0; i < MaxFriendNum; i++)
+        for (var i = 0; i < roster.Count; i++)
         {
-            var currentOffset = FriendOffset(userOffset, i);
-            if (!IsFriendAdded(_rksysData, currentOffset))
+            var currentOffset = roster.EntryOffset(i);
+            if (!IsFriendAdded(data, currentOffset))
                 continue;
 
             // Until the game has downloaded a friend's info the entry may not have a Mii yet.
             Mii? mii = null;
-            if (HasMiiData(_rksysData, currentOffset))
+            if (HasMiiData(data, currentOffset))
             {
-                var miiResult = MiiSerializer.Deserialize(_rksysData.AsSpan(currentOffset + 0x1A, MiiSize).ToArray());
+                var miiResult = MiiSerializer.Deserialize(data.AsSpan(currentOffset + 0x1A, MiiSize).ToArray());
                 if (miiResult.IsSuccess)
                     mii = miiResult.Value;
             }
 
-            var dwcOffset = DwcFriendOffset(userOffset, i);
-            var isRegistered =
-                IsRegisteredFriend(BigEndianBinary.BufferToUint32(_rksysData, dwcOffset))
-                && DwcFriendProfileId(_rksysData, dwcOffset) == BigEndianBinary.BufferToUint32(_rksysData, currentOffset + 0x04);
-            var friendCode = FriendCode.GetFriendCode(_rksysData, currentOffset + 4);
+            var isRegistered = roster.IsRegistered(i);
+            var friendCode = FriendCode.GetFriendCode(data, currentOffset + 4);
             var friend = new FriendProfile
             {
-                Vr = FriendRatingFromRksys(BigEndianBinary.BufferToUint16(_rksysData, currentOffset + 0x16)),
-                Br = FriendRatingFromRksys(BigEndianBinary.BufferToUint16(_rksysData, currentOffset + 0x18)),
+                Vr = FriendRatingFromRksys(BigEndianBinary.BufferToUint16(data, currentOffset + 0x16)),
+                Br = FriendRatingFromRksys(BigEndianBinary.BufferToUint16(data, currentOffset + 0x18)),
                 FriendCode = friendCode,
-                Wins = BigEndianBinary.BufferToUint16(_rksysData, currentOffset + 0x14),
-                Losses = BigEndianBinary.BufferToUint16(_rksysData, currentOffset + 0x12),
-                CountryCode = _rksysData[currentOffset + 0x68],
-                RegionId = _rksysData[currentOffset + 0x69],
+                Wins = BigEndianBinary.BufferToUint16(data, currentOffset + 0x14),
+                Losses = BigEndianBinary.BufferToUint16(data, currentOffset + 0x12),
+                CountryCode = data[currentOffset + 0x68],
+                RegionId = data[currentOffset + 0x69],
                 BadgeVariants = _badgeService.GetBadges(friendCode),
                 IsPending = !isRegistered,
                 Mii = mii,
@@ -512,22 +499,21 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
 
         return EditFriends(
             userIndex,
-            (data, rkpdOffset, repairedProfileIds) =>
+            (roster, licenseProfileId, repairedProfileIds) =>
             {
-                if (BigEndianBinary.BufferToUint32(data, rkpdOffset + 0x5C) == friendProfileId)
+                if (licenseProfileId == friendProfileId)
                     return Fail("You cannot add your own friend code.");
 
-                if (HasFriend(data, rkpdOffset, friendProfileId))
+                if (HasFriend(roster, friendProfileId))
                     return repairedProfileIds.Contains(friendProfileId) ? Ok() : Fail("This friend is already in your list.");
 
-                ClearDwcFriendData(data, rkpdOffset, friendProfileId);
-                var slotIndex = FindFirstEmptyFriendSlot(data, rkpdOffset);
+                ClearDwcFriendData(roster, friendProfileId);
+                var slotIndex = FindFirstEmptyFriendSlot(roster);
                 if (slotIndex < 0)
                     return Fail("Your friend list is full. Remove a friend and try again.");
 
                 WriteFriendSlot(
-                    data,
-                    rkpdOffset,
+                    roster,
                     slotIndex,
                     friendCodeValue,
                     friendProfileId,
@@ -552,27 +538,28 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
 
         return EditFriends(
             userIndex,
-            (data, rkpdOffset, _) =>
+            (roster, _, _) =>
             {
+                var data = roster.Data;
                 var removed = false;
-                for (var i = 0; i < MaxFriendNum; i++)
+                for (var i = 0; i < roster.Count; i++)
                 {
-                    var mainOffset = FriendOffset(rkpdOffset, i);
+                    var mainOffset = roster.EntryOffset(i);
                     if (IsFriendAdded(data, mainOffset) && BigEndianBinary.BufferToUint32(data, mainOffset + 0x04) == friendProfileId)
                     {
-                        Array.Clear(data, mainOffset, FriendDataSize);
+                        Array.Clear(data, mainOffset, roster.EntrySize);
                         removed = true;
                     }
                 }
 
-                ClearDwcFriendData(data, rkpdOffset, friendProfileId);
+                ClearDwcFriendData(roster, friendProfileId);
                 return removed ? Ok() : Fail("Friend was not found in this license.");
             }
         );
     }
 
-    // Publish the fresh save only after the atomic write succeeds.
-    private OperationResult EditFriends(int userIndex, Func<byte[], int, IReadOnlySet<uint>, OperationResult> edit)
+    // Publish the fresh roster only after both files are saved.
+    private OperationResult EditFriends(int userIndex, Func<FriendRoster, uint, IReadOnlySet<uint>, OperationResult> edit)
     {
         if (userIndex is < 0 or >= MaxPlayerNum || userIndex >= Licenses.Users.Count)
             return Fail("Invalid license index. Please select a valid license.");
@@ -599,27 +586,82 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         )
             return Fail("This license changed since it was loaded. Please try again.");
 
-        var repairedProfileIds = RepairFriendKeys(data, rkpdOffset);
-        var editResult = edit(data, rkpdOffset, repairedProfileIds);
+        var friendPath = RrFriendPath;
+        var result = ReadRrFriends(friendPath);
+        if (result.IsFailure)
+            return result.Error;
+
+        var original = result.Value;
+        var legacy = FriendRoster.FromSave(data, rkpdOffset);
+        var roster = original == null ? legacy : FriendRoster.FromRrFriend(original.ToArray(), userIndex);
+        var editResult = edit(roster, licenseProfileId, RepairFriendKeys(roster));
         if (editResult.IsFailure)
             return editResult.Error;
 
-        FixRksysCrc(data);
-        var saveResult = _fileSystem.WriteAllBytesAtomic(path, data, "Failed to save rksys.dat.");
-        if (saveResult.IsFailure)
-            return saveResult.Error;
+        var updateSave = original == null || roster.CopyChangesToSave(original, legacy);
+        if (updateSave)
+        {
+            FixRksysCrc(data);
+            var saveResult = _fileSystem.WriteAllBytesAtomic(path, data, "Failed to save rksys.dat.");
+            if (saveResult.IsFailure)
+                return saveResult.Error;
+        }
+
+        if (original != null)
+        {
+            var write = _fileSystem.WriteAllBytesAtomic(friendPath, roster.Data, "Failed to save RRFriend.pul.");
+            if (write.IsFailure)
+            {
+                if (updateSave)
+                {
+                    var restore = TryCatch(
+                        () => _fileSystem.File.Replace(path + AtomicFileExtensions.BackupExtension, path, null),
+                        "Failed to restore rksys.dat. The original file is in rksys.dat.bak."
+                    );
+                    if (restore.IsFailure)
+                        return restore.Error;
+                }
+                return write.Error;
+            }
+        }
 
         _rksysData = data;
-        return ParseUsers();
+        return ParseUsers(original == null ? null : roster.Data);
+    }
+
+    private string RrFriendPath => _fileSystem.Path.GetRrFriendFilePath(_dolphinPaths.WiiFolderPath);
+
+    private OperationResult<byte[]?> ReadRrFriends(string path)
+    {
+        try
+        {
+            using var stream = _fileSystem.File.OpenRead(path);
+            if (stream.Length != FriendRoster.FileSize)
+                return Fail("RRFriend.pul has an unexpected size. Your friend list was not changed.");
+
+            var data = new byte[FriendRoster.FileSize];
+            stream.ReadExactly(data);
+            return data;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return Ok<byte[]?>(null);
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Could not read RRFriend.pul");
+            return Fail("Failed to load RRFriend.pul.");
+        }
     }
 
     // Repair only incomplete friend-key tokens with a matching main entry.
-    private static HashSet<uint> RepairFriendKeys(byte[] data, int rkpdOffset)
+    private static HashSet<uint> RepairFriendKeys(FriendRoster roster)
     {
+        var data = roster.Data;
         var repaired = new HashSet<uint>();
-        for (var i = 0; i < MaxFriendNum; i++)
+        for (var i = 0; i < roster.Count; i++)
         {
-            var mainOffset = FriendOffset(rkpdOffset, i);
+            var mainOffset = roster.EntryOffset(i);
             var flags = FriendFlags(data, mainOffset);
             if ((flags & (FriendFlagAdded | FriendFlagInfoPending)) != FriendFlagAdded || data[mainOffset + FriendDwcIndexOffset] != i)
                 continue;
@@ -629,9 +671,9 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
             if (profileId == 0 || friendKey != FriendCode.ProfileIdToFriendCode(profileId))
                 continue;
 
-            var dwcOffset = DwcFriendOffset(rkpdOffset, i);
+            var dwcOffset = roster.TokenOffset(i);
             if (
-                BigEndianBinary.BufferToUint32(data, dwcOffset) != DwcFriendTypeFriendKey
+                BigEndianBinary.BufferToUint32(data, dwcOffset) != FriendRoster.DwcFriendTypeFriendKey
                 || BigEndianBinary.BufferToUint32(data, dwcOffset + 0x04) != profileId
                 || BigEndianBinary.BufferToUint32(data, dwcOffset + 0x08) != 0
             )
@@ -651,11 +693,6 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         return repaired;
     }
 
-    private static int FriendOffset(int rkpdOffset, int index) => rkpdOffset + FriendDataOffset + index * FriendDataSize;
-
-    private static int DwcFriendOffset(int rkpdOffset, int index) =>
-        rkpdOffset + FriendSecondaryDataOffset + index * FriendSecondaryDataSize;
-
     private static ushort FriendFlags(byte[] data, int friendOffset) => (ushort)BigEndianBinary.BufferToUint16(data, friendOffset + 0x10);
 
     private static ulong FriendKey(byte[] data, int friendOffset) =>
@@ -670,22 +707,12 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
     private static bool IsFriendSlotEmpty(byte[] data, int friendOffset) =>
         FriendKey(data, friendOffset) == 0 && (FriendFlags(data, friendOffset) & FriendFlagAdded) == 0 && !HasMiiData(data, friendOffset);
 
-    /// <summary>A friend is only registered once both players added each other.</summary>
-    private static bool IsRegisteredFriend(uint dwcFriendData) =>
-        (dwcFriendData & DwcFriendTypeMask) == DwcFriendTypeProfileId && (dwcFriendData & DwcFriendBuddyFlag) != 0;
-
-    /// <summary>The profile ID in DWC friend data, or 0 when it holds none.</summary>
-    private static uint DwcFriendProfileId(byte[] data, int dwcOffset)
+    private static bool HasFriend(FriendRoster roster, uint friendProfileId)
     {
-        var type = BigEndianBinary.BufferToUint32(data, dwcOffset) & DwcFriendTypeMask;
-        return type is DwcFriendTypeFriendKey or DwcFriendTypeProfileId ? BigEndianBinary.BufferToUint32(data, dwcOffset + 0x04) : 0;
-    }
-
-    private static bool HasFriend(byte[] data, int rkpdOffset, uint friendProfileId)
-    {
-        for (var i = 0; i < MaxFriendNum; i++)
+        var data = roster.Data;
+        for (var i = 0; i < roster.Count; i++)
         {
-            var mainOffset = FriendOffset(rkpdOffset, i);
+            var mainOffset = roster.EntryOffset(i);
             if (IsFriendAdded(data, mainOffset) && BigEndianBinary.BufferToUint32(data, mainOffset + 0x04) == friendProfileId)
                 return true;
         }
@@ -693,22 +720,22 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         return false;
     }
 
-    private static void ClearDwcFriendData(byte[] data, int rkpdOffset, uint friendProfileId)
+    private static void ClearDwcFriendData(FriendRoster roster, uint friendProfileId)
     {
-        for (var i = 0; i < MaxFriendNum; i++)
+        var data = roster.Data;
+        for (var i = 0; i < roster.Count; i++)
         {
-            var dwcOffset = DwcFriendOffset(rkpdOffset, i);
-            if (DwcFriendProfileId(data, dwcOffset) == friendProfileId)
-                Array.Clear(data, dwcOffset, FriendSecondaryDataSize);
+            if (roster.TokenProfileId(i) == friendProfileId)
+                Array.Clear(data, roster.TokenOffset(i), FriendRoster.TokenSize);
         }
     }
 
-    private static int FindFirstEmptyFriendSlot(byte[] data, int rkpdOffset)
+    private static int FindFirstEmptyFriendSlot(FriendRoster roster)
     {
-        for (var i = 0; i < MaxFriendNum; i++)
+        var data = roster.Data;
+        for (var i = 0; i < roster.Count; i++)
         {
-            var dwcType = BigEndianBinary.BufferToUint32(data, DwcFriendOffset(rkpdOffset, i)) & DwcFriendTypeMask;
-            if (IsFriendSlotEmpty(data, FriendOffset(rkpdOffset, i)) && dwcType == 0)
+            if (IsFriendSlotEmpty(data, roster.EntryOffset(i)) && !roster.HasToken(i))
                 return i;
         }
 
@@ -717,8 +744,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
 
     /// <summary>Writes a friend the way the game adds one by friend code.</summary>
     private static void WriteFriendSlot(
-        byte[] data,
-        int rkpdOffset,
+        FriendRoster roster,
         int slotIndex,
         ulong friendCodeValue,
         uint friendProfileId,
@@ -727,11 +753,12 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         ushort br
     )
     {
-        var mainOffset = FriendOffset(rkpdOffset, slotIndex);
-        var secondaryOffset = DwcFriendOffset(rkpdOffset, slotIndex);
+        var data = roster.Data;
+        var mainOffset = roster.EntryOffset(slotIndex);
+        var secondaryOffset = roster.TokenOffset(slotIndex);
 
-        Array.Clear(data, mainOffset, FriendDataSize);
-        Array.Clear(data, secondaryOffset, FriendSecondaryDataSize);
+        Array.Clear(data, mainOffset, roster.EntrySize);
+        Array.Clear(data, secondaryOffset, FriendRoster.TokenSize);
 
         BigEndianBinary.WriteUInt32BigEndian(data, mainOffset, (uint)(friendCodeValue >> 32));
         BigEndianBinary.WriteUInt32BigEndian(data, mainOffset + 0x04, friendProfileId);
@@ -746,7 +773,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         data[mainOffset + FriendDwcIndexOffset] = (byte)slotIndex;
 
         // Friend key token: type, profile ID and the friend code checksum.
-        BigEndianBinary.WriteUInt32BigEndian(data, secondaryOffset, DwcFriendTypeFriendKey);
+        BigEndianBinary.WriteUInt32BigEndian(data, secondaryOffset, FriendRoster.DwcFriendTypeFriendKey);
         BigEndianBinary.WriteUInt32BigEndian(data, secondaryOffset + 0x04, friendProfileId);
         BigEndianBinary.WriteUInt32BigEndian(data, secondaryOffset + 0x08, (uint)(friendCodeValue >> 32));
     }
