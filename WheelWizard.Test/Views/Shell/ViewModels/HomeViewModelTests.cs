@@ -6,6 +6,7 @@ using WheelWizard.Models.Enums;
 using WheelWizard.Settings;
 using WheelWizard.Shared;
 using WheelWizard.Shared.Calendar;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Views.Shell.ViewModels;
 
 namespace WheelWizard.Test.Views.Shell.ViewModels;
@@ -66,6 +67,54 @@ public class HomeViewModelTests
         fixture.Presentation.Received(1).ShowError(Arg.Is<OperationError>(error => error.Exception is IOException));
         fixture.Presentation.Received(1).SetCloseGuarded(false);
         Assert.True(fixture.Model.CanExecuteMain);
+    }
+
+    [Theory]
+    [InlineData(WheelWizardStatus.NotInstalled)]
+    [InlineData(WheelWizardStatus.OutOfDate)]
+    public async Task FailedRecompSetup_OffersIssueReporting(WheelWizardStatus status)
+    {
+        using var fixture = new Fixture();
+        fixture.Settings.IsRecompModeActive().Returns(true);
+        fixture.Launcher.GetCurrentStatus().Returns(status);
+        OperationResult failure = Fail("setup failed");
+        fixture.Launcher.Install().Returns(failure);
+        fixture.Launcher.Update().Returns(failure);
+        await fixture.Model.RefreshAsync();
+
+        await fixture.Model.ExecuteMainAsync();
+
+        fixture.Presentation.Received(1).ShowRecompSetupError(Arg.Is<OperationError>(error => error.Message == "setup failed"));
+        fixture.Presentation.DidNotReceive().ShowError(Arg.Any<OperationError>());
+    }
+
+    [Fact]
+    public async Task CancelledRecompSetup_ShowsAPlainWarning()
+    {
+        using var fixture = new Fixture();
+        fixture.Settings.IsRecompModeActive().Returns(true);
+        fixture.Launcher.GetCurrentStatus().Returns(WheelWizardStatus.OutOfDate);
+        fixture.Launcher.Update().Returns((OperationResult)Fail("cancelled", MessageTranslation.Warning_RecompOperationCancelled));
+        await fixture.Model.RefreshAsync();
+
+        await fixture.Model.ExecuteMainAsync();
+
+        fixture.Presentation.Received(1).ShowError(Arg.Any<OperationError>());
+        fixture.Presentation.DidNotReceive().ShowRecompSetupError(Arg.Any<OperationError>());
+    }
+
+    [Fact]
+    public async Task FailedRetroRewindSetup_ShowsAPlainError()
+    {
+        using var fixture = new Fixture();
+        fixture.Launcher.GetCurrentStatus().Returns(WheelWizardStatus.OutOfDate);
+        fixture.Launcher.Update().Returns((OperationResult)Fail("setup failed"));
+        await fixture.Model.RefreshAsync();
+
+        await fixture.Model.ExecuteMainAsync();
+
+        fixture.Presentation.Received(1).ShowError(Arg.Any<OperationError>());
+        fixture.Presentation.DidNotReceive().ShowRecompSetupError(Arg.Any<OperationError>());
     }
 
     [Theory]

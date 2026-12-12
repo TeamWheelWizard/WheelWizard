@@ -19,9 +19,12 @@ public interface ILogFileFactory
 
 public sealed class LogFileFactory(IFileSystem fileSystem) : ILogFileFactory
 {
+    /// <summary>The folder inside the application data directory that holds the log files.</summary>
+    public const string LogsFolderName = "logs";
+
     public Logger Create(string applicationDataDirectory)
     {
-        var logs = fileSystem.Path.Combine(applicationDataDirectory, "logs");
+        var logs = fileSystem.Path.Combine(applicationDataDirectory, LogsFolderName);
         fileSystem.Directory.CreateDirectory(logs);
         return new LoggerConfiguration()
             .MinimumLevel.Debug()
