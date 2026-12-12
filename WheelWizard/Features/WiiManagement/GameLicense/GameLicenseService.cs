@@ -344,9 +344,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
                         // Compare friend codes - use rating if they match
                         if (fcDec == calculatedFriendCode)
                         {
-                            // Convert float VR/BR to uint by multiplying by 100 (e.g., 258.62 -> 25862)
-                            vr = (uint)Math.Round(rating.Value.vr * 100);
-                            br = (uint)Math.Round(rating.Value.br * 100);
+                            (vr, br) = rating.Value;
                         }
                     }
                 }
@@ -377,6 +375,9 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         try
         {
             var rrRatingPath = _fileSystem.Path.GetRrRatingFilePath(_dolphinPaths.WiiFolderPath);
+            if (!_fileSystem.File.Exists(rrRatingPath))
+                rrRatingPath = _fileSystem.Path.GetLegacyRrRatingFilePath(_dolphinPaths.WiiFolderPath);
+
             if (_fileSystem.File.Exists(rrRatingPath))
             {
                 return _fileSystem.File.ReadAllBytes(rrRatingPath);
