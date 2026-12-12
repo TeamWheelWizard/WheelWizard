@@ -29,6 +29,8 @@ public class FriendRegistrationTests
     [InlineData(false, 30)]
     [InlineData(true, 1)]
     [InlineData(true, 30)]
+    [InlineData(false, 120)]
+    [InlineData(true, 120)]
     public async Task AddFriend_OffersConfirmationForAnExistingFriendEvenWhenFull(bool fromRoom, int friendCount)
     {
         const string friendCode = "3484-8484-8484";

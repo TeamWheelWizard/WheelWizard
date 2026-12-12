@@ -202,8 +202,7 @@
             <!-- THE WALL -->
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                           IsScrollInertiaEnabled="True">
-                <!-- Not virtualized: a friend list holds at most 30, and a virtualizing panel rebuilds each card (and
-                     restarts its live 3D Mii) every time it is scrolled back into view. -->
+                <!-- Keep cards alive so scrolling back to a friend does not restart their 3D Mii. -->
                 <ItemsControl ItemsSource="{Binding FriendList}" Margin="0,0,0,10">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
