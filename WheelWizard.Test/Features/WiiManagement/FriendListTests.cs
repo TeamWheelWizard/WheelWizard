@@ -604,6 +604,77 @@ public class FriendListTests
         Assert.Equal(save[DwcOffset(5)..DwcOffset(6)], updated[DwcOffset(5)..DwcOffset(6)]);
     }
 
+    [Theory]
+    [InlineData(false, 0x3800)]
+    [InlineData(true, 0x3800)]
+    [InlineData(false, 0x1000)]
+    [InlineData(true, 0x1000)]
+    [InlineData(false, 0x0800)]
+    [InlineData(true, 0x0800)]
+    public void ExpandedRoster_PreservesSharedSlotWhenAnotherFriendUsesItsToken(bool remove, uint tokenType)
+    {
+        var save = NewSave();
+        var roster = NewRoster(0);
+        if (remove)
+        {
+            PutFriend(save, 0, FriendPid, 1, 0x3800, withMii: true);
+            Array.Copy(save, MainOffset(0), roster, 0, 0x70);
+            Array.Copy(save, DwcOffset(0), roster, 120 * 0x70, 12);
+        }
+        PutFriend(save, 5, 4000, 1, tokenType, withMii: true, dwcIndex: 0);
+        var (service, fs, _) = Create(save);
+        WriteRoster(fs, roster);
+        Assert.True(service.LoadLicense().IsSuccess);
+
+        var result = remove ? service.RemoveFriend(0, FriendFc) : service.AddFriend(0, FriendFc, FriendMii);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(save, fs.File.ReadAllBytes(SavePath));
+        Assert.True(service.LoadLicense().IsSuccess);
+        if (remove)
+            Assert.Empty(service.ActiveCurrentFriends);
+        else
+            Assert.Equal(FriendFc, Assert.Single(service.ActiveCurrentFriends).FriendCode);
+    }
+
+    [Fact]
+    public void ExpandedRoster_RemovalDoesNotCopyAnotherFriendsTokenIntoTheSave()
+    {
+        var save = NewSave();
+        PutFriend(save, 0, FriendPid, 1, 0x3800, withMii: true);
+        var roster = NewRoster(1);
+        Array.Copy(save, MainOffset(0), roster, 0, 0x70);
+        var (service, fs, _) = Create(save);
+        WriteRoster(fs, roster);
+
+        Assert.True(service.RemoveFriend(0, FriendFc).IsSuccess);
+
+        Assert.Equal(new byte[12], fs.File.ReadAllBytes(SavePath)[DwcOffset(0)..DwcOffset(1)]);
+        Assert.Equal(1000u, BigEndianBinary.BufferToUint32(fs.File.ReadAllBytes(RosterPath), 120 * 0x70 + 4));
+    }
+
+    [Fact]
+    public void ExpandedRoster_SyncsMatchingTokensAcrossRegistrationStates()
+    {
+        var save = NewSave();
+        BigEndianBinary.WriteUInt32BigEndian(save, DwcOffset(0), 0x3800);
+        BigEndianBinary.WriteUInt32BigEndian(save, DwcOffset(0) + 4, FriendPid);
+        var (service, fs, _) = Create(save);
+        WriteRoster(fs, NewRoster(0));
+
+        Assert.True(service.AddFriend(0, FriendFc, FriendMii).IsSuccess);
+        var updated = fs.File.ReadAllBytes(SavePath);
+        Assert.Equal(FriendPid, BigEndianBinary.BufferToUint32(updated, MainOffset(0) + 4));
+        Assert.Equal(0x1000u, BigEndianBinary.BufferToUint32(updated, DwcOffset(0)));
+
+        BigEndianBinary.WriteUInt32BigEndian(updated, DwcOffset(0), 0x3800);
+        fs.File.WriteAllBytes(SavePath, updated);
+        Assert.True(service.RemoveFriend(0, FriendFc).IsSuccess);
+        var removed = fs.File.ReadAllBytes(SavePath);
+        Assert.Equal(0u, BigEndianBinary.BufferToUint32(removed, MainOffset(0) + 4));
+        Assert.Equal(new byte[12], removed[DwcOffset(0)..DwcOffset(1)]);
+    }
+
     [Fact]
     public void ExpandedRoster_LeavesADifferentLegacyFriendInTheSameSlotAlone()
     {

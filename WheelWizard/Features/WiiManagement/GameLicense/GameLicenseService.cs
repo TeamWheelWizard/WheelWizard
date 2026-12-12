@@ -156,12 +156,6 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
     private const ushort FriendFlagInfoPending = 0x0002;
     private const int FriendDwcIndexOffset = 0x66;
 
-    // First word of the DWC friend data: bits 11-12 hold the type, bit 13 is set once the friend added you back.
-    private const uint DwcFriendTypeMask = 0x1800;
-    private const uint DwcFriendTypeFriendKey = 0x1000;
-    private const uint DwcFriendTypeProfileId = 0x1800;
-    private const uint DwcFriendBuddyFlag = 0x2000;
-
     // Retro Rewind stores a friend's VR/BR in rksys.dat as whole hundreds (29,367 VR is stored as 293).
     private const uint FriendRatingScale = 100;
     private const uint DefaultRating = 5000;
@@ -426,10 +420,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
                     mii = miiResult.Value;
             }
 
-            var dwcOffset = roster.TokenOffset(i);
-            var isRegistered =
-                IsRegisteredFriend(BigEndianBinary.BufferToUint32(data, dwcOffset))
-                && DwcFriendProfileId(data, dwcOffset) == BigEndianBinary.BufferToUint32(data, currentOffset + 0x04);
+            var isRegistered = roster.IsRegistered(i);
             var friendCode = FriendCode.GetFriendCode(data, currentOffset + 4);
             var friend = new FriendProfile
             {
@@ -682,7 +673,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
 
             var dwcOffset = roster.TokenOffset(i);
             if (
-                BigEndianBinary.BufferToUint32(data, dwcOffset) != DwcFriendTypeFriendKey
+                BigEndianBinary.BufferToUint32(data, dwcOffset) != FriendRoster.DwcFriendTypeFriendKey
                 || BigEndianBinary.BufferToUint32(data, dwcOffset + 0x04) != profileId
                 || BigEndianBinary.BufferToUint32(data, dwcOffset + 0x08) != 0
             )
@@ -716,17 +707,6 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
     private static bool IsFriendSlotEmpty(byte[] data, int friendOffset) =>
         FriendKey(data, friendOffset) == 0 && (FriendFlags(data, friendOffset) & FriendFlagAdded) == 0 && !HasMiiData(data, friendOffset);
 
-    /// <summary>A friend is only registered once both players added each other.</summary>
-    private static bool IsRegisteredFriend(uint dwcFriendData) =>
-        (dwcFriendData & DwcFriendTypeMask) == DwcFriendTypeProfileId && (dwcFriendData & DwcFriendBuddyFlag) != 0;
-
-    /// <summary>The profile ID in DWC friend data, or 0 when it holds none.</summary>
-    private static uint DwcFriendProfileId(byte[] data, int dwcOffset)
-    {
-        var type = BigEndianBinary.BufferToUint32(data, dwcOffset) & DwcFriendTypeMask;
-        return type is DwcFriendTypeFriendKey or DwcFriendTypeProfileId ? BigEndianBinary.BufferToUint32(data, dwcOffset + 0x04) : 0;
-    }
-
     private static bool HasFriend(FriendRoster roster, uint friendProfileId)
     {
         var data = roster.Data;
@@ -745,9 +725,8 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         var data = roster.Data;
         for (var i = 0; i < roster.Count; i++)
         {
-            var dwcOffset = roster.TokenOffset(i);
-            if (DwcFriendProfileId(data, dwcOffset) == friendProfileId)
-                Array.Clear(data, dwcOffset, FriendRoster.TokenSize);
+            if (roster.TokenProfileId(i) == friendProfileId)
+                Array.Clear(data, roster.TokenOffset(i), FriendRoster.TokenSize);
         }
     }
 
@@ -756,8 +735,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         var data = roster.Data;
         for (var i = 0; i < roster.Count; i++)
         {
-            var dwcType = BigEndianBinary.BufferToUint32(data, roster.TokenOffset(i)) & DwcFriendTypeMask;
-            if (IsFriendSlotEmpty(data, roster.EntryOffset(i)) && dwcType == 0)
+            if (IsFriendSlotEmpty(data, roster.EntryOffset(i)) && !roster.HasToken(i))
                 return i;
         }
 
@@ -795,7 +773,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         data[mainOffset + FriendDwcIndexOffset] = (byte)slotIndex;
 
         // Friend key token: type, profile ID and the friend code checksum.
-        BigEndianBinary.WriteUInt32BigEndian(data, secondaryOffset, DwcFriendTypeFriendKey);
+        BigEndianBinary.WriteUInt32BigEndian(data, secondaryOffset, FriendRoster.DwcFriendTypeFriendKey);
         BigEndianBinary.WriteUInt32BigEndian(data, secondaryOffset + 0x04, friendProfileId);
         BigEndianBinary.WriteUInt32BigEndian(data, secondaryOffset + 0x08, (uint)(friendCodeValue >> 32));
     }
