@@ -7,6 +7,9 @@ public static class WiiDataPaths
     public static string GetMiiDbFilePath(this IPath path, string nandFolder) =>
         path.Combine(nandFolder, "shared2", "menu", "FaceLib", "RFL_DB.dat");
 
+    public static string GetRrFriendFilePath(this IPath path, string nandFolder) =>
+        path.Combine(nandFolder, "shared2", "Pulsar", "RRFriend", "RRFriend.pul");
+
     public static string GetRrRatingFilePath(this IPath path, string nandFolder) =>
         path.Combine(nandFolder, "shared2", "Pulsar", "RRRating", "RRRating.pul");
 

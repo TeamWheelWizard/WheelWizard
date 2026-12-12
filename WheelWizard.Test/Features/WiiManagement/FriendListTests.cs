@@ -20,6 +20,8 @@ namespace WheelWizard.Test.Features.WiiManagement;
 public class FriendListTests
 {
     private const string SavePath = "/saves/RMCP/rksys.dat";
+    private const string RosterPath = "/nand/shared2/Pulsar/RRFriend/RRFriend.pul";
+    private const int RosterSize = 0x3A20;
     private const int RkpdOffset = 0x08;
     private const uint LicenseProfileId = 12345;
 
@@ -515,6 +517,192 @@ public class FriendListTests
         Assert.Equal(new[] { FriendCodeOf(2001), FriendCodeOf(2002) }, service.ActiveCurrentFriends.Select(friend => friend.FriendCode));
     }
 
+    [Theory]
+    [InlineData(30)]
+    [InlineData(119)]
+    public void ExpandedRoster_AddsAndRemovesBeyondTheLegacySlots(int slot)
+    {
+        var save = NewSave();
+        PutFriend(save, 0, FriendPid, 1, 0x3800, withMii: true);
+        var (service, fs, _) = Create(save);
+        var original = NewRoster(slot);
+        WriteRoster(fs, original);
+
+        Assert.True(service.AddFriend(0, FriendFc, FriendMii, 29367).IsSuccess);
+        var roster = fs.File.ReadAllBytes(RosterPath);
+        var main = slot * 0x70;
+        var token = 120 * 0x70 + slot * 12;
+        Assert.Equal(FriendPid, BigEndianBinary.BufferToUint32(roster, main + 4));
+        Assert.Equal(3u, BigEndianBinary.BufferToUint16(roster, main + 0x10));
+        Assert.Equal(slot, roster[main + 0x66]);
+        Assert.Equal(0x1000u, BigEndianBinary.BufferToUint32(roster, token));
+        Assert.Equal(FriendPid, BigEndianBinary.BufferToUint32(roster, token + 4));
+        Assert.Equal(FriendChecksum, BigEndianBinary.BufferToUint32(roster, token + 8));
+        Assert.True(service.LoadLicense().IsSuccess);
+        var friends = service.ActiveCurrentFriends;
+        Assert.Equal(slot + 1, friends.Count);
+        Assert.False(friends[0].IsPending);
+        Assert.Equal(FriendFc, friends[slot].FriendCode);
+        Assert.True(friends[slot].IsPending);
+        Assert.NotNull(friends[slot].Mii);
+        Assert.Equal(29300u, friends[slot].Vr);
+        Assert.True(service.AddFriend(0, FriendFc, FriendMii).IsFailure);
+        if (slot == 119)
+            Assert.True(service.AddFriend(0, FriendCodeOf(4000), FriendMii).IsFailure);
+
+        Assert.True(service.RemoveFriend(0, FriendFc).IsSuccess);
+        Assert.True(service.LoadLicense().IsSuccess);
+        Assert.Equal(slot, service.ActiveCurrentFriends.Count);
+        Assert.Equal(original, fs.File.ReadAllBytes(RosterPath));
+        Assert.Equal(save, fs.File.ReadAllBytes(SavePath));
+    }
+
+    [Fact]
+    public void ExpandedRoster_SyncsSharedSlotsOnlyForTheSelectedLicense()
+    {
+        var save = NewSave();
+        var lastLicense = 3 * 0x8CC0;
+        Array.Copy(save, RkpdOffset, save, RkpdOffset + lastLicense, 0x8CC0);
+        BigEndianBinary.WriteUInt32BigEndian(save, RkpdOffset + lastLicense + 0x5C, 6789);
+        var (service, fs, _) = Create(save);
+        var original = NewRoster(120);
+        WriteRoster(fs, original);
+        Assert.True(service.LoadLicense().IsSuccess);
+        Assert.Equal(120, service.GetUserData(0).Friends.Count);
+        Assert.Empty(service.GetUserData(3).Friends);
+
+        Assert.True(service.AddFriend(3, FriendFc, FriendMii).IsSuccess);
+        var roster = fs.File.ReadAllBytes(RosterPath);
+        var updated = fs.File.ReadAllBytes(SavePath);
+        Assert.Equal(FriendFc, Assert.Single(service.GetUserData(3).Friends).FriendCode);
+        Assert.Equal(roster.AsSpan(3 * RosterSize, 0x70).ToArray(), updated.AsSpan(lastLicense + MainOffset(0), 0x70).ToArray());
+        Assert.Equal(roster.AsSpan(3 * RosterSize + 120 * 0x70, 12).ToArray(), updated.AsSpan(lastLicense + DwcOffset(0), 12).ToArray());
+        Assert.Equal(Crc.ComputeCrc32(updated, 0, 0x27FFC), BigEndianBinary.BufferToUint32(updated, 0x27FFC));
+        Assert.True(service.RemoveFriend(3, FriendFc).IsSuccess);
+        Assert.Equal(original, fs.File.ReadAllBytes(RosterPath));
+        GameLicenseSingletonService.FixRksysCrc(save);
+        Assert.Equal(save, fs.File.ReadAllBytes(SavePath));
+    }
+
+    [Fact]
+    public void ExpandedRoster_ClearingAnOrphanTokenPreservesAnUnrelatedLegacyFriend()
+    {
+        var save = NewSave();
+        PutFriend(save, 5, 4000, 1, 0x3800, withMii: true);
+        save[MainOffset(5) + 0x70] = 42;
+        var (service, fs, _) = Create(save);
+        var roster = NewRoster(0);
+        var token = 120 * 0x70 + 5 * 12;
+        BigEndianBinary.WriteUInt32BigEndian(roster, token, 0x3800);
+        BigEndianBinary.WriteUInt32BigEndian(roster, token + 4, FriendPid);
+        WriteRoster(fs, roster);
+
+        Assert.True(service.AddFriend(0, FriendFc, FriendMii).IsSuccess);
+        Assert.Equal(new byte[12], fs.File.ReadAllBytes(RosterPath).AsSpan(token, 12).ToArray());
+        var updated = fs.File.ReadAllBytes(SavePath);
+        Assert.Equal(save[MainOffset(5)..MainOffset(6)], updated[MainOffset(5)..MainOffset(6)]);
+        Assert.Equal(save[DwcOffset(5)..DwcOffset(6)], updated[DwcOffset(5)..DwcOffset(6)]);
+    }
+
+    [Fact]
+    public void ExpandedRoster_LeavesADifferentLegacyFriendInTheSameSlotAlone()
+    {
+        var save = NewSave();
+        PutFriend(save, 0, 4000, 1, 0x3800, withMii: true);
+        var (service, fs, _) = Create(save);
+        WriteRoster(fs, NewRoster(0));
+
+        Assert.True(service.AddFriend(0, FriendFc, FriendMii).IsSuccess);
+        Assert.Equal(FriendFc, Assert.Single(service.ActiveCurrentFriends).FriendCode);
+        Assert.Equal(save, fs.File.ReadAllBytes(SavePath));
+        Assert.True(service.RemoveFriend(0, FriendFc).IsSuccess);
+        Assert.Empty(service.ActiveCurrentFriends);
+        Assert.Equal(save, fs.File.ReadAllBytes(SavePath));
+    }
+
+    [Fact]
+    public void ExpandedRoster_RepairsAnExistingFriendInTheLastSlotWhenFull()
+    {
+        var save = NewSave();
+        var (service, fs, _) = Create(save);
+        var roster = NewRoster(120);
+        var main = 119 * 0x70;
+        var token = RosterSize - 12;
+        BigEndianBinary.WriteUInt32BigEndian(roster, main, FriendChecksum);
+        BigEndianBinary.WriteUInt32BigEndian(roster, main + 4, FriendPid);
+        BigEndianBinary.WriteUInt32BigEndian(roster, token, 0x1000);
+        BigEndianBinary.WriteUInt32BigEndian(roster, token + 4, FriendPid);
+        WriteRoster(fs, roster);
+
+        Assert.True(service.AddFriend(0, FriendFc, FriendMii).IsSuccess);
+        var updated = fs.File.ReadAllBytes(RosterPath);
+        Assert.Equal(FriendChecksum, BigEndianBinary.BufferToUint32(updated, token + 8));
+        Assert.Equal(3u, BigEndianBinary.BufferToUint16(updated, main + 0x10));
+        Assert.Equal(120, service.ActiveCurrentFriends.Count);
+        Assert.Equal(save, fs.File.ReadAllBytes(SavePath));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void ExpandedRoster_RefusesToEditAnInvalidFile(int difference)
+    {
+        var save = NewSave();
+        PutFriend(save, 0, FriendPid, 1, 0x3800, withMii: false);
+        var (service, fs, _) = Create(save);
+        var broken = new byte[4 * RosterSize + difference];
+        WriteRoster(fs, broken);
+
+        Assert.True(service.LoadLicense().IsSuccess);
+        Assert.Equal(FriendFc, Assert.Single(service.ActiveCurrentFriends).FriendCode);
+        Assert.True(service.RemoveFriend(0, FriendFc).IsFailure);
+        Assert.True(service.AddFriend(0, FriendCodeOf(4000), FriendMii).IsFailure);
+        Assert.Equal(save, fs.File.ReadAllBytes(SavePath));
+        Assert.Equal(broken, fs.File.ReadAllBytes(RosterPath));
+    }
+
+    [Theory]
+    [InlineData(SavePath)]
+    [InlineData(RosterPath)]
+    public void ExpandedRoster_FailedWriteKeepsBothFilesAndLoadedFriends(string blockedPath)
+    {
+        var save = NewSave();
+        var (service, fs, _) = Create(save);
+        var roster = NewRoster(1);
+        WriteRoster(fs, roster);
+        Assert.True(service.LoadLicense().IsSuccess);
+        var friend = Assert.Single(service.ActiveCurrentFriends);
+        fs.Directory.CreateDirectory(blockedPath + ".tmp");
+
+        Assert.True(service.AddFriend(0, FriendFc, FriendMii).IsFailure);
+        Assert.Same(friend, Assert.Single(service.ActiveCurrentFriends));
+        Assert.Equal(save, fs.File.ReadAllBytes(SavePath));
+        Assert.Equal(roster, fs.File.ReadAllBytes(RosterPath));
+    }
+
+    private static void WriteRoster(MockFileSystem fs, byte[] roster)
+    {
+        fs.Directory.CreateDirectory("/nand/shared2/Pulsar/RRFriend");
+        fs.File.WriteAllBytes(RosterPath, roster);
+    }
+
+    private static byte[] NewRoster(int count)
+    {
+        var roster = new byte[4 * RosterSize];
+        for (var i = 0; i < count; i++)
+        {
+            var pid = 1000u + (uint)i;
+            var key = FriendCode.ProfileIdToFriendCode(pid);
+            BigEndianBinary.WriteUInt32BigEndian(roster, i * 0x70, (uint)(key >> 32));
+            BigEndianBinary.WriteUInt32BigEndian(roster, i * 0x70 + 4, pid);
+            BigEndianBinary.WriteUInt16BigEndian(roster, i * 0x70 + 0x10, 1);
+            roster[i * 0x70 + 0x66] = (byte)i;
+            BigEndianBinary.WriteUInt32BigEndian(roster, 120 * 0x70 + i * 12, 0x3800);
+            BigEndianBinary.WriteUInt32BigEndian(roster, 120 * 0x70 + i * 12 + 4, pid);
+        }
+        return roster;
+    }
+
     private static int MainOffset(int slot) => RkpdOffset + 0x56D0 + slot * 0x1C0;
 
     private static int DwcOffset(int slot) => RkpdOffset + 0x8B50 + slot * 0x0C;
@@ -607,6 +795,7 @@ public class FriendListTests
         environment.IsLinux.Returns(linux);
         var dolphinPaths = Substitute.For<IDolphinPaths>();
         dolphinPaths.ExecutablePath.Returns(executable);
+        dolphinPaths.WiiFolderPath.Returns("/nand");
         var processes = Substitute.For<IProcessLauncher>();
         processes.GetProcessIds(Arg.Any<string>()).Returns([]);
         if (unixProcesses == null)
