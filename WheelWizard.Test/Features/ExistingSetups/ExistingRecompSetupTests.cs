@@ -1,4 +1,5 @@
 using WheelWizard.CustomDistributions;
+using WheelWizard.Shared.IO;
 using static WheelWizard.Test.Features.ExistingSetups.ExistingSetupAssertions;
 
 namespace WheelWizard.Test.Features.ExistingSetups;
@@ -51,6 +52,134 @@ public class ExistingRecompSetupTests
         Assert.Contains("# my settings", after);
         Assert.Contains("resolution_multiplier = 2.0", after);
         Assert.Contains("show_fps = false", after);
+    }
+
+    [Fact]
+    public void ACustomNandSurvivesMigrationAndLaunchUntilSharingIsEnabled()
+    {
+        var install = RecompUser(out var toml);
+        install.WithRetroRewind();
+        const string custom = @"D:\My Wii Data";
+        install.Fs.Directory.CreateDirectory(custom);
+        WriteToml(install, toml, $"[paths]\nnand_root = \"{Escape(custom)}\"\n");
+        install.FlushConfig();
+
+        install.Boot();
+
+        var session = install.Boot(runStartup: false);
+        Assert.Equal(custom, session.Settings.RECOMP_NAND_ROOT.Get());
+        Assert.Equal(install.Combine(install.ManagedRoot, "RetroRewind6"), session.Settings.RECOMP_RETRO_REWIND_ROOT.Get());
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(custom, install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+
+        session.RecompData.SetSharingEnabled(true);
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(install.Combine(install.UserFolder, "Wii"), install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+    }
+
+    [Fact]
+    public void ACustomNandSurvivesTheFirstLaunchWithSharingEnabled()
+    {
+        var install = RecompUser(out var toml);
+        install.WithRetroRewind(install.ManagedRoot);
+        const string custom = @"D:\Custom NAND";
+        install.Fs.Directory.CreateDirectory(custom);
+        WriteToml(install, toml, $"[paths]\nnand_root = '{custom}'\n");
+        install.WithConfig("RecompUseDolphinData", true).FlushConfig();
+
+        var session = install.Boot();
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(custom, install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+
+        session.RecompData.SetSharingEnabled(false);
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.DoesNotContain("nand_root", install.Fs.File.ReadAllText(toml));
+    }
+
+    [Fact]
+    public void CloningAgainSelectsTheNewCopyEvenWhenCopyModeWasAlreadyEnabled()
+    {
+        var install = RecompUser(out var toml);
+        const string custom = @"D:\Custom NAND";
+        install.Fs.Directory.CreateDirectory(custom);
+        WriteToml(install, toml, $"[paths]\nnand_root = '{custom}'\n");
+        var copy = install.Combine(install.DataDir, "Recomp", "Nand");
+        install.Fs.Directory.CreateDirectory(copy);
+        install.WithConfig("RecompCopyDolphinNand", true).FlushConfig();
+
+        var session = install.Boot();
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        session = install.Boot();
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(custom, session.Settings.RECOMP_NAND_ROOT.Get());
+
+        Assert.True(session.RecompData.CopyNandForRecomp().IsSuccess);
+        session.RecompData.SetCopyEnabled(true);
+        session.RecompData.SetSharingEnabled(false);
+        Assert.True(session.RecompData.ApplySelectedNand().IsSuccess);
+        Assert.Equal(copy, install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+    }
+
+    [Fact]
+    public void AFailedLinkBeforeFirstLaunchKeepsAnOfflineCustomNand()
+    {
+        var install = RecompUser(out var toml, dolphinConfigured: false);
+        const string custom = @"D:\Unavailable NAND";
+        WriteToml(install, toml, $"[paths]\nnand_root = '{custom}'\n");
+        install.FlushConfig();
+
+        var session = install.Boot();
+        Assert.True(session.RecompData.Link(@"D:\Missing Dolphin").IsFailure);
+        Assert.False(session.Settings.RECOMP_NAND_CHOICE_MADE.Get());
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(custom, install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AFailedHistorySaveCanRetryWithoutReplacingACustomNand(int failedWrite)
+    {
+        var install = RecompUser(out var toml);
+        const string custom = @"D:\Custom NAND";
+        install.Fs.Directory.CreateDirectory(custom);
+        WriteToml(install, toml, $"[paths]\nnand_root = '{custom}'\n");
+        install.WithConfig("RecompUseDolphinData", true).FlushConfig();
+        var session = install.Boot();
+        var writes = 0;
+        using (
+            install.Fs.Intercept.Event(
+                _ => throw new IOException("Unable to save settings."),
+                change =>
+                    change.ChangeType == WatcherChangeTypes.Created
+                    && change.Path == install.ConfigFilePath + AtomicFileExtensions.TempExtension
+                    && ++writes == failedWrite
+            )
+        )
+        {
+            Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsFailure);
+        }
+
+        session = install.Boot(runStartup: false);
+        Assert.False(session.Settings.RECOMP_NAND_ROOT_APPLIED.Get());
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.True(session.Settings.RECOMP_NAND_ROOT_APPLIED.Get());
+        Assert.Equal(custom, install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
+    }
+
+    [Fact]
+    public void EnablingSharingBeforeTheFirstLaunchReplacesACustomNand()
+    {
+        var install = RecompUser(out var toml);
+        const string custom = @"D:\Custom NAND";
+        install.Fs.Directory.CreateDirectory(custom);
+        WriteToml(install, toml, $"[paths]\nnand_root = '{custom}'\n");
+        install.FlushConfig();
+
+        var session = install.Boot();
+        session.RecompData.SetSharingEnabled(true);
+        Assert.True(session.RecompData.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(install.Combine(install.UserFolder, "Wii"), install.Boot(runStartup: false).Settings.RECOMP_NAND_ROOT.Get());
     }
 
     [Fact]
