@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Testably.Abstractions;
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Launching;
 using WheelWizard.Models.Enums;
@@ -16,8 +17,11 @@ public interface IHomePresentation
 {
     void ShowError(OperationError error);
 
-    /// <summary>Shows a failed WiiCompiled install or update with ways to report it: open the logs and create an issue.</summary>
+    /// <summary>Shows a failed WiiCompiled install or update with ways to report it: upload the log and create an issue.</summary>
     void ShowRecompSetupError(OperationError error);
+
+    /// <summary>Shows a game crash with the option to upload its crash log, and waits until it is closed.</summary>
+    Task ShowCrashReportAsync(CrashReport report);
     void OpenSettings();
     void SetCloseGuarded(bool guarded);
     Task ShowLaunchPromptAsync(HomeLaunchPrompt prompt);
@@ -33,6 +37,7 @@ public sealed class HomeViewModel : INotifyPropertyChanged, IDisposable
     private readonly IRandomSystem _random;
     private readonly TimeProvider _time;
     private readonly IRetroRewindBackgroundInstall _backgroundInstall;
+    private readonly ICrashReportCollector _crashReports;
     private readonly SynchronizationContext? _context = SynchronizationContext.Current;
     private readonly CancellationTokenSource _lifetime = new();
     private int _refreshGeneration;
@@ -49,9 +54,11 @@ public sealed class HomeViewModel : INotifyPropertyChanged, IDisposable
         ISeasonalCalendar calendar,
         IRandomSystem random,
         TimeProvider time,
-        IRetroRewindBackgroundInstall backgroundInstall
+        IRetroRewindBackgroundInstall backgroundInstall,
+        ICrashReportCollector crashReports
     )
     {
+        _crashReports = crashReports;
         _backgroundInstall = backgroundInstall;
         _backgroundInstall.Changed += BackgroundInstall_OnChanged;
         _launcher = launchers.GetActiveLauncher();
@@ -208,7 +215,7 @@ public sealed class HomeViewModel : INotifyPropertyChanged, IDisposable
                 {
                     WheelWizardStatus.NotInstalled => await _launcher.Install(),
                     WheelWizardStatus.OutOfDate => await _launcher.Update(),
-                    _ => await _launcher.Launch(),
+                    _ => await LaunchAsync(),
                 };
             },
             setup
@@ -253,6 +260,24 @@ public sealed class HomeViewModel : INotifyPropertyChanged, IDisposable
             if (!_disposed)
                 await RefreshAsync();
         }
+    }
+
+    /// <summary>
+    /// A WiiCompiled launch only returns once the game exits. If the game crashed meanwhile, its crash summary replaces the
+    /// plain "exited with code" error with the crash dialog and its upload option.
+    /// </summary>
+    private async Task<OperationResult> LaunchAsync()
+    {
+        var launchedAt = _time.GetUtcNow();
+        var result = await _launcher.Launch();
+        if (!_settings.IsRecompModeActive() || _disposed)
+            return result;
+
+        var crash = await Task.Run(() => _crashReports.FindWiiCompiledCrash(launchedAt));
+        if (crash is null)
+            return result;
+        await _presentation.ShowCrashReportAsync(crash);
+        return Ok();
     }
 
     private void ShowActionError(OperationError error, bool setup)

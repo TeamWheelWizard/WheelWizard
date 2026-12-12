@@ -40,6 +40,7 @@ ko:
     un_install: 삭제
     unfavorite: 즐겨찾기 해제
     update: 업데이트
+    upload_crash_log: "충돌 로그 업로드"
     view_custom_chars: 커스텀 캐릭터 보기
     view_mod: 모드 보기
     view_room: 방을 보기
@@ -199,8 +200,14 @@ ko:
       title: 돌핀 설치 실패
     failed_retrieve_mod:
       title: 모드 정보 불러오기 실패
+    game_crashed:
+      extra: "%{reason} 때문에 게임이 중지되었습니다. 충돌 로그를 업로드하면 문제를 찾아 고치는 데 도움이 됩니다."
+      title: "WiiCompiled가 충돌했습니다"
     generic_error:
       title: 오류가 발생했습니다.
+    last_session_crashed:
+      extra: "충돌 보고서를 업로드하면 문제를 찾아 고치는 데 도움이 됩니다. 이 메시지를 닫으면 게임이 시작됩니다."
+      title: "지난 Retro Rewind 세션이 충돌했습니다"
     mod_download_fail:
       extra: '다운로드 중 오류가 발생했습니다: %{error}'
       title: 모드 다운로드 실패
@@ -417,6 +424,10 @@ ko:
     updating: 업데이트 중...
     warning: 경고
   text:
+    crash_report_id: "%{id}(으)로 업로드되었습니다. ID가 클립보드에 복사되었으니 충돌을 신고할 때 함께 알려 주세요."
+    crash_report_notice: "충돌 로그에는 플레이 세션에 대한 정보가 포함될 수 있습니다."
+    crash_report_uploaded: "업로드됨"
+    crash_upload_failed: "업로드하지 못했습니다. 나중에 다시 시도하거나, 이슈를 만들고 로그를 첨부해 주세요."
     language_translated_by: '해당 언어는 다음 분들이 번역하셨습니다: %{translators}'
     made_by_string: |-
       만든이: %{firstAuthor}

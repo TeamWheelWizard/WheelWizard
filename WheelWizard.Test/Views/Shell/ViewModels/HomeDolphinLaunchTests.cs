@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Testably.Abstractions;
 using Testably.Abstractions.Testing;
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.DolphinInstaller;
@@ -52,7 +53,8 @@ public class HomeDolphinLaunchTests
             Substitute.For<ISeasonalCalendar>(),
             Substitute.For<IRandomSystem>(),
             new ElapsedTimeProvider(),
-            Substitute.For<IRetroRewindBackgroundInstall>()
+            Substitute.For<IRetroRewindBackgroundInstall>(),
+            Substitute.For<ICrashReportCollector>()
         );
     }
 

@@ -41,6 +41,7 @@ pl:
     un_install: Odinstaluj
     unfavorite: Odulub
     update: Aktualizuj
+    upload_crash_log: "Wyślij log awarii"
     view_custom_chars: Zobacz Niestandardowe Znaki
     view_mod: Zobacz Moda
     view_room: Zobacz Pokój
@@ -191,8 +192,14 @@ pl:
       title: Nie udało się zainstalować Dolphina
     failed_retrieve_mod:
       title: Nie udało się odzyskać informacji moda
+    game_crashed:
+      extra: "Gra zatrzymała się, ponieważ %{reason}. Wysłanie logu awarii pomoże nam znaleźć i naprawić problem."
+      title: "WiiCompiled uległ awarii"
     generic_error:
       title: Wystąpił błąd.
+    last_session_crashed:
+      extra: "Wysłanie raportu awarii pomoże nam znaleźć i naprawić problem. Gra uruchomi się po zamknięciu tej wiadomości."
+      title: "Twoja ostatnia sesja Retro Rewind uległa awarii"
     mod_download_fail:
       extra: 'Wystąpił błąd podczas pobierania: %{error}'
       title: Nie udało się pobrać moda.
@@ -455,6 +462,10 @@ pl:
     updating: Aktualizowanie...
     warning: Ostrzeżenie
   text:
+    crash_report_id: "Wysłano jako %{id}. Identyfikator został skopiowany do schowka; podaj go, zgłaszając awarię."
+    crash_report_notice: "Logi awarii mogą zawierać informacje o Twojej sesji gry."
+    crash_report_uploaded: "Wysłano"
+    crash_upload_failed: "Nie udało się wysłać. Spróbuj ponownie później albo utwórz zgłoszenie (issue) i dołącz logi."
     language_translated_by: 'Ten język jest przetłumaczony przez: %{translators}'
     made_by_string: |-
       Stworzone przez: %{firstAuthor}

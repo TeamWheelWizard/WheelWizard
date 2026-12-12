@@ -15,4 +15,12 @@ public static class WiiDataPaths
 
     public static string GetLegacyRrRatingFilePath(this IPath path, string nandFolder) =>
         path.Combine(nandFolder, "shared2", "Pulsar", "RetroRewind6", "RRRating.pul");
+
+    /// <summary>Pulsar overwrites this one file every time Retro Rewind crashes in Dolphin.</summary>
+    public static string GetRrCrashFilePath(this IPath path, string nandFolder) =>
+        path.Combine(nandFolder, "shared2", "Pulsar", "RetroRewind6", "Crash.pul");
+
+    /// <summary>Pulsar's OSReport log; it only exists once something has been logged.</summary>
+    public static string GetRrOsReportFilePath(this IPath path, string nandFolder) =>
+        path.Combine(nandFolder, "shared2", "Pulsar", "RetroRewind6", "OSReport.txt");
 }

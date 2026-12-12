@@ -40,6 +40,7 @@ it:
     un_install: Disinstalla
     unfavorite: Rimuovi dai Favoriti
     update: Aggiorna
+    upload_crash_log: "Carica il log del crash"
     view_custom_chars: Vedi personaggi personalizzati
     view_mod: Visualizza
     view_room: Vedi la stanza
@@ -210,8 +211,14 @@ it:
       title: Installazione di Dolphin fallita
     failed_retrieve_mod:
       title: Recupero delle informazioni della mod fallito
+    game_crashed:
+      extra: "Il gioco si è fermato perché %{reason}. Caricare il log del crash ci aiuta a trovare e risolvere il problema."
+      title: "WiiCompiled si è arrestato"
     generic_error:
       title: È successo un errore.
+    last_session_crashed:
+      extra: "Caricare il report del crash ci aiuta a trovare e risolvere il problema. Il gioco si avvia appena chiudi questo messaggio."
+      title: "La tua ultima sessione di Retro Rewind si è arrestata"
     mod_download_fail:
       extra: 'È successo un errore durante il download: %{error}'
       title: Download della mod fallito.
@@ -441,6 +448,10 @@ it:
     updating: Aggiornando...
     warning: Avviso
   text:
+    crash_report_id: "Caricato come %{id}. L'ID è stato copiato negli appunti; indicalo quando segnali il crash."
+    crash_report_notice: "I log dei crash possono contenere informazioni sulla tua sessione di gioco."
+    crash_report_uploaded: "Caricato"
+    crash_upload_failed: "Il caricamento non è riuscito. Riprova più tardi, oppure apri una issue e allega i log."
     language_translated_by: 'Questa lingua è stata tradotta da: %{translators}'
     made_by_string: |-
       Fatto da: %{firstAuthor}

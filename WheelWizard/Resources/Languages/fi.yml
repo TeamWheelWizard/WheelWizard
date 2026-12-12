@@ -48,6 +48,7 @@ fi:
     un_install: Poista asennus
     unfavorite: Poista suosikeista
     update: Päivitä
+    upload_crash_log: "Lähetä kaatumisloki"
     view_custom_chars: Näytä mukautetut hahmot
     view_mod: Näytä modi
     view_room: Näytä huone
@@ -261,8 +262,14 @@ fi:
     failed_retrieve_mod:
       title: Modin tietojen noutaminen epäonnistui
     failed_vr_history: KP-historian lataaminen epäonnistui
+    game_crashed:
+      extra: "Peli pysähtyi, koska %{reason}. Kaatumislokin lähettäminen auttaa meitä löytämään ja korjaamaan ongelman."
+      title: "WiiCompiled kaatui"
     generic_error:
       title: Tapahtui virhe.
+    last_session_crashed:
+      extra: "Kaatumisraportin lähettäminen auttaa meitä löytämään ja korjaamaan ongelman. Peli käynnistyy, kun suljet tämän viestin."
+      title: "Edellinen Retro Rewind -pelikertasi kaatui"
     mod_download_fail:
       extra: 'Ladattaessa tapahtui virhe: %{error}'
       title: Modin lataus epäonnistui.
@@ -639,6 +646,10 @@ fi:
     recomp_not_installed: WiiCompiledia ei ole vielä asennettu. Asenna se ensin kotisivulta.
     recomp_uninstalled: WiiCompiledin asennus on poistettu
   text:
+    crash_report_id: "Lähetetty tunnuksella %{id}. Tunnus on kopioitu leikepöydälle; mainitse se, kun ilmoitat kaatumisesta."
+    crash_report_notice: "Kaatumislokit voivat sisältää tietoja pelikerrastasi."
+    crash_report_uploaded: "Lähetetty"
+    crash_upload_failed: "Lähetys epäonnistui. Yritä myöhemmin uudelleen, tai luo issue ja liitä lokit mukaan."
     external_reference: Ulkoinen viite
     external_reference_with_path: 'Ulkoinen viite: %{path}'
     language_translated_by: 'Tämän kielen käännökset tarjoaa: %{translators}'

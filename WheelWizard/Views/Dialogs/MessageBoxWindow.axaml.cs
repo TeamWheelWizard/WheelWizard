@@ -66,20 +66,68 @@ public partial class MessageBoxWindow : ModalContent
     private void MessageLink_OnClick(object? sender, RoutedEventArgs e) => ViewUtils.OpenLink((string)MessageLink.Tag!);
 
     /// <summary>Adds a button after OK; clicking it runs <paramref name="onClick"/> and leaves the message open.</summary>
-    public MessageBoxWindow AddAction(string text, string iconResourceKey, Action onClick)
+    public MessageBoxWindow AddAction(
+        string text,
+        string iconResourceKey,
+        Action onClick,
+        ActionButtonTone tone = ActionButtonTone.Secondary
+    )
+    {
+        var button = CreateActionButton(text, iconResourceKey, tone);
+        button.Click += (_, _) => onClick();
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a button after OK that runs async work. The button shows a spinner and ignores clicks until the work is done;
+    /// <paramref name="onClick"/> gets the button so it can change its text or disable it afterwards.
+    /// </summary>
+    public MessageBoxWindow AddAsyncAction(
+        string text,
+        string iconResourceKey,
+        Func<Button, Task> onClick,
+        ActionButtonTone tone = ActionButtonTone.Secondary
+    )
+    {
+        var button = CreateActionButton(text, iconResourceKey, tone);
+        button.Click += async (_, _) =>
+        {
+            if (button.IsLoading)
+                return;
+            button.IsLoading = true;
+            try
+            {
+                await onClick(button);
+            }
+            finally
+            {
+                button.IsLoading = false;
+            }
+        };
+        return this;
+    }
+
+    /// <summary>A small line under the message, e.g. a notice or the result of an action.</summary>
+    public MessageBoxWindow SetFooterText(string? text)
+    {
+        MessageFooterBlock.Text = text;
+        MessageFooterBlock.IsVisible = !string.IsNullOrEmpty(text);
+        return this;
+    }
+
+    private Button CreateActionButton(string text, string iconResourceKey, ActionButtonTone tone)
     {
         var button = new Button
         {
             Text = text,
             IconData = Avalonia.Application.Current?.FindResource(iconResourceKey) as Geometry,
-            Tone = ActionButtonTone.Secondary,
+            Tone = tone,
         };
-        button.Click += (_, _) => onClick();
         ButtonRow.Children.Add(button);
         // The extra buttons need more room than the single OK button does.
         RootGrid.Width = 560;
         CancelButton.Width = double.NaN;
-        return this;
+        return button;
     }
 
     public MessageBoxWindow SetTag(string extraText)

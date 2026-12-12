@@ -1,4 +1,5 @@
 using Testably.Abstractions.Testing;
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.Launching;
@@ -36,6 +37,44 @@ public class RetroRewindLaunchServiceTests
                 false,
                 Arg.Is<OperationResult>(result => result.IsSuccess)
             );
+    }
+
+    [Fact]
+    public async Task NewDolphinCrash_IsOfferedBeforeTheGameStarts()
+    {
+        var fixture = new Fixture();
+        var crash = new CrashReport(CrashReportSource.Dolphin, "os_error_2", "Retro Rewind crashed in Dolphin", null, null, []);
+        fixture.CrashReports.TakeNewDolphinCrash().Returns(crash);
+
+        Assert.True((await fixture.Service.LaunchAsync()).IsSuccess);
+
+        Received.InOrder(() =>
+        {
+            fixture.Prompts.OfferCrashReportAsync(crash);
+            fixture.Dolphin.LaunchDolphin(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<OperationResult>());
+        });
+    }
+
+    [Fact]
+    public async Task NoNewDolphinCrash_LaunchesWithoutAsking()
+    {
+        var fixture = new Fixture();
+        fixture.CrashReports.TakeNewDolphinCrash().Returns((CrashReport?)null);
+
+        Assert.True((await fixture.Service.LaunchAsync()).IsSuccess);
+
+        await fixture.Prompts.DidNotReceive().OfferCrashReportAsync(Arg.Any<CrashReport>());
+    }
+
+    [Fact]
+    public async Task BlockedDolphinVersion_DoesNotConsumeTheCrash()
+    {
+        var fixture = new Fixture();
+        fixture.Dolphin.PreflightDolphinVersionAsync().Returns(Fail("too old"));
+
+        Assert.True((await fixture.Service.LaunchAsync()).IsFailure);
+
+        fixture.CrashReports.DidNotReceive().TakeNewDolphinCrash();
     }
 
     [Fact]
@@ -116,6 +155,7 @@ public class RetroRewindLaunchServiceTests
         public IRetroRewindLaunchDescriptor Descriptor { get; } = Substitute.For<IRetroRewindLaunchDescriptor>();
         public IWiiRemoteConfigurationService Remotes { get; } = Substitute.For<IWiiRemoteConfigurationService>();
         public ILaunchPrompts Prompts { get; } = Substitute.For<ILaunchPrompts>();
+        public ICrashReportCollector CrashReports { get; } = Substitute.For<ICrashReportCollector>();
         public RetroRewindLaunchService Service { get; }
 
         public Fixture()
@@ -149,7 +189,8 @@ public class RetroRewindLaunchServiceTests
                 Descriptor,
                 Substitute.For<IRuntimeEnvironment>(),
                 Prompts,
-                new InlineModPresentation()
+                new InlineModPresentation(),
+                CrashReports
             );
         }
     }

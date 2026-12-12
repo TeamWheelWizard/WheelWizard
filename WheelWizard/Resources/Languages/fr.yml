@@ -48,6 +48,7 @@ fr:
     un_install: Désinstaller
     unfavorite: Retirer des favoris
     update: Mettre à Jour
+    upload_crash_log: "Envoyer le journal de crash"
     view_custom_chars: Voir les caractères spéciaux
     view_mod: Détails du Mod
     view_room: Voir la salle
@@ -255,8 +256,14 @@ fr:
       title: Échec de l'installation de Dolphin
     failed_retrieve_mod:
       title: Échec d'obtention des informations du mod
+    game_crashed:
+      extra: "Le jeu s'est arrêté parce que %{reason}. Envoyer le journal de crash nous aide à trouver et corriger le problème."
+      title: "WiiCompiled a planté"
     generic_error:
       title: Une erreur s'est produite.
+    last_session_crashed:
+      extra: "Envoyer le rapport de crash nous aide à trouver et corriger le problème. Le jeu démarre dès que tu fermes ce message."
+      title: "Ta dernière session de Retro Rewind a planté"
     mod_download_fail:
       extra: 'Une erreur s''est produite pendant le téléchargement du mod suivant:
         %{error}'
@@ -643,6 +650,10 @@ fr:
   text:
     brsar_entry: "%{fileType} entrée %{entryId}"
     brsar_entry_with_rwar: "%{fileType} entrée %{entryId} + RWAR"
+    crash_report_id: "Envoyé sous l'identifiant %{id}. Il est copié dans le presse-papiers ; mentionne-le quand tu signales le crash."
+    crash_report_notice: "Les journaux de crash peuvent contenir des informations sur ta session de jeu."
+    crash_report_uploaded: "Envoyé"
+    crash_upload_failed: "L'envoi a échoué. Réessaie plus tard, ou crée une issue et joins les journaux."
     external_reference: Référence externe
     external_reference_with_path: 'Référence externe: %{path}'
     language_translated_by: 'Cette langue a été traduite par: %{translators}'

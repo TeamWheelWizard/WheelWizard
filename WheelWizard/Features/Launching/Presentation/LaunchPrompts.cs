@@ -1,9 +1,10 @@
+using WheelWizard.CrashReporting;
 using WheelWizard.Launching;
 using WheelWizard.Views.Dialogs;
 
 namespace WheelWizard.Launching.Presentation;
 
-public sealed class LaunchPrompts : ILaunchPrompts
+public sealed class LaunchPrompts(ICrashReportDialog crashDialog) : ILaunchPrompts
 {
     public Task<bool> ConfirmPatchCleanupAsync() =>
         new YesNoWindow()
@@ -11,4 +12,6 @@ public sealed class LaunchPrompts : ILaunchPrompts
             .SetMainText(t("question.launch_clear_mods_found.title"))
             .SetExtraText(t("question.launch_clear_patches_found.extra"))
             .AwaitAnswer();
+
+    public Task OfferCrashReportAsync(CrashReport report) => crashDialog.ShowCrashAsync(report);
 }

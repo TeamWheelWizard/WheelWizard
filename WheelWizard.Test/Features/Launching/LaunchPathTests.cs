@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Testably.Abstractions.Testing;
 using WheelWizard.ApplicationData;
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.Launching;
@@ -81,7 +82,8 @@ public class LaunchPathTests
             descriptor,
             environment,
             Substitute.For<ILaunchPrompts>(),
-            new InlineModPresentation()
+            new InlineModPresentation(),
+            Substitute.For<ICrashReportCollector>()
         );
         Assert.True((await launcher.LaunchAsync(beta)).IsFailure);
 

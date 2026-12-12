@@ -40,6 +40,7 @@ ru:
     un_install: Удалить
     unfavorite: Убрать из избранного
     update: Обновить
+    upload_crash_log: "Отправить журнал сбоя"
     view_custom_chars: Показать пользовательских персонажей
     view_mod: Просмотреть мод
     view_room: Просмотреть комнату
@@ -189,6 +190,12 @@ ru:
       title: Не удалось изменить имя.
     failed_create_mii_db:
       title: Не удалось создать базу Mii.
+    game_crashed:
+      extra: "Игра остановилась, потому что %{reason}. Отправка журнала сбоя поможет нам найти и исправить проблему."
+      title: "WiiCompiled аварийно завершился"
+    last_session_crashed:
+      extra: "Отправка отчёта о сбое поможет нам найти и исправить проблему. Игра запустится, как только ты закроешь это сообщение."
+      title: "Твоя последняя сессия Retro Rewind завершилась сбоем"
     no_mod_folder:
       extra: Папка с модами не существует
     restart_admin_fail:
@@ -382,6 +389,10 @@ ru:
     updating: Обновляем...
     warning: Внимание
   text:
+    crash_report_id: "Отправлено под номером %{id}. Номер скопирован в буфер обмена; укажи его, когда будешь сообщать о сбое."
+    crash_report_notice: "Журналы сбоев могут содержать информацию о твоей игровой сессии."
+    crash_report_uploaded: "Отправлено"
+    crash_upload_failed: "Не удалось отправить. Попробуй позже или создай issue и приложи журналы."
     language_translated_by: 'Авторы перевода: %{translators}'
     made_by_string: |-
       Создатели: %{firstAuthor}

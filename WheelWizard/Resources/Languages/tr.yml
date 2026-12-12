@@ -40,6 +40,7 @@ tr:
     un_install: Yüklemeye Kaldır
     unfavorite: Favoriyi kaldır
     update: Güncelle
+    upload_crash_log: "Çökme kaydını yükle"
     view_custom_chars: Özel Karakterleri Görüntüle
     view_mod: Modu Görüntüle
     view_room: Odayı Görüntüle
@@ -205,8 +206,14 @@ tr:
       title: Dolphin yüklemesi başarısız oldu.
     failed_retrieve_mod:
       title: Mod bilgisi alınamadı.
+    game_crashed:
+      extra: "Oyun şu nedenle durdu: %{reason}. Çökme kaydını yüklemen sorunu bulup düzeltmemize yardımcı olur."
+      title: "WiiCompiled çöktü"
     generic_error:
       title: Bir hata oluştu
+    last_session_crashed:
+      extra: "Çökme raporunu yüklemen sorunu bulup düzeltmemize yardımcı olur. Bu mesajı kapattığında oyun başlayacak."
+      title: "Son Retro Rewind oturumun çöktü"
     mod_download_fail:
       extra: 'İndirme sırasında bir hata oluştu: %{error}'
       title: Mod indirmesi başarısız oldu.
@@ -431,6 +438,10 @@ tr:
     updating: Güncelleniyor...
     warning: Uyarı
   text:
+    crash_report_id: "%{id} olarak yüklendi. Kimlik panoya kopyalandı; çökmeyi bildirirken bunu belirt."
+    crash_report_notice: "Çökme kayıtları oyun oturumun hakkında bilgi içerebilir."
+    crash_report_uploaded: "Yüklendi"
+    crash_upload_failed: "Yükleme başarısız oldu. Daha sonra tekrar dene ya da bir issue oluşturup kayıtları ekle."
     language_translated_by: 'Bu dili çevirenler: %{translators}'
     made_by_string: |-
       Yapımcı: %{firstAuthor}

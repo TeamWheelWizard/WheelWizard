@@ -44,6 +44,7 @@ nl:
     un_install: Deïnstalleren
     unfavorite: Verwijder uit favorieten
     update: Updaten...
+    upload_crash_log: "Crashlog uploaden"
     view_custom_chars: Speciale tekens tonen
     view_mod: Bekijk mod
     view_room: Bekijk kamer
@@ -214,8 +215,14 @@ nl:
       title: Installeren van Dolphin mislukt.
     failed_retrieve_mod:
       title: Ophalen van mod-informatie mislukt.
+    game_crashed:
+      extra: "Het spel is gestopt omdat %{reason}. Als je de crashlog uploadt, kunnen wij het probleem vinden en oplossen."
+      title: "WiiCompiled is gecrasht"
     generic_error:
       title: Er is een fout opgetreden.
+    last_session_crashed:
+      extra: "Als je het crashrapport uploadt, kunnen wij het probleem vinden en oplossen. Het spel start zodra je dit bericht sluit."
+      title: "Je vorige Retro Rewind-sessie is gecrasht"
     mod_download_fail:
       extra: Er is een fout opgetreden tijdens het downloaden van %{error}.
       title: Downloaded van mod mislukt.
@@ -444,6 +451,10 @@ nl:
     updating: Updaten...
     warning: Waarschuwing
   text:
+    crash_report_id: "Geüpload als %{id}. Het ID staat op je klembord; noem het als je de crash meldt."
+    crash_report_notice: "Crashlogs kunnen informatie over je speelsessie bevatten."
+    crash_report_uploaded: "Geüpload"
+    crash_upload_failed: "Het uploaden is niet gelukt. Probeer het later opnieuw, of maak een issue aan en voeg de logs toe."
     language_translated_by: 'Taal vertaald door: %{translators}'
     made_by_string: |-
       Gemaakt door %{firstAuthor}

@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.Mods;
@@ -17,6 +18,9 @@ public interface IRetroRewindLaunchService
 public interface ILaunchPrompts
 {
     Task<bool> ConfirmPatchCleanupAsync();
+
+    /// <summary>Tells the user their last session crashed and offers to upload the report; returns once they close it.</summary>
+    Task OfferCrashReportAsync(CrashReport report);
 }
 
 public sealed class RetroRewindLaunchService(
@@ -30,7 +34,8 @@ public sealed class RetroRewindLaunchService(
     IRetroRewindLaunchDescriptor descriptor,
     IRuntimeEnvironment environment,
     ILaunchPrompts prompts,
-    IModOperationPresentation modPresentation
+    IModOperationPresentation modPresentation,
+    ICrashReportCollector crashReports
 ) : IRetroRewindLaunchService
 {
     private string QuotePath(string path) => ShellQuoting.QuoteArgument(path, environment.IsWindows);
@@ -47,6 +52,10 @@ public sealed class RetroRewindLaunchService(
             var preflightResult = await dolphin.PreflightDolphinVersionAsync();
             if (preflightResult.IsFailure)
                 return preflightResult.Error;
+
+            // Pulsar writes Crash.pul and returns to the menu, so the next launch is when a crash can be offered.
+            if (crashReports.TakeNewDolphinCrash() is { } crash)
+                await prompts.OfferCrashReportAsync(crash);
 
             dolphin.KillDolphin();
             if (settings.Get<bool>(settings.FORCE_WIIMOTE))

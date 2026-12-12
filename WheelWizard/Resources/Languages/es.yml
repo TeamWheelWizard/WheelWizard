@@ -48,6 +48,7 @@ es:
     un_install: Desinstalar
     unfavorite: Quitar de Favoritos
     update: Actualizar
+    upload_crash_log: "Subir registro del fallo"
     view_custom_chars: Ver Personajes Customizados
     view_mod: Ver Mod
     view_room: Ver sala
@@ -268,8 +269,14 @@ es:
     failed_retrieve_mod:
       title: Se produjo un error al obtener información del mod
     failed_vr_history: Se produjo un error al cargar el historial de PC
+    game_crashed:
+      extra: "El juego se detuvo porque %{reason}. Subir el registro del fallo nos ayuda a encontrar y corregir el problema."
+      title: "WiiCompiled se ha cerrado inesperadamente"
     generic_error:
       title: Se produjo un error.
+    last_session_crashed:
+      extra: "Subir el informe del fallo nos ayuda a encontrar y corregir el problema. El juego se iniciará cuando cierres este mensaje."
+      title: "Tu última sesión de Retro Rewind se cerró inesperadamente"
     mod_download_fail:
       extra: 'Se produjo un error durante la descarga: %{error}'
       title: Se produjo un error al descargar el mod.
@@ -656,6 +663,10 @@ es:
   text:
     brsar_entry: "%{fileType} entrada %{entryId}"
     brsar_entry_with_rwar: "%{fileType} entrada %{entryId} + RWAR"
+    crash_report_id: "Subido como %{id}. El ID se ha copiado al portapapeles; menciónalo cuando informes del fallo."
+    crash_report_notice: "Los registros de fallos pueden contener información sobre tu sesión de juego."
+    crash_report_uploaded: "Subido"
+    crash_upload_failed: "No se pudo subir. Inténtalo más tarde, o crea un issue y adjunta los registros."
     external_reference: Referencia externa
     external_reference_with_path: 'Referencia externa: %{path}'
     language_translated_by: 'Este idioma está traducido por: %{translators}'
