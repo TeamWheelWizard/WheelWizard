@@ -699,6 +699,10 @@ public partial class OnboardingPage : UserControl, IBlockingPage
 
     private void UpdateRetroRewindStatus()
     {
+        // A queued update can still run after the page navigated away, when resources no longer resolve.
+        if (VisualRoot is null)
+            return;
+
         var state = _retroRewind.State;
         RetroRewindStatus.IsVisible = state != BackgroundInstallState.Idle;
         RetroRewindSpinner.IsVisible = state == BackgroundInstallState.Running;
