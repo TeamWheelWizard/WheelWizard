@@ -11,6 +11,7 @@ en:
     clone: Clone
     convert_to_patches: Convert to patches
     copy_friend_code: Copy Friend Code
+    create_issue: Create issue
     delete: Delete
     disable_all: Disable All
     do_manually: Do manually
@@ -38,6 +39,7 @@ en:
     ok: Ok
     open: Open
     open_folder: Open Folder
+    open_log_folder: Open Log Folder
     play: Play
     play_anyway: Play anyway
     play_offline: Play Offline

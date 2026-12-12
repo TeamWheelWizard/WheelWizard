@@ -5,6 +5,7 @@ using WheelWizard.Launching;
 using WheelWizard.Models.Enums;
 using WheelWizard.Settings;
 using WheelWizard.Shared.Calendar;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Views.Components;
 
 namespace WheelWizard.Views.Shell.ViewModels;
@@ -14,6 +15,9 @@ public sealed record HomeLaunchPrompt(string MainText, string ExtraText, string 
 public interface IHomePresentation
 {
     void ShowError(OperationError error);
+
+    /// <summary>Shows a failed WiiCompiled install or update with ways to report it: open the logs and create an issue.</summary>
+    void ShowRecompSetupError(OperationError error);
     void OpenSettings();
     void SetCloseGuarded(bool guarded);
     Task ShowLaunchPromptAsync(HomeLaunchPrompt prompt);
@@ -227,12 +231,12 @@ public sealed class HomeViewModel : INotifyPropertyChanged, IDisposable
                 _presentation.SetCloseGuarded(true);
             var result = await action();
             if (showResultErrors && result.IsFailure && !_disposed)
-                _presentation.ShowError(result.Error);
+                ShowActionError(result.Error, setup);
         }
         catch (Exception ex)
         {
             if (!_disposed)
-                _presentation.ShowError(new OperationError { Message = "The requested game operation failed.", Exception = ex });
+                ShowActionError(new OperationError { Message = "The requested game operation failed.", Exception = ex }, setup);
         }
         finally
         {
@@ -249,6 +253,16 @@ public sealed class HomeViewModel : INotifyPropertyChanged, IDisposable
             if (!_disposed)
                 await RefreshAsync();
         }
+    }
+
+    private void ShowActionError(OperationError error, bool setup)
+    {
+        // Only a real WiiCompiled install or update failure is worth reporting; a cancellation or another warning is not.
+        var reportable = error.MessageTranslation is not { } translation || translation >= MessageTranslation.Error_StanderdError;
+        if (setup && reportable && _settings.IsRecompModeActive())
+            _presentation.ShowRecompSetupError(error);
+        else
+            _presentation.ShowError(error);
     }
 
     private async Task ShowAprilFirstPromptsAsync()

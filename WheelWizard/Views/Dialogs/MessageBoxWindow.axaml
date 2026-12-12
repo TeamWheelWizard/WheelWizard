@@ -7,7 +7,7 @@
                    ClipToBounds="False"
                    mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         xmlns:dialogBase="clr-namespace:WheelWizard.Views.Dialogs.Base">
-    <Grid Width="400" MinHeight="150" MaxHeight="600" RowDefinitions="40,*,Auto">
+    <Grid x:Name="RootGrid" Width="400" MinHeight="150" MaxHeight="600" RowDefinitions="40,*,Auto">
 
         <!-- Message Title -->
         <Border Grid.Row="0" Margin="{StaticResource NegativeEdgeGap}" x:Name="TitleBorder">
@@ -38,14 +38,14 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- OK Button -->
-        <components:ActionButton Grid.Row="2" x:Name="CancelButton"
-                           Text="OK" Width="140"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Bottom"
-                           IconData="{StaticResource CheckMark}"
-                           Margin="0,0,10,0"
-                           Click="OkButton_Click"  Tone="Secondary"/>
+        <!-- Buttons: OK, followed by any extra actions -->
+        <StackPanel Grid.Row="2" x:Name="ButtonRow" Orientation="Horizontal" Spacing="10"
+                    HorizontalAlignment="Center" VerticalAlignment="Bottom">
+            <components:ActionButton x:Name="CancelButton"
+                               Text="OK" Width="140"
+                               IconData="{StaticResource CheckMark}"
+                               Click="OkButton_Click"  Tone="Secondary"/>
+        </StackPanel>
 
         <Grid.Styles>
             <Style Selector="Border#TitleBorder.Message">

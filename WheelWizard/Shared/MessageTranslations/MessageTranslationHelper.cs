@@ -206,10 +206,14 @@ public static class MessageTranslationHelper
     public static void ShowMessage(MessageTranslation msg, object? titleReplacements = null, object? extraReplacements = null) =>
         CreateMessageBox(msg, titleReplacements, extraReplacements).Show();
 
-    public static void ShowMessage(OperationError error)
+    public static void ShowMessage(OperationError error) => ShowMessage(error, null);
+
+    public static void ShowMessage(OperationError error, Action<MessageBoxWindow>? customize)
     {
         LogOperationError(error);
-        CreateMessageBox(error).Show();
+        var box = CreateMessageBox(error);
+        customize?.Invoke(box);
+        box.Show();
     }
 
     public static Task AwaitMessageAsync(MessageTranslation msg, object? titleReplacements = null, object? extraReplacements = null) =>

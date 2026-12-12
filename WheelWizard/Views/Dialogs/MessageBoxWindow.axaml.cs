@@ -1,4 +1,6 @@
+using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using WheelWizard.Views.Components;
 using WheelWizard.Views.Dialogs.Base;
 using WheelWizard.Views.Shell;
@@ -62,6 +64,23 @@ public partial class MessageBoxWindow : ModalContent
     }
 
     private void MessageLink_OnClick(object? sender, RoutedEventArgs e) => ViewUtils.OpenLink((string)MessageLink.Tag!);
+
+    /// <summary>Adds a button after OK; clicking it runs <paramref name="onClick"/> and leaves the message open.</summary>
+    public MessageBoxWindow AddAction(string text, string iconResourceKey, Action onClick)
+    {
+        var button = new Button
+        {
+            Text = text,
+            IconData = Avalonia.Application.Current?.FindResource(iconResourceKey) as Geometry,
+            Tone = ActionButtonTone.Secondary,
+        };
+        button.Click += (_, _) => onClick();
+        ButtonRow.Children.Add(button);
+        // The extra buttons need more room than the single OK button does.
+        RootGrid.Width = 560;
+        CancelButton.Width = double.NaN;
+        return this;
+    }
 
     public MessageBoxWindow SetTag(string extraText)
     {

@@ -292,6 +292,39 @@ public class InAppModalTests
     }
 
     [AvaloniaFact]
+    public void AddedActions_SitAfterOkInsideTheMessage_AndLeaveItOpen()
+    {
+        using var owner = new ModalTestWindow();
+        owner.Show();
+        var clicked = 0;
+        var modal = new MessageBoxWindow()
+            .SetMessageType(MessageBoxWindow.MessageType.Error)
+            .SetTitleText("Install failed")
+            .SetInfoText("Something went wrong")
+            .AddAction("Open Log Folder", "Folder", () => clicked++)
+            .AddAction("Create issue", "GithubIcon", () => clicked++);
+        modal.Show();
+        Layout(owner);
+
+        var row = modal.FindControl<StackPanel>("ButtonRow")!;
+        var buttons = row.Children.OfType<ActionButton>().ToArray();
+        Assert.Equal(["OK", "Open Log Folder", "Create issue"], buttons.Select(button => button.Text));
+        var content = modal.FindControl<Grid>("RootGrid")!;
+        foreach (var button in buttons)
+        {
+            Assert.NotNull(button.IconData);
+            var position = button.TranslatePoint(default, content)!.Value;
+            Assert.True(position.X >= 0 && position.X + button.Bounds.Width <= content.Bounds.Width);
+        }
+
+        buttons[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        buttons[2].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Layout(owner);
+        Assert.Equal(2, clicked);
+        Assert.Contains(modal, owner.Modals.GetVisualDescendants().OfType<MessageBoxWindow>());
+    }
+
+    [AvaloniaFact]
     public async Task WindowDragStrip_RemainsInteractiveWithoutDismissingOrEnablingThePage()
     {
         using var owner = new ModalTestWindow();
