@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Tomlyn;
+using Tomlyn.Model;
 using WheelWizard.ApplicationData;
 using WheelWizard.ApplicationLifecycle.Logging;
 using WheelWizard.Dolphin.Paths;
@@ -15,7 +17,7 @@ namespace WheelWizard.CrashReporting;
 public interface ICrashReportCollector
 {
     /// <summary>Records existing run folders and whether Patches contains files just before launch.</summary>
-    WiiCompiledRunSnapshot SnapshotWiiCompiledRuns(string patchesFolder);
+    WiiCompiledRunSnapshot SnapshotWiiCompiledRuns();
 
     /// <summary>
     /// The WiiCompiled run that crashed since <paramref name="before"/> was taken, or <see langword="null"/> when no new run
@@ -57,7 +59,7 @@ public sealed class CrashReportCollector(
 
     private string WheelWizardLogsFolderPath => fileSystem.Path.Combine(applicationData.DirectoryPath, LogFileFactory.LogsFolderName);
 
-    public WiiCompiledRunSnapshot SnapshotWiiCompiledRuns(string patchesFolder)
+    public WiiCompiledRunSnapshot SnapshotWiiCompiledRuns()
     {
         var runs = SnapshotRuns();
         if (!runs.IsAvailable)
@@ -65,7 +67,26 @@ public sealed class CrashReportCollector(
 
         try
         {
-            return runs with { Patches = CheckPatches(patchesFolder, 0) };
+            // A hand-edited root can differ from the folder where Wheel Wizard prepares mods.
+            var configPath = recompPaths.ConfigFilePath;
+            var directory = fileSystem.Path.GetDirectoryName(configPath);
+            if (string.IsNullOrEmpty(directory) || !fileSystem.File.Exists(configPath))
+                return runs;
+
+            var config = Toml.ToModel(fileSystem.File.ReadAllText(configPath));
+            if (
+                !config.TryGetValue("paths", out var section)
+                || section is not TomlTable paths
+                || !paths.TryGetValue("retro_rewind_root", out var value)
+                || value is not string root
+                || string.IsNullOrWhiteSpace(root)
+            )
+                return runs;
+
+            var resolved = fileSystem.Path.GetFullPath(root, directory);
+            if (!fileSystem.Directory.Exists(resolved))
+                return runs;
+            return runs with { Patches = CheckPatches(fileSystem.Path.Combine(resolved, "Patches"), 0) };
         }
         catch (Exception)
         {

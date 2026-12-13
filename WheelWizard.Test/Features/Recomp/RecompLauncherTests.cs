@@ -156,14 +156,15 @@ public class RecompLauncherTests
         var crash = new CrashReport(CrashReportSource.WiiCompiled, "a_native_crash_occurred", "a native crash occurred", null, null, []);
         fixture.Install.ReconcileForLaunchAsync(Arg.Any<IProgress<RecompInstallProgress>>(), fixture.Cancellation.Token).Returns(Ok());
         fixture.Install.LaunchAsync(CancellationToken.None).Returns((OperationResult)Fail("WiiCompiled exited with code 1."));
-        fixture.CrashReports.SnapshotWiiCompiledRuns("patches").Returns(before);
+        fixture.CrashReports.SnapshotWiiCompiledRuns().Returns(before);
         fixture.CrashReports.FindWiiCompiledCrash(before).Returns(crash);
 
         Assert.True((await fixture.Launcher.Launch()).IsSuccess);
 
         Received.InOrder(() =>
         {
-            fixture.CrashReports.SnapshotWiiCompiledRuns("patches");
+            fixture.Nand.ApplyPathsToRecompConfig();
+            fixture.CrashReports.SnapshotWiiCompiledRuns();
             fixture.Install.LaunchAsync(CancellationToken.None);
             fixture.CrashReports.FindWiiCompiledCrash(before);
             fixture.Prompts.OfferCrashReportAsync(crash);
@@ -176,7 +177,7 @@ public class RecompLauncherTests
         using var fixture = new Fixture();
         fixture.Install.ReconcileForLaunchAsync(Arg.Any<IProgress<RecompInstallProgress>>(), fixture.Cancellation.Token).Returns(Ok());
         fixture.Install.LaunchAsync(CancellationToken.None).Returns((OperationResult)Fail("WiiCompiled exited with code 1."));
-        fixture.CrashReports.SnapshotWiiCompiledRuns("patches").Returns(WiiCompiledRunSnapshot.Empty);
+        fixture.CrashReports.SnapshotWiiCompiledRuns().Returns(WiiCompiledRunSnapshot.Empty);
         fixture.CrashReports.FindWiiCompiledCrash(Arg.Any<WiiCompiledRunSnapshot>()).Returns((CrashReport?)null);
 
         var result = await fixture.Launcher.Launch();

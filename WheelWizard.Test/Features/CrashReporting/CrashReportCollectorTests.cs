@@ -12,9 +12,43 @@ namespace WheelWizard.Test.Features.CrashReporting;
 public class CrashReportCollectorTests
 {
     private const string RunsFolder = "/wiicompiled/Logs";
+    private const string ConfigPath = "/wiicompiled/Config.toml";
     private const string CrashPulPath = "/dolphin/Wii/shared2/Pulsar/RetroRewind6/Crash.pul";
     private const string OsReportPath = "/dolphin/Wii/shared2/Pulsar/RetroRewind6/OSReport.txt";
     private static readonly DateTimeOffset LaunchedAt = new(2026, 12, 12, 20, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void WiiCompiledCrash_MissingConfigKeepsCrashWithUnknownStatus()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.File.Delete(ConfigPath);
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
+        fixture.WriteRun("new", "{}", LaunchedAt);
+
+        Assert.Equal(PatchStatus.Unknown, fixture.Collector.FindWiiCompiledCrash(before)?.Patches);
+    }
+
+    [Theory]
+    [InlineData("[paths]\nretro_rewind_root = '/custom'", PatchStatus.Present)]
+    [InlineData("[paths]\nretro_rewind_root = \"../custom\" # user override", PatchStatus.Present)]
+    [InlineData("[paths]\nretro_rewind_root = '/empty'", PatchStatus.None)]
+    [InlineData("[paths]\nretro_rewind_root = '/missing'", PatchStatus.Unknown)]
+    [InlineData("[paths]\nretro_rewind_root = ''", PatchStatus.Unknown)]
+    [InlineData("[paths]\nretro_rewind_root = 5", PatchStatus.Unknown)]
+    [InlineData("[paths]\nretro_rewind_root = \"/cus\\x74om\"", PatchStatus.Unknown)]
+    [InlineData("[paths]\nretro_rewind_root = '/custom'\nretro_rewind_root = '/empty'", PatchStatus.Unknown)]
+    [InlineData("[[paths]]\nretro_rewind_root = '/custom'", PatchStatus.Unknown)]
+    [InlineData("retro_rewind_root = '/custom'", PatchStatus.Unknown)]
+    public void WiiCompiledCrash_UsesTheRootInTheAppliedConfig(string toml, PatchStatus expected)
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/empty");
+        fixture.Fs.Directory.CreateDirectory("/custom/Patches");
+        fixture.Fs.File.WriteAllText("/custom/Patches/kart.szs", "model");
+        fixture.Fs.File.WriteAllText(ConfigPath, toml);
+
+        Assert.Equal(expected, fixture.Collector.SnapshotWiiCompiledRuns().Patches);
+    }
 
     [Fact]
     public void WiiCompiledCrash_UnreadablePatchesDoNotHideTheCrashOrCountAsEmpty()
@@ -22,12 +56,15 @@ public class CrashReportCollectorTests
         var fixture = new Fixture();
         var directory = Substitute.For<IDirectory>();
         directory.EnumerateDirectories(RunsFolder).Returns(Array.Empty<string>());
-        directory.EnumerateFileSystemEntries("/patches").Returns(_ => throw new UnauthorizedAccessException());
+        directory.Exists("/").Returns(true);
+        directory.EnumerateFileSystemEntries("/Patches").Returns(_ => throw new UnauthorizedAccessException());
         var fileSystem = Substitute.For<IFileSystem>();
         fileSystem.Directory.Returns(directory);
+        fileSystem.File.Returns(fixture.Fs.File);
         fileSystem.Path.Returns(fixture.Fs.Path);
 
-        var before = fixture.CollectorOver(fileSystem).SnapshotWiiCompiledRuns("/patches");
+        var before = fixture.CollectorOver(fileSystem).SnapshotWiiCompiledRuns();
+        directory.Received(1).EnumerateFileSystemEntries("/Patches");
         fixture.WriteRun("new", "{}", LaunchedAt);
 
         Assert.Equal(PatchStatus.Unknown, fixture.Collector.FindWiiCompiledCrash(before)?.Patches);
@@ -37,45 +74,45 @@ public class CrashReportCollectorTests
     public void WiiCompiledCrash_LinkedPatchFilesCountAsPresent()
     {
         var fixture = new Fixture();
-        fixture.Fs.Directory.CreateDirectory("/patches");
+        fixture.Fs.Directory.CreateDirectory("/Patches");
         fixture.Fs.File.WriteAllText("/kart.szs", "model");
-        fixture.Fs.File.CreateSymbolicLink("/patches/kart.szs", "/kart.szs");
+        fixture.Fs.File.CreateSymbolicLink("/Patches/kart.szs", "/kart.szs");
 
-        Assert.Equal(PatchStatus.Present, fixture.Collector.SnapshotWiiCompiledRuns("/patches").Patches);
+        Assert.Equal(PatchStatus.Present, fixture.Collector.SnapshotWiiCompiledRuns().Patches);
     }
 
     [Fact]
     public void WiiCompiledCrash_LinkedDirectoriesDoNotCountAsEmpty()
     {
         var fixture = new Fixture();
-        fixture.Fs.Directory.CreateDirectory("/patches");
+        fixture.Fs.Directory.CreateDirectory("/Patches");
         fixture.Fs.Directory.CreateDirectory("/models");
-        fixture.Fs.Directory.CreateSymbolicLink("/patches/models", "/models");
+        fixture.Fs.Directory.CreateSymbolicLink("/Patches/models", "/models");
 
-        Assert.Equal(PatchStatus.Unknown, fixture.Collector.SnapshotWiiCompiledRuns("/patches").Patches);
+        Assert.Equal(PatchStatus.Unknown, fixture.Collector.SnapshotWiiCompiledRuns().Patches);
     }
 
     [Fact]
     public void WiiCompiledCrash_PartialScanIsUnknownUnlessAFileWasFound()
     {
         var fixture = new Fixture();
-        fixture.Fs.Directory.CreateDirectory("/patches" + string.Concat(Enumerable.Repeat("/a", 33)));
-        Assert.Equal(PatchStatus.Unknown, fixture.Collector.SnapshotWiiCompiledRuns("/patches").Patches);
+        fixture.Fs.Directory.CreateDirectory("/Patches" + string.Concat(Enumerable.Repeat("/a", 33)));
+        Assert.Equal(PatchStatus.Unknown, fixture.Collector.SnapshotWiiCompiledRuns().Patches);
 
-        fixture.Fs.File.WriteAllText("/patches/kart.szs", "model");
-        Assert.Equal(PatchStatus.Present, fixture.Collector.SnapshotWiiCompiledRuns("/patches").Patches);
+        fixture.Fs.File.WriteAllText("/Patches/kart.szs", "model");
+        Assert.Equal(PatchStatus.Present, fixture.Collector.SnapshotWiiCompiledRuns().Patches);
     }
 
     [Fact]
     public void WiiCompiledCrash_ReportsPatchPresenceAtLaunchEvenIfFilesChange()
     {
         var fixture = new Fixture();
-        Assert.Equal(PatchStatus.None, fixture.Collector.SnapshotWiiCompiledRuns("/patches").Patches);
-        fixture.Fs.Directory.CreateDirectory("/patches/models");
-        Assert.Equal(PatchStatus.None, fixture.Collector.SnapshotWiiCompiledRuns("/patches").Patches);
-        fixture.Fs.File.WriteAllText("/patches/models/kart.szs", "model");
-        var before = fixture.Collector.SnapshotWiiCompiledRuns("/patches");
-        fixture.Fs.File.Delete("/patches/models/kart.szs");
+        Assert.Equal(PatchStatus.None, fixture.Collector.SnapshotWiiCompiledRuns().Patches);
+        fixture.Fs.Directory.CreateDirectory("/Patches/models");
+        Assert.Equal(PatchStatus.None, fixture.Collector.SnapshotWiiCompiledRuns().Patches);
+        fixture.Fs.File.WriteAllText("/Patches/models/kart.szs", "model");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
+        fixture.Fs.File.Delete("/Patches/models/kart.szs");
         fixture.WriteRun("new", "{}", LaunchedAt);
 
         Assert.Equal(PatchStatus.Present, fixture.Collector.FindWiiCompiledCrash(before)?.Patches);
@@ -108,7 +145,7 @@ public class CrashReportCollectorTests
     {
         var fixture = new Fixture();
         fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"an old crash"}""", LaunchedAt.AddHours(-1));
-        var before = fixture.Collector.SnapshotWiiCompiledRuns("/patches");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
         var run = fixture.WriteRun(
             "retro_rewind_2_pid2",
             """{"schema":1,"category":"a native crash occurred","details":"Exception 0xC0000005"}""",
@@ -138,7 +175,7 @@ public class CrashReportCollectorTests
         var fixture = new Fixture();
         // A relaunch right after a crash: the previous run's summary is newer than any clock slack could tell apart.
         fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"an old crash"}""", LaunchedAt.AddSeconds(1));
-        var before = fixture.Collector.SnapshotWiiCompiledRuns("/patches");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
         fixture.Fs.Directory.CreateDirectory($"{RunsFolder}/retro_rewind_2_pid2");
 
         Assert.Null(fixture.Collector.FindWiiCompiledCrash(before));
@@ -174,7 +211,7 @@ public class CrashReportCollectorTests
         fileSystem.Path.Returns(fixture.Fs.Path);
         var collector = fixture.CollectorOver(fileSystem);
 
-        var before = collector.SnapshotWiiCompiledRuns("/patches");
+        var before = collector.SnapshotWiiCompiledRuns();
         denied = false;
 
         Assert.False(before.IsAvailable);
@@ -186,7 +223,7 @@ public class CrashReportCollectorTests
     {
         var fixture = new Fixture();
         fixture.Fs.Directory.Delete(RunsFolder);
-        var before = fixture.Collector.SnapshotWiiCompiledRuns("/patches");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
         fixture.Fs.Directory.CreateDirectory(RunsFolder);
         fixture.WriteRun("retro_rewind_1_pid1", """{"schema":1,"category":"a native crash occurred"}""", LaunchedAt.AddSeconds(5));
 
@@ -198,7 +235,7 @@ public class CrashReportCollectorTests
     public void WiiCompiledCrash_KeepsTheEndOfALongConsoleLog()
     {
         var fixture = new Fixture();
-        var before = fixture.Collector.SnapshotWiiCompiledRuns("/patches");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
         var run = fixture.WriteRun("retro_rewind_2_pid2", """{"schema":1,"category":"x"}""", LaunchedAt.AddMinutes(1));
         var log = new StringBuilder();
         while (log.Length < 2 * 1024 * 1024)
@@ -218,7 +255,7 @@ public class CrashReportCollectorTests
     public void WiiCompiledCrash_WithAnUnreadableConsoleLog_IsReportedWithTheOtherFiles()
     {
         var fixture = new Fixture();
-        var before = fixture.Collector.SnapshotWiiCompiledRuns("/patches");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
         var run = fixture.WriteRun("retro_rewind_2_pid2", """{"schema":1,"category":"x"}""", LaunchedAt.AddMinutes(1));
         fixture.Fs.File.WriteAllText($"{run}/crash_seh.txt", "[runtime] fatal log");
         fixture.Fs.File.WriteAllText($"{run}/console.log", "booting");
@@ -236,7 +273,7 @@ public class CrashReportCollectorTests
     public void UnreadableSummary_StillReportsTheCrash()
     {
         var fixture = new Fixture();
-        var before = fixture.Collector.SnapshotWiiCompiledRuns("/patches");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
         fixture.WriteRun("retro_rewind_2_pid2", "{not json", LaunchedAt.AddMinutes(1));
 
         var report = fixture.Collector.FindWiiCompiledCrash(before);
@@ -369,7 +406,8 @@ public class CrashReportCollectorTests
             Fs.Directory.CreateDirectory(RunsFolder);
             Fs.Directory.CreateDirectory("/dolphin/Wii/shared2/Pulsar/RetroRewind6");
             Fs.Directory.CreateDirectory("/whwz/logs");
-            _recompPaths.ConfigFilePath.Returns("/wiicompiled/Config.toml");
+            _recompPaths.ConfigFilePath.Returns(ConfigPath);
+            Fs.File.WriteAllText(ConfigPath, "[paths]\nretro_rewind_root = '/'");
             _dolphinPaths.WiiFolderPath.Returns("/dolphin/Wii");
             _applicationData.DirectoryPath.Returns("/whwz");
             Collector = CollectorOver(Fs);
