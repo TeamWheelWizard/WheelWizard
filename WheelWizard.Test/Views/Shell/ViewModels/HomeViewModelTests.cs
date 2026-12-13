@@ -116,6 +116,7 @@ public class HomeViewModelTests
     [Theory]
     [InlineData(MessageTranslation.Warning_RecompOperationCancelled)]
     [InlineData(MessageTranslation.Warning_RecompInstallationBusy)]
+    [InlineData(MessageTranslation.Warning_RecompDownloadTimeout)]
     public async Task RecompSetupWarning_DoesNotOfferAReport(MessageTranslation warning)
     {
         using var fixture = new Fixture();
