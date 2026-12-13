@@ -11,6 +11,31 @@ namespace WheelWizard.Test.Features.Recomp;
 /// </summary>
 public class RecompTests
 {
+    [Theory]
+    [InlineData("--silent", ".mkwc-operation-0123456789abcdef.lock", true)]
+    [InlineData("--repair-products", ".mkwc-operation-0123456789abcdef.lock", true)]
+    [InlineData("--check-products", ".mkwc-operation-0123456789abcdef.lock", true)]
+    [InlineData("--launch-retro", ".mkwc-operation-0123456789abcdef.lock", false)]
+    [InlineData("--silent", "install-state.json", false)]
+    public void SetupLockConflict_RequiresTheOperationLock(string command, string file, bool expected)
+    {
+        var diagnostic =
+            $@" ---> System.IO.IOException: The process cannot access the file 'C:\Games\{file}' because it is being used by another process.";
+
+        Assert.Equal(expected, RecompProcessRunner.IsSetupLockConflict([command], diagnostic));
+    }
+
+    [Theory]
+    [InlineData("System.InvalidOperationException: Another WiiCompiled operation is already using this installation.")]
+    [InlineData(@" ---> System.IO.IOException: The device is not ready. 'C:\Games\.mkwc-operation-0123456789abcdef.lock'")]
+    [InlineData(
+        @" ---> System.IO.IOException: The process cannot access the file 'C:\Games\.mkwc-operation-123.lock.bak' because it is being used by another process."
+    )]
+    public void SetupLockConflict_IgnoresUnconfirmedFailures(string diagnostic)
+    {
+        Assert.False(RecompProcessRunner.IsSetupLockConflict(["--silent"], diagnostic));
+    }
+
     [Fact]
     public void SilentInstall_BuildsTheCommandLineTheSetupExecutableExpects()
     {

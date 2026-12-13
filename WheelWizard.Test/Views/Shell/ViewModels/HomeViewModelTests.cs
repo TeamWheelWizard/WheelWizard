@@ -113,13 +113,15 @@ public class HomeViewModelTests
         fixture.Presentation.DidNotReceive().ShowRecompSetupError(Arg.Any<OperationError>());
     }
 
-    [Fact]
-    public async Task CancelledRecompSetup_ShowsAPlainWarning()
+    [Theory]
+    [InlineData(MessageTranslation.Warning_RecompOperationCancelled)]
+    [InlineData(MessageTranslation.Warning_RecompInstallationBusy)]
+    public async Task RecompSetupWarning_DoesNotOfferAReport(MessageTranslation warning)
     {
         using var fixture = new Fixture();
         fixture.Settings.IsRecompModeActive().Returns(true);
         fixture.Launcher.GetCurrentStatus().Returns(WheelWizardStatus.OutOfDate);
-        fixture.Launcher.Update().Returns((OperationResult)Fail("cancelled", MessageTranslation.Warning_RecompOperationCancelled));
+        fixture.Launcher.Update().Returns((OperationResult)Fail("setup warning", warning));
         await fixture.Model.RefreshAsync();
 
         await fixture.Model.ExecuteMainAsync();
