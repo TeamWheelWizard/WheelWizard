@@ -5,10 +5,15 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Testably.Abstractions.Testing;
+using WheelWizard.CrashReporting;
+using WheelWizard.CrashReporting.Presentation;
 using WheelWizard.CustomDistributions;
 using WheelWizard.CustomDistributions.Presentation;
 using WheelWizard.Shared;
+using WheelWizard.Shared.Desktop.Storage;
 using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Views.Components;
 using WheelWizard.Views.Dialogs;
@@ -22,6 +27,61 @@ namespace WheelWizard.UI.Test;
 
 public class InAppModalTests
 {
+    [AvaloniaTheory]
+    [InlineData(CrashReportSource.WiiCompiled, PatchStatus.Present, true)]
+    [InlineData(CrashReportSource.Dolphin, PatchStatus.Indexed, true)]
+    [InlineData(CrashReportSource.WiiCompiled, PatchStatus.Unknown, false)]
+    [InlineData(CrashReportSource.WiiCompiled, PatchStatus.None, false)]
+    [InlineData(CrashReportSource.Dolphin, PatchStatus.Disabled, false)]
+    [InlineData(CrashReportSource.Setup, PatchStatus.Present, false)]
+    public async Task CrashUpload_ConfirmsOnlyGameCrashesWithDetectedPatches(CrashReportSource source, PatchStatus patches, bool confirm)
+    {
+        using var owner = new ModalTestWindow();
+        owner.Resources[WindowAppearance.ControlAnimationDurationResourceKey] = TimeSpan.Zero;
+        owner.Show();
+        var uploader = Substitute.For<ICrashReportUploader>();
+        var report = new CrashReport(source, "test", "Test crash", null, null, [], patches);
+        uploader.UploadAsync(report).Returns(OperationResult.Ok("RR-XXXXX-XXXXX"));
+        var dialog = new CrashReportDialog(
+            uploader,
+            Substitute.For<IFilePickerService>(),
+            new MockFileSystem(),
+            NullLogger<CrashReportDialog>.Instance
+        );
+        if (source == CrashReportSource.Setup)
+            dialog.ShowSetupError(OperationError.Fail("Setup failed"), report);
+        else
+            _ = dialog.ShowCrashAsync(report);
+        Layout(owner);
+        var box = Assert.IsType<MessageBoxWindow>(owner.Modals.TopModal);
+        var upload = Assert.IsType<ActionButton>(box.FindControl<StackPanel>("ButtonRow")!.Children[1]);
+        void Click(Button button)
+        {
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Layout(owner);
+        }
+
+        Click(upload);
+        if (confirm)
+        {
+            var prompt = Assert.IsType<YesNoWindow>(owner.Modals.TopModal);
+            Assert.Contains("patch", prompt.FindControl<SelectableTextBlock>("ExtraTextBlock")!.Text);
+            Click(prompt.FindControl<ActionButton>("NoButton")!);
+            Assert.Same(box, owner.Modals.TopModal);
+            Assert.False(upload.IsLoading);
+            Click(upload);
+            Dismiss(owner, "escape");
+            Layout(owner);
+            Assert.Same(box, owner.Modals.TopModal);
+            await uploader.DidNotReceive().UploadAsync(Arg.Any<CrashReport>());
+            Click(upload);
+            Click(Assert.IsType<YesNoWindow>(owner.Modals.TopModal).FindControl<ActionButton>("YesButton")!);
+        }
+
+        await uploader.Received(1).UploadAsync(report);
+        Assert.Same(box, owner.Modals.TopModal);
+    }
+
     [AvaloniaTheory]
     [InlineData("backdrop")]
     [InlineData("escape")]

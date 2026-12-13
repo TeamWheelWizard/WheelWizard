@@ -689,6 +689,9 @@ en:
       extra: This change will revert in %{remainingTime} unless you decide to keep
         the change.
       title: Do you want to apply the new scale?
+    crash_patches:
+      title: Could patches be involved?
+      extra: "We detected patch files. If you're unsure what caused the crash, try playing again with patches disabled.\n\nIf it still crashes or you're confident your patches weren't involved, go ahead and upload the log."
     dolphin_flatpak:
       extra: The Flatpak version of Dolphin Emulator does not appear to be installed.
         Would you like us to install it (for your own user)?
