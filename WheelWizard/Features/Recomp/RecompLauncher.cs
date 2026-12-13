@@ -53,7 +53,7 @@ public class RecompLauncher(
                 return pathsResult;
 
             // The presentation scope closes before launching; the game session is not cancellable.
-            var runsBefore = await Task.Run(crashReports.SnapshotWiiCompiledRuns);
+            var runsBefore = await Task.Run(() => crashReports.SnapshotWiiCompiledRuns(target));
             var launchResult = await installService.LaunchAsync(CancellationToken.None);
 
             // Wheel Wizard asks the runtime to skip its own fatal popup, so every launch path (Home, startup, Discord

@@ -53,6 +53,8 @@ public sealed partial class CrashReportUploader(
             request.Headers.Add("X-RR-Source", SourceName(report.Source));
             request.Headers.Add("X-RR-App-Version", HeaderVersion(branding.Branding.Version));
             request.Headers.Add("X-RR-OS", OperatingSystemName());
+            if (report.Patches != PatchStatus.Unknown)
+                request.Headers.Add("X-RR-Patches", report.Patches.ToString().ToLowerInvariant());
             if (ReasonPattern().IsMatch(report.Reason))
                 request.Headers.Add("X-RR-Reason", report.Reason);
 
@@ -119,6 +121,8 @@ public sealed partial class CrashReportUploader(
             json.WriteStartObject("summary");
             json.WriteString("reason", report.Reason);
             json.WriteString("category", report.Category);
+            if (report.Patches != PatchStatus.Unknown)
+                json.WriteString("patches", report.Patches.ToString().ToLowerInvariant());
             if (report.Details is not null)
                 json.WriteString("details", report.Details);
             json.WriteEndObject();
