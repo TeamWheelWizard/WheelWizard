@@ -55,6 +55,20 @@ public sealed class CrashReportDialog(
             "ArrowUp",
             async button =>
             {
+                if (
+                    report.Source is CrashReportSource.WiiCompiled or CrashReportSource.Dolphin
+                    && report.Patches is PatchStatus.Present or PatchStatus.Indexed
+                )
+                {
+                    var confirm = new YesNoWindow()
+                        .SetMainText(t("question.crash_patches.title"))
+                        .SetExtraText(t("question.crash_patches.extra"))
+                        .SetButtonText(t("action.upload_crash_log"), t("action.back"))
+                        .SetButtonTones(ActionButtonTone.Brand, ActionButtonTone.Secondary);
+                    if (!await confirm.AwaitAnswer())
+                        return;
+                }
+
                 upload = UploadAsync(box, report);
                 var reportId = await upload;
                 if (reportId is null)
