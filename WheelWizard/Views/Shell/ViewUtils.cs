@@ -13,6 +13,8 @@ namespace WheelWizard.Views.Shell;
 
 public static class ViewUtils
 {
+    public const string WheelWizardFlathubUrl = "https://flathub.org/apps/io.github.TeamWheelWizard.WheelWizard";
+
     public enum SnackbarType
     {
         Success,

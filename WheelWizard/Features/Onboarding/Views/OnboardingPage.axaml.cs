@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -12,6 +13,7 @@ using WheelWizard.Recomp;
 using WheelWizard.Recomp.Domain;
 using WheelWizard.Settings;
 using WheelWizard.Shared.Desktop.Storage;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Processes;
 using WheelWizard.Views.Dialogs;
 using WheelWizard.Views.Shell;
@@ -49,6 +51,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
     private readonly IRetroRewindBackgroundInstall _retroRewind;
     private readonly IManagedDolphinService _managedDolphin;
     private readonly IFilePickerService _filePicker;
+    private readonly IFileSystem _fileSystem;
     private readonly IDiscImageService _discImages;
     private readonly INavigationService _navigation;
     private readonly ISettingsManager _settings;
@@ -77,6 +80,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         IRetroRewindBackgroundInstall retroRewind,
         IManagedDolphinService managedDolphin,
         IFilePickerService filePicker,
+        IFileSystem fileSystem,
         IDiscImageService discImages,
         INavigationService navigation,
         ISettingsManager settings,
@@ -88,6 +92,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         _retroRewind = retroRewind;
         _managedDolphin = managedDolphin;
         _filePicker = filePicker;
+        _fileSystem = fileSystem;
         _discImages = discImages;
         _navigation = navigation;
         _logger = logger;
@@ -227,6 +232,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         StepRetryButton.IsVisible = false;
         SelectOwnInsteadButton.IsVisible = false;
         StepErrorText.IsVisible = false;
+        SteamOsFlathubLink.IsVisible = false;
         try
         {
             await previous;
@@ -431,7 +437,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         {
             var folders = await _filePicker.SelectFolderAsync("Select Dolphin.app");
             var app = folders.FirstOrDefault()?.TryGetLocalPath();
-            return app is null ? null : ShellQuoting.QuoteUnixArgument(Path.Combine(app, "Contents", "MacOS", "Dolphin"));
+            return app is null ? null : ShellQuoting.QuoteUnixArgument(_fileSystem.Path.Combine(app, "Contents", "MacOS", "Dolphin"));
         }
 
         var patterns = OperatingSystem.IsWindows() ? new[] { "*.exe" } : new[] { "*" };
@@ -440,7 +446,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
             return null;
         if (OperatingSystem.IsWindows())
         {
-            if (string.Equals(Path.GetFileName(file), "DolphinTool.exe", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(_fileSystem.Path.GetFileName(file), "DolphinTool.exe", StringComparison.OrdinalIgnoreCase))
             {
                 ShowSourceError(t("onboarding.dolphin_invalid"));
                 return null;
@@ -531,7 +537,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         GameResult.IsVisible = true;
         GameResultIcon.Data = Resource<Geometry>(check.IsValid ? "SuccessTip" : "ErrorTip");
         GameResultIcon.Foreground = new SolidColorBrush(Resource<Color>(check.IsValid ? "Brand300" : "Danger400"));
-        GameResultText.Text = check.IsValid ? $"{check.Message}\n{Path.GetFileName(file)}" : check.Message;
+        GameResultText.Text = check.IsValid ? $"{check.Message}\n{_fileSystem.Path.GetFileName(file)}" : check.Message;
         GameContinueButton.IsEnabled = check.IsValid;
     }
 
@@ -630,7 +636,10 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         cancellationToken.ThrowIfCancellationRequested();
         if (result.IsFailure)
         {
-            ShowStepError($"{t("onboarding.wiicompiled_failed")} {result.Error.Message}", allowOwnDolphin: false);
+            var steamOs = result.Error.MessageTranslation == MessageTranslation.Warning_RecompSteamOs;
+            var message = steamOs ? t("message_warning.recomp_steam_os.extra") : result.Error.Message;
+            ShowStepError($"{t("onboarding.wiicompiled_failed")} {message}", allowOwnDolphin: false);
+            SteamOsFlathubLink.IsVisible = steamOs;
             return;
         }
 
@@ -659,6 +668,8 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         StepRetryButton.IsVisible = true;
         SelectOwnInsteadButton.IsVisible = allowOwnDolphin;
     }
+
+    private void SteamOsFlathubLink_OnClick(object? sender, RoutedEventArgs e) => ViewUtils.OpenLink(ViewUtils.WheelWizardFlathubUrl);
 
     private void StepRetry_OnClick(object? sender, RoutedEventArgs e)
     {

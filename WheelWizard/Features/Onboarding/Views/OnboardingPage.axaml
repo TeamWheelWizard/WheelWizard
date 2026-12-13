@@ -80,7 +80,7 @@
                             </StackPanel>
                         </Grid>
                     </Button>
-                    <Button Classes="Tile" Click="ChooseWiiCompiled_OnClick">
+                    <Button x:Name="WiiCompiledTile" Classes="Tile" Click="ChooseWiiCompiled_OnClick">
                         <Grid ColumnDefinitions="Auto,*">
                             <Image Source="avares://WheelWizard/Resources/Images/WiiCompiled.png"
                                    Width="22" Height="22" Margin="2,0,14,0" VerticalAlignment="Center" />
@@ -149,6 +149,9 @@
                     <ProgressBar x:Name="StepProgressBar" Minimum="0" Maximum="100" Height="8" />
                     <TextBlock x:Name="StepProgressText" Classes="TinyText" TextWrapping="Wrap" />
                     <TextBlock x:Name="StepErrorText" Classes="BodyText Error" TextWrapping="Wrap" />
+                    <components:ActionButton x:Name="SteamOsFlathubLink" Variant="Link" Tone="Brand" IsVisible="False"
+                                             HorizontalAlignment="Center" Text="{loc:T message_warning.recomp_steam_os.link}"
+                                             Click="SteamOsFlathubLink_OnClick" />
                     <components:ActionButton x:Name="StepRetryButton" Tone="Brand" HorizontalAlignment="Stretch"
                                              IconData="{StaticResource Refresh}"
                                              Text="{loc:T onboarding.retry}" Click="StepRetry_OnClick" />

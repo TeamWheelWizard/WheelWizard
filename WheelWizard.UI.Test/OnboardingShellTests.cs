@@ -2,18 +2,28 @@ using System.IO.Abstractions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Testably.Abstractions.Testing;
 using WheelWizard.ApplicationData;
 using WheelWizard.CustomDistributions;
+using WheelWizard.DiscImages;
+using WheelWizard.DolphinInstaller;
 using WheelWizard.MiiImages.Views;
 using WheelWizard.Mods;
+using WheelWizard.Onboarding;
 using WheelWizard.Onboarding.Views;
+using WheelWizard.Recomp.Domain;
 using WheelWizard.Settings;
+using WheelWizard.Settings.Types;
 using WheelWizard.Shared;
+using WheelWizard.Shared.Desktop.Storage;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Services;
+using WheelWizard.Views.Components;
 using WheelWizard.Views.Shell;
 using WheelWizard.Views.Shell.Navigation;
 using WheelWizard.Views.Shell.Views;
@@ -23,10 +33,55 @@ namespace WheelWizard.UI.Test;
 public class OnboardingShellTests
 {
     [AvaloniaFact]
+    public void WiiCompiledSetup_ShowsSteamOsHelpAndClearsItOnRetry()
+    {
+        var onboarding = Substitute.For<IOnboardingService>();
+        onboarding.IsWiiCompiledAvailable.Returns(true);
+        onboarding.CheckGameFile("game.rvz").Returns(new GameFileCheck(true, "Ready"));
+        onboarding.SetGameFile("game.rvz").Returns(OperationResult.Ok());
+        onboarding.ApplyDefaultNandChoiceAsync().Returns(OperationResult.Ok());
+        OperationResult warning = OperationError.Fail("Link failed", MessageTranslation.Warning_RecompSteamOs);
+        OperationResult other = OperationError.Fail("Another error");
+        onboarding
+            .FinishWiiCompiledAsync(Arg.Any<IProgress<RecompInstallProgress>>(), Arg.Any<CancellationToken>())
+            .Returns(warning, other);
+        var download = Substitute.For<IRetroRewindBackgroundInstall>();
+        download.State.Returns(BackgroundInstallState.Completed);
+        var settings = Substitute.For<ISettingsManager>();
+        settings.GAME_LOCATION.Returns(new WhWzSetting<string>("GameLocation", "game.rvz"));
+        settings.Get(settings.GAME_LOCATION).Returns("game.rvz");
+        var page = new OnboardingPage(
+            onboarding,
+            download,
+            Substitute.For<IManagedDolphinService>(),
+            Substitute.For<IFilePickerService>(),
+            new MockFileSystem(),
+            Substitute.For<IDiscImageService>(),
+            Substitute.For<INavigationService>(),
+            settings,
+            NullLogger<OnboardingPage>.Instance
+        );
+
+        using var window = new UiTestWindow { Content = page };
+        window.Show();
+        page.FindControl<Button>("WiiCompiledTile")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        page.FindControl<ActionButton>("GameContinueButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var error = page.FindControl<TextBlock>("StepErrorText")!;
+        Assert.Contains("Flatpak", error.Text);
+        var link = page.FindControl<ActionButton>("SteamOsFlathubLink")!;
+        Assert.True(link.IsVisible);
+        Assert.Contains("Flathub", link.Text);
+
+        page.FindControl<ActionButton>("StepRetryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(link.IsVisible);
+        Assert.Contains("Another error", error.Text);
+    }
+
+    [AvaloniaFact]
     public async Task FreshInstall_OpensOnboarding_WithTheRestOfTheAppOutOfReach()
     {
         var fileSystem = new MockFileSystem();
-        var directory = Path.Combine(Path.GetTempPath(), "wheelwizard-ui-onboarding");
+        var directory = fileSystem.Path.Combine(fileSystem.Path.GetTempPath(), "wheelwizard-ui-onboarding");
         fileSystem.Directory.CreateDirectory(directory);
         var location = Substitute.For<IApplicationDataLocation>();
         location.DirectoryPath.Returns(directory);
