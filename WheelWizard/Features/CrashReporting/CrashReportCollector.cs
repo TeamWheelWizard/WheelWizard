@@ -106,16 +106,30 @@ public sealed class CrashReportCollector(
             var summaryBytes = ReadHead(summaryPath, CrashLogBytes);
             var (category, details) = ParseSummary(summaryBytes);
 
+            // The summary makes the report; the other logs are extras, so one that cannot be read is left out on its own.
+            // Dropping the whole report would lose it for good, as the next launch counts this run as an old one.
             var files = new List<CrashReportFile> { new(CrashSummaryFileName, summaryBytes, IsBinary: false) };
-            foreach (
-                var crashLog in fileSystem
-                    .Directory.EnumerateFiles(runFolder, "crash_*.txt")
-                    .Order(StringComparer.Ordinal)
-                    .Take(MaxCrashLogs)
-            )
-                files.Add(new(fileSystem.Path.GetFileName(crashLog), ReadHead(crashLog, CrashLogBytes), IsBinary: false));
-            AddTail(files, fileSystem.Path.Combine(runFolder, "console.log"), "console.log", ConsoleLogTailBytes);
-            AddWheelWizardLog(files);
+            AddOptional(
+                "crash logs",
+                () =>
+                {
+                    foreach (
+                        var crashLog in fileSystem
+                            .Directory.EnumerateFiles(runFolder, "crash_*.txt")
+                            .Order(StringComparer.Ordinal)
+                            .Take(MaxCrashLogs)
+                    )
+                        AddOptional(
+                            crashLog,
+                            () => files.Add(new(fileSystem.Path.GetFileName(crashLog), ReadHead(crashLog, CrashLogBytes), IsBinary: false))
+                        );
+                }
+            );
+            AddOptional(
+                "console.log",
+                () => AddTail(files, fileSystem.Path.Combine(runFolder, "console.log"), "console.log", ConsoleLogTailBytes)
+            );
+            AddOptional("Wheel Wizard's log", () => AddWheelWizardLog(files));
 
             return new(CrashReportSource.WiiCompiled, ToReason(category), category, details, runFolder, files);
         }
@@ -259,6 +273,18 @@ public sealed class CrashReportCollector(
 
         var reason = builder.ToString().Trim('_');
         return reason.Length == 0 ? "crash" : reason;
+    }
+
+    private void AddOptional(string what, Action add)
+    {
+        try
+        {
+            add();
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not add {What} to the crash report", what);
+        }
     }
 
     private void AddWheelWizardLog(List<CrashReportFile> files)

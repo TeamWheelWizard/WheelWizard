@@ -21,6 +21,8 @@ public sealed class CrashReportDialog(
     private const string RecompNewIssueUrl =
         $"https://github.com/{RecompReleaseResolver.RepositoryOwner}/{RecompReleaseResolver.RepositoryName}/issues/new";
 
+    private static readonly TimeSpan ClipboardTimeout = TimeSpan.FromSeconds(3);
+
     public Task ShowCrashAsync(CrashReport report)
     {
         var box = new MessageBoxWindow().SetMessageType(MessageBoxWindow.MessageType.Error);
@@ -45,21 +47,19 @@ public sealed class CrashReportDialog(
 
     private void AddReportActions(MessageBoxWindow box, CrashReport report)
     {
-        string? reportId = null;
+        // The latest upload; Create issue waits for it, so an issue opened mid-upload still gets the report ID.
+        Task<string?>? upload = null;
         box.SetFooterText(t("text.crash_report_notice"));
         box.AddAsyncAction(
             t("action.upload_crash_log"),
             "ArrowUp",
             async button =>
             {
-                var result = await uploader.UploadAsync(report);
-                if (result.IsFailure)
-                {
-                    box.SetFooterText(result.Error.Message);
+                upload = UploadAsync(box, report);
+                var reportId = await upload;
+                if (reportId is null)
                     return;
-                }
 
-                reportId = result.Value;
                 button.Text = t("text.crash_report_uploaded");
                 button.IsEnabled = false;
                 var copied = await TryCopyAsync(box, reportId);
@@ -72,22 +72,43 @@ public sealed class CrashReportDialog(
         if (report.Source == CrashReportSource.Dolphin)
             return;
 
+        var openingIssue = false;
         box.AddAction(
             t("action.create_issue"),
             "GithubIcon",
-            () =>
+            async () =>
             {
-                if (reportId is not null)
-                {
-                    ViewUtils.OpenLink($"{RecompNewIssueUrl}?body={Uri.EscapeDataString($"Crash report ID: {reportId}")}");
+                if (openingIssue)
                     return;
-                }
+                openingIssue = true;
+                try
+                {
+                    var reportId = upload is null ? null : await upload;
+                    if (reportId is not null)
+                    {
+                        ViewUtils.OpenLink($"{RecompNewIssueUrl}?body={Uri.EscapeDataString($"Crash report ID: {reportId}")}");
+                        return;
+                    }
 
-                // Without an upload the issue needs the logs attached, so they open alongside the new issue page.
-                OpenLocalFolder(report);
-                ViewUtils.OpenLink(RecompNewIssueUrl);
+                    // Without an upload the issue needs the logs attached, so they open alongside the new issue page.
+                    OpenLocalFolder(report);
+                    ViewUtils.OpenLink(RecompNewIssueUrl);
+                }
+                finally
+                {
+                    openingIssue = false;
+                }
             }
         );
+    }
+
+    private async Task<string?> UploadAsync(MessageBoxWindow box, CrashReport report)
+    {
+        var result = await uploader.UploadAsync(report);
+        if (result.IsSuccess)
+            return result.Value;
+        box.SetFooterText(result.Error.Message);
+        return null;
     }
 
     /// <summary>The upload already worked; a missing or busy clipboard only means the user copies the ID from the footer.</summary>
@@ -98,7 +119,8 @@ public sealed class CrashReportDialog(
             return false;
         try
         {
-            await clipboard.SetTextAsync(text);
+            // A clipboard manager that never answers (seen on X11) must not keep the message locked open.
+            await clipboard.SetTextAsync(text).WaitAsync(ClipboardTimeout);
             return true;
         }
         catch (Exception exception)

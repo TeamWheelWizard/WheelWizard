@@ -128,6 +128,24 @@ public class CrashReportCollectorTests
     }
 
     [Fact]
+    public void WiiCompiledCrash_WithAnUnreadableConsoleLog_IsReportedWithTheOtherFiles()
+    {
+        var fixture = new Fixture();
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
+        var run = fixture.WriteRun("retro_rewind_2_pid2", """{"schema":1,"category":"x"}""", LaunchedAt.AddMinutes(1));
+        fixture.Fs.File.WriteAllText($"{run}/crash_seh.txt", "[runtime] fatal log");
+        fixture.Fs.File.WriteAllText($"{run}/console.log", "booting");
+        fixture.Fs.File.WriteAllText("/whwz/logs/log20261212.txt", "wheel wizard log");
+
+        CrashReport? report;
+        using (fixture.Fs.File.Open($"{run}/console.log", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            report = fixture.Collector.FindWiiCompiledCrash(before);
+
+        Assert.NotNull(report);
+        Assert.Equal(["crash_summary.json", "crash_seh.txt", "wheelwizard.log"], report.Files.Select(file => file.Name));
+    }
+
+    [Fact]
     public void UnreadableSummary_StillReportsTheCrash()
     {
         var fixture = new Fixture();
