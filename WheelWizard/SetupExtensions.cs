@@ -3,6 +3,7 @@ using WheelWizard.ApplicationIntegration;
 using WheelWizard.ApplicationLifecycle;
 using WheelWizard.AutoUpdating;
 using WheelWizard.Branding;
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomCharacters;
 using WheelWizard.CustomDistributions;
 using WheelWizard.DiscImages;
@@ -55,6 +56,7 @@ public static class SetupExtensions
         services.AddPatches();
         services.AddMods();
         services.AddRecomp();
+        services.AddCrashReporting();
         services.AddOnboarding();
         services.AddPresentation();
     }

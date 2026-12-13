@@ -46,6 +46,7 @@ cs:
     un_install: Odinstalovat
     unfavorite: Odebrat z Oblíbených
     update: Aktualizovat
+    upload_crash_log: "Nahrát záznam o pádu"
     view_custom_chars: Zobrazit Vlastní Postavy
     view_mod: Zobrazit Mod
     view_room: Zobrazit Místnost
@@ -202,8 +203,14 @@ cs:
       title: Instalace Dolphinu se nezdařila
     failed_retrieve_mod:
       title: Načtení informací o modu se nezdařilo
+    game_crashed:
+      extra: "Hra se zastavila, protože %{reason}. Nahrání záznamu o pádu nám pomůže problém najít a opravit."
+      title: "WiiCompiled spadl"
     generic_error:
       title: Došlo k chybě.
+    last_session_crashed:
+      extra: "Nahrání záznamu o pádu nám pomůže problém najít a opravit. Hra se spustí, jakmile tuto zprávu zavřeš."
+      title: "Tvoje poslední hra v Retro Rewind spadla"
     mod_download_fail:
       extra: 'Během stahování došlo k chybě: %{error}'
       title: Stažení modu se nezdařilo.
@@ -387,6 +394,11 @@ cs:
     updating: Aktualizování...
     warning: Varování
   text:
+    crash_report_id: "Nahráno jako %{id}. ID je zkopírováno do schránky; uveď ho, až budeš pád hlásit."
+    crash_report_id_not_copied: "Nahráno jako %{id}. Uveď toto ID, až budeš pád hlásit."
+    crash_report_notice: "Záznamy o pádu mohou obsahovat informace o tvé hře."
+    crash_report_uploaded: "Nahráno"
+    crash_upload_failed: "Nahrání se nezdařilo. Zkus to později, nebo založ issue a přilož záznamy."
     language_translated_by: 'Tento jazyk překládá: %{translators}'
     made_by_string: |-
       Vytvořili: %{firstAuthor}

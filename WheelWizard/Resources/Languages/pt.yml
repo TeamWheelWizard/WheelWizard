@@ -41,6 +41,7 @@ pt:
     un_install: Desinstalar
     unfavorite: Tirar dos favoritos
     update: Atualizar
+    upload_crash_log: "Enviar registro do erro"
     view_custom_chars: Ver Personagens Customizadas
     view_mod: Ver Mod
     view_room: Ver sala
@@ -214,8 +215,14 @@ pt:
       title: Falha ao instalar o Dolphin
     failed_retrieve_mod:
       title: Falha ao obter informações do mod
+    game_crashed:
+      extra: "O jogo parou porque %{reason}. Enviar o registro do erro nos ajuda a encontrar e corrigir o problema."
+      title: "O WiiCompiled travou"
     generic_error:
       title: Ocorreu um erro.
+    last_session_crashed:
+      extra: "Enviar o relatório do erro nos ajuda a encontrar e corrigir o problema. O jogo começa assim que você fechar esta mensagem."
+      title: "Sua última sessão de Retro Rewind travou"
     mod_download_fail:
       extra: 'Ocorreu um erro durante o download: %{error}'
       title: O download do mod falhou.
@@ -496,6 +503,11 @@ pt:
   text:
     brsar_entry: "%{fileType} entrada %{entryId}"
     brsar_entry_with_rwar: "%{fileType} entrada %{entryId} + RWAR"
+    crash_report_id: "Enviado como %{id}. O ID foi copiado para a área de transferência; mencione-o ao relatar o erro."
+    crash_report_id_not_copied: "Enviado como %{id}. Mencione este ID ao relatar o erro."
+    crash_report_notice: "Os registros de erro podem conter informações sobre sua sessão de jogo."
+    crash_report_uploaded: "Enviado"
+    crash_upload_failed: "Não foi possível enviar. Tente novamente mais tarde, ou crie uma issue e anexe os registros."
     external_reference: Referência externa
     external_reference_with_path: 'Referência externa: %{path}'
     language_translated_by: 'Esta língua é traduzida por: %{translators}'

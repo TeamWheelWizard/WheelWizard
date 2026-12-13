@@ -35,6 +35,10 @@ public sealed class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : I
     // a second.
     private const string AppImageExtractAndRunEnvironmentVariable = "APPIMAGE_EXTRACT_AND_RUN";
 
+    // The setup passes its environment on to the game. With this set the game skips its own native crash box, because
+    // Wheel Wizard shows the crash dialog (with the upload option) once the game exits.
+    public const string NoFatalPopupEnvironmentVariable = "WIICOMPILED_NO_FATAL_POPUP";
+
     private static readonly TimeSpan CancellationGracePeriod = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan ForcedExitGracePeriod = TimeSpan.FromSeconds(5);
 
@@ -61,6 +65,7 @@ public sealed class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : I
                 startInfo.Environment[CancellationEventEnvironmentVariable] = cancellationEventName;
             if (fileName.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase))
                 startInfo.Environment[AppImageExtractAndRunEnvironmentVariable] = "1";
+            startInfo.Environment[NoFatalPopupEnvironmentVariable] = "1";
 
             using var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
 

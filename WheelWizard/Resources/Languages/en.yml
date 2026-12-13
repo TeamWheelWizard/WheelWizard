@@ -39,7 +39,6 @@ en:
     ok: Ok
     open: Open
     open_folder: Open Folder
-    open_log_folder: Open Log Folder
     play: Play
     play_anyway: Play anyway
     play_offline: Play Offline
@@ -62,6 +61,7 @@ en:
     undo: Undo
     unfavorite: Unfavorite
     update: Update
+    upload_crash_log: "Upload crash log"
     view_custom_chars: View Custom Characters
     view_mod: View Mod
     view_player_rwfc: View player on RWFC
@@ -368,6 +368,9 @@ en:
     failed_retrieve_mod:
       title: Failed to retrieve mod info
     failed_vr_history: Failed to load VR history
+    game_crashed:
+      extra: "The game stopped because %{reason}. Uploading the crash log helps us find and fix the problem."
+      title: "WiiCompiled crashed"
     generic_error:
       title: An error occurred.
     invalid_game_file:
@@ -375,6 +378,9 @@ en:
       unreadable: Wheel Wizard couldn't read this file as a Wii disc image.
       wrong_game: This file is %{name} (%{id}). Please select a Mario Kart Wii disc
         image.
+    last_session_crashed:
+      extra: "Uploading the crash report helps us find and fix the problem. The game starts once you close this message."
+      title: "Your last Retro Rewind session crashed"
     mod_download_fail:
       extra: 'An error occurred during download: %{error}'
       title: Mod download failed.
@@ -889,6 +895,11 @@ en:
   text:
     brsar_entry: "%{fileType} entry %{entryId}"
     brsar_entry_with_rwar: "%{fileType} entry %{entryId} + RWAR"
+    crash_report_id: "Uploaded as %{id}. The ID is copied to your clipboard; mention it when you report the crash."
+    crash_report_id_not_copied: "Uploaded as %{id}. Mention this ID when you report the crash."
+    crash_report_notice: "Crash logs can contain information about your play session."
+    crash_report_uploaded: "Uploaded"
+    crash_upload_failed: "The upload did not go through. Try again later, or create an issue and attach the logs."
     external_reference: External reference
     external_reference_with_path: 'External reference: %{path}'
     language_translated_by: 'This language is translated by: %{translators}'

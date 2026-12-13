@@ -1,3 +1,4 @@
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Launching;
 using WheelWizard.Models.Enums;
@@ -15,7 +16,8 @@ public class RecompLauncher(
     ICustomDistributionPaths distributionPaths,
     IModOperationPresentation modPresentation,
     IRecompPresentation presentation,
-    ILaunchPrompts launchPrompts
+    ILaunchPrompts launchPrompts,
+    ICrashReportCollector crashReports
 ) : ILauncher
 {
     public string GameTitle { get; } = "WiiCompiled";
@@ -51,7 +53,16 @@ public class RecompLauncher(
                 return pathsResult;
 
             // The presentation scope closes before launching; the game session is not cancellable.
-            return await installService.LaunchAsync(CancellationToken.None);
+            var runsBefore = await Task.Run(crashReports.SnapshotWiiCompiledRuns);
+            var launchResult = await installService.LaunchAsync(CancellationToken.None);
+
+            // Wheel Wizard asks the runtime to skip its own fatal popup, so every launch path (Home, startup, Discord
+            // invites) has to show the crash here instead. A crash replaces the plain "exited with code" error.
+            var crash = await Task.Run(() => crashReports.FindWiiCompiledCrash(runsBefore));
+            if (crash is null)
+                return launchResult;
+            await launchPrompts.OfferCrashReportAsync(crash);
+            return Ok();
         }
         catch (OperationCanceledException)
         {

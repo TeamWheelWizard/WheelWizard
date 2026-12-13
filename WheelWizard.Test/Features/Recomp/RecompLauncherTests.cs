@@ -1,3 +1,4 @@
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Launching;
 using WheelWizard.Models.Enums;
@@ -148,6 +149,43 @@ public class RecompLauncherTests
     }
 
     [Fact]
+    public async Task CrashedGame_ShowsTheCrashDialogInsteadOfTheExitCode()
+    {
+        using var fixture = new Fixture();
+        var before = new WiiCompiledRunSnapshot(new HashSet<string> { "/logs/old_run" });
+        var crash = new CrashReport(CrashReportSource.WiiCompiled, "a_native_crash_occurred", "a native crash occurred", null, null, []);
+        fixture.Install.ReconcileForLaunchAsync(Arg.Any<IProgress<RecompInstallProgress>>(), fixture.Cancellation.Token).Returns(Ok());
+        fixture.Install.LaunchAsync(CancellationToken.None).Returns((OperationResult)Fail("WiiCompiled exited with code 1."));
+        fixture.CrashReports.SnapshotWiiCompiledRuns().Returns(before);
+        fixture.CrashReports.FindWiiCompiledCrash(before).Returns(crash);
+
+        Assert.True((await fixture.Launcher.Launch()).IsSuccess);
+
+        Received.InOrder(() =>
+        {
+            fixture.CrashReports.SnapshotWiiCompiledRuns();
+            fixture.Install.LaunchAsync(CancellationToken.None);
+            fixture.CrashReports.FindWiiCompiledCrash(before);
+            fixture.Prompts.OfferCrashReportAsync(crash);
+        });
+    }
+
+    [Fact]
+    public async Task FailedGameWithoutCrash_KeepsTheLaunchError()
+    {
+        using var fixture = new Fixture();
+        fixture.Install.ReconcileForLaunchAsync(Arg.Any<IProgress<RecompInstallProgress>>(), fixture.Cancellation.Token).Returns(Ok());
+        fixture.Install.LaunchAsync(CancellationToken.None).Returns((OperationResult)Fail("WiiCompiled exited with code 1."));
+        fixture.CrashReports.SnapshotWiiCompiledRuns().Returns(WiiCompiledRunSnapshot.Empty);
+        fixture.CrashReports.FindWiiCompiledCrash(Arg.Any<WiiCompiledRunSnapshot>()).Returns((CrashReport?)null);
+
+        var result = await fixture.Launcher.Launch();
+
+        Assert.True(result.IsFailure);
+        await fixture.Prompts.DidNotReceive().OfferCrashReportAsync(Arg.Any<CrashReport>());
+    }
+
+    [Fact]
     public async Task CancelledPreparation_DoesNotLaunchGame()
     {
         using var fixture = new Fixture();
@@ -170,6 +208,8 @@ public class RecompLauncherTests
         public IRecompInstallService Install { get; } = Substitute.For<IRecompInstallService>();
         public IRecompDolphinDataService Nand { get; } = Substitute.For<IRecompDolphinDataService>();
         public IRecompPresentation Presentation { get; } = Substitute.For<IRecompPresentation>();
+        public ILaunchPrompts Prompts { get; } = Substitute.For<ILaunchPrompts>();
+        public ICrashReportCollector CrashReports { get; } = Substitute.For<ICrashReportCollector>();
         public CancellationTokenSource Cancellation { get; } = new();
         public List<RecompOperationProgress> Progress { get; } = [];
         public bool ScopeClosed { get; private set; }
@@ -204,7 +244,8 @@ public class RecompLauncherTests
                 paths,
                 new Launching.InlineModPresentation(),
                 Presentation,
-                Substitute.For<ILaunchPrompts>()
+                Prompts,
+                CrashReports
             );
         }
 

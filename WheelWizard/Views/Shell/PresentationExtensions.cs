@@ -2,6 +2,8 @@ using WheelWizard.ApplicationIntegration;
 using WheelWizard.ApplicationIntegration.Presentation;
 using WheelWizard.AutoUpdating;
 using WheelWizard.AutoUpdating.Presentation;
+using WheelWizard.CrashReporting;
+using WheelWizard.CrashReporting.Presentation;
 using WheelWizard.CustomDistributions;
 using WheelWizard.CustomDistributions.Presentation;
 using WheelWizard.GameBanana;
@@ -69,6 +71,7 @@ public static class PresentationExtensions
         services.AddSingleton<IModOperationPresentation, ModOperationPresentation>();
         services.AddTransient<AvaloniaLoggerAdapter>();
         services.AddSingleton<ILaunchPrompts, LaunchPrompts>();
+        services.AddSingleton<ICrashReportDialog, CrashReportDialog>();
         services.AddSingleton<IDistributionOperationPresentation, DistributionOperationPresentation>();
         return services;
     }

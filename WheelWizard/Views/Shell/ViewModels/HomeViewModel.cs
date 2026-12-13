@@ -16,7 +16,7 @@ public interface IHomePresentation
 {
     void ShowError(OperationError error);
 
-    /// <summary>Shows a failed WiiCompiled install or update with ways to report it: open the logs and create an issue.</summary>
+    /// <summary>Shows a failed WiiCompiled install or update with ways to report it: upload the log and create an issue.</summary>
     void ShowRecompSetupError(OperationError error);
     void OpenSettings();
     void SetCloseGuarded(bool guarded);

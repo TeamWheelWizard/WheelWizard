@@ -40,6 +40,7 @@ ja:
     un_install: アンインストール
     unfavorite: お気に入り解除
     update: アップデート
+    upload_crash_log: "クラッシュログを送信"
     view_custom_chars: 特殊記号を見る
     view_mod: Modを見る
     view_room: ルームを見る
@@ -199,8 +200,14 @@ ja:
       title: Dolphinのインストールに失敗
     failed_retrieve_mod:
       title: Modの情報取得に失敗
+    game_crashed:
+      extra: "%{reason} のため、ゲームが停止しました。クラッシュログを送信していただくと、問題の発見と修正に役立ちます。"
+      title: "WiiCompiled がクラッシュしました"
     generic_error:
       title: エラーが発生しました
+    last_session_crashed:
+      extra: "クラッシュレポートを送信していただくと、問題の発見と修正に役立ちます。このメッセージを閉じるとゲームが起動します。"
+      title: "前回の Retro Rewind のプレイ中にクラッシュしました"
     mod_download_fail:
       extra: 'ダウンロード中にエラーが発生しました: %{error}'
       title: Modのダウンロードに失敗しました
@@ -420,6 +427,11 @@ ja:
     updating: アップデート中...
     warning: 警告
   text:
+    crash_report_id: "%{id} として送信しました。ID はクリップボードにコピーされています。クラッシュを報告する際に記載してください。"
+    crash_report_id_not_copied: "%{id} として送信しました。クラッシュを報告する際にこの ID を記載してください。"
+    crash_report_notice: "クラッシュログにはプレイ内容に関する情報が含まれる場合があります。"
+    crash_report_uploaded: "送信済み"
+    crash_upload_failed: "送信できませんでした。後でもう一度試すか、Issue を作成してログを添付してください。"
     language_translated_by: 'この言語はこれらの方が翻訳しました: %{translators}'
     made_by_string: |-
       作成者: %{firstAuthor}

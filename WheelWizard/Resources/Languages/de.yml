@@ -51,6 +51,7 @@ de:
     un_install: Deinstallieren
     unfavorite: Entfavorisieren
     update: Aktualisieren
+    upload_crash_log: "Absturzprotokoll hochladen"
     view_custom_chars: Benutzerdefinierte Zeichen anzeigen
     view_mod: Mod ansehen
     view_player_rwfc: Spieler auf RWFC ansehen
@@ -321,8 +322,14 @@ de:
     failed_retrieve_mod:
       title: Es ist ein Fehler beim Abrufen der Mod-Informationen aufgetreten.
     failed_vr_history: Konnte R-Punkte Verlauf nicht laden.
+    game_crashed:
+      extra: "Das Spiel wurde beendet, weil %{reason}. Wenn du das Absturzprotokoll hochlädst, können wir das Problem finden und beheben."
+      title: "WiiCompiled ist abgestürzt"
     generic_error:
       title: Ein Fehler ist aufgetreten.
+    last_session_crashed:
+      extra: "Wenn du den Absturzbericht hochlädst, können wir das Problem finden und beheben. Das Spiel startet, sobald du diese Meldung schließt."
+      title: "Deine letzte Retro-Rewind-Sitzung ist abgestürzt"
     mod_download_fail:
       extra: 'Während dem Download ist ein Fehler aufgetreten: %{error}'
       title: Mod Download ist fehlgeschlagen.
@@ -736,6 +743,11 @@ de:
   text:
     brsar_entry: "%{fileType} Eintrag %{entryId}"
     brsar_entry_with_rwar: "%{fileType} Eintrag %{entryId} + RWAR"
+    crash_report_id: "Hochgeladen als %{id}. Die ID wurde in die Zwischenablage kopiert; gib sie an, wenn du den Absturz meldest."
+    crash_report_id_not_copied: "Hochgeladen als %{id}. Gib diese ID an, wenn du den Absturz meldest."
+    crash_report_notice: "Absturzprotokolle können Informationen über deine Spielsitzung enthalten."
+    crash_report_uploaded: "Hochgeladen"
+    crash_upload_failed: "Das Hochladen hat nicht geklappt. Versuche es später erneut oder erstelle ein Issue und hänge die Protokolle an."
     external_reference: Externe Referenz
     external_reference_with_path: 'Externe Referenz: %{path}'
     language_translated_by: 'Diese Sprache wurde übersetzt von: %{translators}'
