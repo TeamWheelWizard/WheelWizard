@@ -1,5 +1,6 @@
 using Serilog;
 using WheelWizard.Views.Dialogs;
+using WheelWizard.Views.Shell;
 
 namespace WheelWizard.Shared.MessageTranslations;
 
@@ -261,7 +262,7 @@ public static class MessageTranslationHelper
         if ((int)msg >= 2000)
             box.SetTag($"{(int)msg}");
         if (msg == MessageTranslation.Warning_RecompSteamOs)
-            box.SetLink("https://flathub.org/apps/io.github.TeamWheelWizard.WheelWizard", t("message_warning.recomp_steam_os.link"));
+            box.SetLink(ViewUtils.WheelWizardFlathubUrl, t("message_warning.recomp_steam_os.link"));
 
         return box;
     }

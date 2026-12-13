@@ -12,6 +12,7 @@ using WheelWizard.Recomp;
 using WheelWizard.Recomp.Domain;
 using WheelWizard.Settings;
 using WheelWizard.Shared.Desktop.Storage;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Processes;
 using WheelWizard.Views.Dialogs;
 using WheelWizard.Views.Shell;
@@ -227,6 +228,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         StepRetryButton.IsVisible = false;
         SelectOwnInsteadButton.IsVisible = false;
         StepErrorText.IsVisible = false;
+        SteamOsFlathubLink.IsVisible = false;
         try
         {
             await previous;
@@ -630,7 +632,10 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         cancellationToken.ThrowIfCancellationRequested();
         if (result.IsFailure)
         {
-            ShowStepError($"{t("onboarding.wiicompiled_failed")} {result.Error.Message}", allowOwnDolphin: false);
+            var steamOs = result.Error.MessageTranslation == MessageTranslation.Warning_RecompSteamOs;
+            var message = steamOs ? t("message_warning.recomp_steam_os.extra") : result.Error.Message;
+            ShowStepError($"{t("onboarding.wiicompiled_failed")} {message}", allowOwnDolphin: false);
+            SteamOsFlathubLink.IsVisible = steamOs;
             return;
         }
 
@@ -659,6 +664,8 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         StepRetryButton.IsVisible = true;
         SelectOwnInsteadButton.IsVisible = allowOwnDolphin;
     }
+
+    private void SteamOsFlathubLink_OnClick(object? sender, RoutedEventArgs e) => ViewUtils.OpenLink(ViewUtils.WheelWizardFlathubUrl);
 
     private void StepRetry_OnClick(object? sender, RoutedEventArgs e)
     {
