@@ -15,6 +15,15 @@ public enum CrashReportSource
 /// <summary>One file of a crash report. Text files are sent as UTF-8, binary files (Crash.pul) as base64.</summary>
 public sealed record CrashReportFile(string Name, byte[] Content, bool IsBinary);
 
+public enum PatchStatus
+{
+    Unknown,
+    Disabled,
+    None,
+    Present,
+    Indexed,
+}
+
 /// <summary>Everything one crash report sends. Only diagnostic text and Crash.pul, never memory dumps or save data.</summary>
 public sealed record CrashReport(
     CrashReportSource Source,
@@ -22,7 +31,8 @@ public sealed record CrashReport(
     string Category,
     string? Details,
     string? LocalFolderPath,
-    IReadOnlyList<CrashReportFile> Files
+    IReadOnlyList<CrashReportFile> Files,
+    PatchStatus Patches = PatchStatus.Unknown
 );
 
 /// <summary>
@@ -30,7 +40,11 @@ public sealed record CrashReport(
 /// When the folders could not be listed, <see cref="IsAvailable"/> is false: then every folder would look new, so no
 /// crash is attributed to the launch at all.
 /// </summary>
-public sealed record WiiCompiledRunSnapshot(IReadOnlySet<string> RunFolders, bool IsAvailable = true)
+public sealed record WiiCompiledRunSnapshot(
+    IReadOnlySet<string> RunFolders,
+    bool IsAvailable = true,
+    PatchStatus Patches = PatchStatus.Unknown
+)
 {
     /// <summary>No run folders yet, e.g. before the first run ever.</summary>
     public static WiiCompiledRunSnapshot Empty { get; } = new(new HashSet<string>());

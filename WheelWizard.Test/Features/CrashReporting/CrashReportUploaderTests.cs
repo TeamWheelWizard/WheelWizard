@@ -19,7 +19,8 @@ public class CrashReportUploaderTests
         var handler = new RecordingHandler(HttpStatusCode.Created, """{"id":"RR-ABCDE-12345"}""");
         var uploader = CreateUploader(handler);
 
-        var result = await uploader.UploadAsync(Report(CrashReportSource.WiiCompiled, "a_native_crash_occurred"));
+        var report = Report(CrashReportSource.WiiCompiled, "a_native_crash_occurred") with { Patches = PatchStatus.Present };
+        var result = await uploader.UploadAsync(report);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("RR-ABCDE-12345", result.Value);
@@ -31,10 +32,12 @@ public class CrashReportUploaderTests
         Assert.Equal("wiicompiled", request.Headers.GetValues("X-RR-Source").Single());
         Assert.Equal("2.6.6", request.Headers.GetValues("X-RR-App-Version").Single());
         Assert.Equal("windows", request.Headers.GetValues("X-RR-OS").Single());
+        Assert.Equal("present", request.Headers.GetValues("X-RR-Patches").Single());
         Assert.Equal("a_native_crash_occurred", request.Headers.GetValues("X-RR-Reason").Single());
 
         using var json = JsonDocument.Parse(Gunzip(handler.Body!));
         Assert.Equal(1, json.RootElement.GetProperty("schema").GetInt32());
+        Assert.Equal("present", json.RootElement.GetProperty("summary").GetProperty("patches").GetString());
         Assert.Equal("wiicompiled", json.RootElement.GetProperty("source").GetString());
         Assert.Equal("console.log", json.RootElement.GetProperty("files")[0].GetProperty("name").GetString());
     }
@@ -61,6 +64,7 @@ public class CrashReportUploaderTests
         await CreateUploader(handler).UploadAsync(Report(CrashReportSource.Setup, "Not A Slug!"));
 
         Assert.False(handler.Request!.Headers.Contains("X-RR-Reason"));
+        Assert.False(handler.Request.Headers.Contains("X-RR-Patches"));
     }
 
     [Fact]

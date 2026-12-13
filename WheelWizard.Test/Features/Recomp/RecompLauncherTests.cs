@@ -163,6 +163,7 @@ public class RecompLauncherTests
 
         Received.InOrder(() =>
         {
+            fixture.Nand.ApplyPathsToRecompConfig();
             fixture.CrashReports.SnapshotWiiCompiledRuns();
             fixture.Install.LaunchAsync(CancellationToken.None);
             fixture.CrashReports.FindWiiCompiledCrash(before);

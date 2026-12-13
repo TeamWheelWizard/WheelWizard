@@ -1,8 +1,11 @@
+using System.Buffers.Binary;
 using System.IO.Abstractions;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Tomlyn;
+using Tomlyn.Model;
 using WheelWizard.ApplicationData;
 using WheelWizard.ApplicationLifecycle.Logging;
 using WheelWizard.Dolphin.Paths;
@@ -13,7 +16,7 @@ namespace WheelWizard.CrashReporting;
 
 public interface ICrashReportCollector
 {
-    /// <summary>Notes which WiiCompiled run folders exist, right before a launch.</summary>
+    /// <summary>Records existing run folders and whether Patches contains files just before launch.</summary>
     WiiCompiledRunSnapshot SnapshotWiiCompiledRuns();
 
     /// <summary>
@@ -57,6 +60,74 @@ public sealed class CrashReportCollector(
     private string WheelWizardLogsFolderPath => fileSystem.Path.Combine(applicationData.DirectoryPath, LogFileFactory.LogsFolderName);
 
     public WiiCompiledRunSnapshot SnapshotWiiCompiledRuns()
+    {
+        var runs = SnapshotRuns();
+        if (!runs.IsAvailable)
+            return runs;
+
+        try
+        {
+            // A hand-edited root can differ from the folder where Wheel Wizard prepares mods.
+            var configPath = recompPaths.ConfigFilePath;
+            var directory = fileSystem.Path.GetDirectoryName(configPath);
+            if (string.IsNullOrEmpty(directory) || !fileSystem.File.Exists(configPath))
+                return runs;
+
+            var config = Toml.ToModel(fileSystem.File.ReadAllText(configPath));
+            if (
+                !config.TryGetValue("paths", out var section)
+                || section is not TomlTable paths
+                || !paths.TryGetValue("retro_rewind_root", out var value)
+                || value is not string root
+                || string.IsNullOrWhiteSpace(root)
+            )
+                return runs;
+
+            var resolved = fileSystem.Path.GetFullPath(root, directory);
+            if (!fileSystem.Directory.Exists(resolved))
+                return runs;
+            return runs with { Patches = CheckPatches(fileSystem.Path.Combine(resolved, "Patches"), 0) };
+        }
+        catch (Exception)
+        {
+            logger.LogWarning("Could not check the Patches folder");
+            return runs;
+        }
+    }
+
+    private PatchStatus CheckPatches(string folder, int depth)
+    {
+        var status = PatchStatus.None;
+        try
+        {
+            foreach (var entry in fileSystem.Directory.EnumerateFileSystemEntries(folder))
+            {
+                var attributes = fileSystem.File.GetAttributes(entry);
+                if (!attributes.HasFlag(FileAttributes.Directory))
+                    return PatchStatus.Present;
+
+                // Don't follow directory links or treat a partial scan as an empty folder.
+                if (attributes.HasFlag(FileAttributes.ReparsePoint) || depth >= 32)
+                {
+                    status = PatchStatus.Unknown;
+                    continue;
+                }
+
+                var nested = CheckPatches(entry, depth + 1);
+                if (nested == PatchStatus.Present)
+                    return nested;
+                if (nested == PatchStatus.Unknown)
+                    status = nested;
+            }
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return depth == 0 ? PatchStatus.None : PatchStatus.Unknown;
+        }
+        return status;
+    }
+
+    private WiiCompiledRunSnapshot SnapshotRuns()
     {
         try
         {
@@ -131,7 +202,7 @@ public sealed class CrashReportCollector(
             );
             AddOptional("Wheel Wizard's log", () => AddWheelWizardLog(files));
 
-            return new(CrashReportSource.WiiCompiled, ToReason(category), category, details, runFolder, files);
+            return new(CrashReportSource.WiiCompiled, ToReason(category), category, details, runFolder, files, before.Patches);
         }
         catch (Exception exception)
         {
@@ -197,7 +268,7 @@ public sealed class CrashReportCollector(
             AddTail(files, fileSystem.Path.GetRrOsReportFilePath(nandFolder), "OSReport.txt", OsReportTailBytes);
             AddWheelWizardLog(files);
 
-            var osError = ReadPulsarOsError(crash);
+            var (osError, patches) = ReadPulsarCrash(crash);
             var reason = osError is { } error ? $"os_error_{error}" : "dolphin_crash";
             var report = new CrashReport(
                 CrashReportSource.Dolphin,
@@ -205,7 +276,8 @@ public sealed class CrashReportCollector(
                 "Retro Rewind crashed in Dolphin",
                 null,
                 fileSystem.Path.GetDirectoryName(crashPath),
-                files
+                files,
+                patches
             );
             // Only now: if collecting failed above, the crash stays new and is offered on the next launch.
             RememberDolphinCrash(stateFolder, statePath, hash);
@@ -233,11 +305,23 @@ public sealed class CrashReportCollector(
     }
 
     /// <summary>Crash.pul starts with the magic <c>PULD</c>, the region, the file version and the OS error, all big-endian.</summary>
-    private static uint? ReadPulsarOsError(byte[] crash)
+    private static (uint? Error, PatchStatus Patches) ReadPulsarCrash(ReadOnlySpan<byte> crash)
     {
-        if (crash.Length < 16 || crash[0] != 'P' || crash[1] != 'U' || crash[2] != 'L' || crash[3] != 'D')
-            return null;
-        return (uint)(crash[12] << 24 | crash[13] << 16 | crash[14] << 8 | crash[15]);
+        if (crash.Length < 16 || !crash.StartsWith("PULD"u8))
+            return (null, PatchStatus.Unknown);
+
+        var error = BinaryPrimitives.ReadUInt32BigEndian(crash[12..]);
+        var version = BinaryPrimitives.ReadUInt32BigEndian(crash[8..]);
+        // Pulsar::Debug::CrashExtra follows the ten stack frames. Use the crash-time state, even on a later launch.
+        const int extra = 0x3E8;
+        if (version is not (2 or 3) || crash.Length < extra + 28 || BinaryPrimitives.ReadUInt32BigEndian(crash[extra..]) != version)
+            return (error, PatchStatus.Unknown);
+
+        var enabled = (BinaryPrimitives.ReadUInt32BigEndian(crash[(extra + 20)..]) & 1) != 0;
+        var count = BinaryPrimitives.ReadUInt32BigEndian(crash[(extra + 24)..]);
+        if (!enabled)
+            return (error, count == 0 ? PatchStatus.Disabled : PatchStatus.Unknown);
+        return (error, count > 0 ? PatchStatus.Indexed : PatchStatus.None);
     }
 
     private (string Category, string? Details) ParseSummary(byte[] summary)
