@@ -47,6 +47,8 @@ public enum MessageTranslation
     Warning_RecompOperationCancelled = 2013,
     Warning_DiscordInviteNeedsWiiCompiled = 1014,
     Warning_RecompSteamOs = 1015,
+    Warning_RecompInstallationBusy = 1016,
+    Warning_RecompDownloadTimeout = 1017,
 
     #endregion
 
@@ -153,6 +155,14 @@ public static class MessageTranslationHelper
             MessageTranslation.Warning_RecompOperationCancelled => (
                 t("message_warning.recomp_operation_cancelled.title"),
                 t("message_warning.recomp_operation_cancelled.extra")
+            ),
+            MessageTranslation.Warning_RecompDownloadTimeout => (
+                t("message_warning.recomp_download_timeout.title"),
+                t("message_warning.recomp_download_timeout.extra")
+            ),
+            MessageTranslation.Warning_RecompInstallationBusy => (
+                t("message_warning.recomp_installation_busy.title"),
+                t("message_warning.recomp_installation_busy.extra")
             ),
             MessageTranslation.Warning_RecompSteamOs => (
                 t("message_warning.recomp_steam_os.title"),

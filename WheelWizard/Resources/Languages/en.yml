@@ -469,6 +469,12 @@ en:
       extra: The operation was stopped before it finished. You can start it again
         whenever you're ready.
       title: WiiCompiled operation cancelled
+    recomp_download_timeout:
+      title: WiiCompiled download timed out
+      extra: Check your internet connection and try the download again.
+    recomp_installation_busy:
+      title: WiiCompiled is already in use
+      extra: Close the running game or wait for the current installation or repair to finish, then try again.
     recomp_steam_os:
       title: WiiCompiled needs build tools on SteamOS
       extra: SteamOS is missing files needed to build WiiCompiled. Install the Wheel Wizard Flatpak from Flathub, then open it and run WiiCompiled setup again.

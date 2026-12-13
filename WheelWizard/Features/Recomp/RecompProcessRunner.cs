@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using WheelWizard.Shared.MessageTranslations;
 
@@ -26,7 +27,7 @@ public interface IRecompProcessRunner
 }
 
 /// <inheritdoc />
-public sealed class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : IRecompProcessRunner
+public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : IRecompProcessRunner
 {
     private const string CancellationEventEnvironmentVariable = "MKWCOMPILED_CANCEL_EVENT";
 
@@ -76,11 +77,13 @@ public sealed class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : I
                     onStandardOutputLine?.Invoke(eventArgs.Data);
             };
             var steamOsLinkFailure = false;
+            var setupLockConflict = false;
             process.ErrorDataReceived += (_, eventArgs) =>
             {
                 if (string.IsNullOrWhiteSpace(eventArgs.Data))
                     return;
                 logger.LogDebug("Recomp setup stderr: {Line}", eventArgs.Data);
+                setupLockConflict |= IsSetupLockConflict(arguments, eventArgs.Data);
                 steamOsLinkFailure |= IsSteamOsLinkFailure(RuntimeInformation.OSDescription, fileName, arguments, eventArgs.Data);
             };
 
@@ -112,6 +115,9 @@ public sealed class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : I
                 return Ok(process.ExitCode);
             }
 
+            if (process.ExitCode == 1 && setupLockConflict)
+                return Fail("The WiiCompiled installation is busy.", MessageTranslation.Warning_RecompInstallationBusy);
+
             if (process.ExitCode != 0 && steamOsLinkFailure)
                 return Fail("WiiCompiled could not link a test program on SteamOS.", MessageTranslation.Warning_RecompSteamOs);
 
@@ -127,6 +133,15 @@ public sealed class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : I
             return Fail(exception);
         }
     }
+
+    // Setup wraps every lock-file I/O failure in the same message. Only a sharing violation confirms contention.
+    public static bool IsSetupLockConflict(IReadOnlyList<string> arguments, string diagnostic) =>
+        arguments is ["--silent" or "--repair-products" or "--check-products", ..]
+        && diagnostic.TrimStart().StartsWith("---> System.IO.IOException: ", StringComparison.Ordinal)
+        && OperationLockConflict().IsMatch(diagnostic);
+
+    [GeneratedRegex(@"\\\.mkwc-operation-[0-9a-f]{16}\.lock' because it is being used by another process\.$")]
+    private static partial Regex OperationLockConflict();
 
     public static bool IsSteamOsLinkFailure(string osDescription, string fileName, IReadOnlyList<string> arguments, string diagnostic) =>
         arguments is ["install", ..]

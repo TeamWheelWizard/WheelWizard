@@ -1,5 +1,6 @@
 using System.IO.Abstractions;
 using Microsoft.Extensions.Logging;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Recomp;
 
@@ -46,6 +47,7 @@ public sealed class RecompSetupDownloader(
         CancellationToken cancellationToken = default
     )
     {
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var partialFilePath = destinationFilePath + ".part";
         try
         {
@@ -54,7 +56,6 @@ public sealed class RecompSetupDownloader(
                 fileSystem.Directory.CreateDirectory(directory);
 
             //todo: we still need a DI downloader that can handle stuff like this
-            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutSource.CancelAfter(DownloadTimeout);
             var linkedToken = timeoutSource.Token;
 
@@ -91,11 +92,12 @@ public sealed class RecompSetupDownloader(
             DeletePartialFile(partialFilePath);
             throw;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException exception)
+            when (timeoutSource.IsCancellationRequested || exception.InnerException is TimeoutException)
         {
             DeletePartialFile(partialFilePath);
-            logger.LogError("Downloading the recomp setup from {Url} timed out", url);
-            return Fail($"The download timed out after {DownloadTimeout.TotalMinutes:0} minutes.");
+            logger.LogWarning("Downloading the recomp setup from {Url} timed out", url);
+            return Fail("The WiiCompiled setup download timed out.", MessageTranslation.Warning_RecompDownloadTimeout);
         }
         catch (Exception exception)
         {
