@@ -259,11 +259,19 @@ public sealed class HomeViewModel : INotifyPropertyChanged, IDisposable
     {
         // Only a real WiiCompiled install or update failure is worth reporting; a cancellation or another warning is not.
         var reportable = error.MessageTranslation is not { } translation || translation >= MessageTranslation.Error_StanderdError;
-        if (setup && reportable && _settings.IsRecompModeActive())
+        if (setup && reportable && _settings.IsRecompModeActive() && !IsSetupSpaceWarning(error.Message))
             _presentation.ShowRecompSetupError(error);
         else
             _presentation.ShowError(error);
     }
+
+    private static bool IsSetupSpaceWarning(string message) =>
+        message.StartsWith("Not enough free space on ", StringComparison.Ordinal)
+        && (
+            message.Contains(". Setup needs approximately ", StringComparison.Ordinal)
+            || message.Contains(". Local recompilation needs approximately ", StringComparison.Ordinal)
+        )
+        && message.EndsWith(" GiB is available.", StringComparison.Ordinal);
 
     private async Task ShowAprilFirstPromptsAsync()
     {

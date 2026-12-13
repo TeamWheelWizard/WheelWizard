@@ -70,22 +70,47 @@ public class HomeViewModelTests
     }
 
     [Theory]
-    [InlineData(WheelWizardStatus.NotInstalled)]
-    [InlineData(WheelWizardStatus.OutOfDate)]
-    public async Task FailedRecompSetup_OffersIssueReporting(WheelWizardStatus status)
+    [InlineData(WheelWizardStatus.NotInstalled, "setup failed")]
+    [InlineData(WheelWizardStatus.OutOfDate, "setup failed")]
+    [InlineData(WheelWizardStatus.NotInstalled, @"Not enough free space on C:\. Failed to read drive information.")]
+    public async Task FailedRecompSetup_OffersIssueReporting(WheelWizardStatus status, string message)
     {
         using var fixture = new Fixture();
         fixture.Settings.IsRecompModeActive().Returns(true);
         fixture.Launcher.GetCurrentStatus().Returns(status);
-        OperationResult failure = Fail("setup failed");
+        OperationResult failure = Fail(message);
         fixture.Launcher.Install().Returns(failure);
         fixture.Launcher.Update().Returns(failure);
         await fixture.Model.RefreshAsync();
 
         await fixture.Model.ExecuteMainAsync();
 
-        fixture.Presentation.Received(1).ShowRecompSetupError(Arg.Is<OperationError>(error => error.Message == "setup failed"));
+        fixture.Presentation.Received(1).ShowRecompSetupError(Arg.Is<OperationError>(error => error.Message == message));
         fixture.Presentation.DidNotReceive().ShowError(Arg.Any<OperationError>());
+    }
+
+    [Theory]
+    [InlineData(
+        WheelWizardStatus.NotInstalled,
+        @"Not enough free space on C:\. Setup needs approximately 16,0 GiB free, but only 13,9 GiB is available."
+    )]
+    [InlineData(
+        WheelWizardStatus.OutOfDate,
+        @"Not enough free space on D:\. Local recompilation needs approximately 16.0 GiB free, but only 5.2 GiB is available."
+    )]
+    public async Task LowDiskSpace_ShowsTheDriveAndAmountsWithoutOfferingAReport(WheelWizardStatus status, string message)
+    {
+        using var fixture = new Fixture();
+        fixture.Settings.IsRecompModeActive().Returns(true);
+        fixture.Launcher.GetCurrentStatus().Returns(status);
+        fixture.Launcher.Install().Returns((OperationResult)Fail(message));
+        fixture.Launcher.Update().Returns((OperationResult)Fail(message));
+        await fixture.Model.RefreshAsync();
+
+        await fixture.Model.ExecuteMainAsync();
+
+        fixture.Presentation.Received(1).ShowError(Arg.Is<OperationError>(error => error.Message == message));
+        fixture.Presentation.DidNotReceive().ShowRecompSetupError(Arg.Any<OperationError>());
     }
 
     [Fact]
