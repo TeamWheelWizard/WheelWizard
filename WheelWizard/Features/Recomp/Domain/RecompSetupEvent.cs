@@ -1,3 +1,5 @@
+using WheelWizard.Shared.MessageTranslations;
+
 namespace WheelWizard.Recomp.Domain;
 
 /// <summary>
@@ -16,7 +18,27 @@ public sealed record RecompSetupProgressEvent(string Stage, string Message, int 
 /// <c>{"type":"result","success":true,"version":"...","installDir":"..."}</c> or
 /// <c>{"type":"result","success":false,"error":"..."}</c>
 /// </summary>
-public sealed record RecompSetupResultEvent(bool Success, string? Version, string? InstallDir, string? Error) : RecompSetupEvent;
+public sealed record RecompSetupResultEvent(bool Success, string? Version, string? InstallDir, string? Error) : RecompSetupEvent
+{
+    public OperationError ToError()
+    {
+        if (string.IsNullOrWhiteSpace(Error))
+            return Fail("The recomp installer reported a failure.");
+
+        // The setup host owns the list of supported releases.
+        var unsupportedDisc =
+            (
+                Error.StartsWith("This build supports Mario Kart Wii ", StringComparison.Ordinal)
+                && Error.Contains(". The selected image is ", StringComparison.Ordinal)
+            )
+            || (
+                Error.StartsWith("This disc is '", StringComparison.Ordinal)
+                && Error.Contains("', which is not a supported Mario Kart Wii release (", StringComparison.Ordinal)
+            );
+
+        return unsupportedDisc ? Fail(Error, MessageTranslation.Warning_RecompUnsupportedDisc) : Fail(Error);
+    }
+}
 
 /// <summary>
 /// The <c>{"type":"products",...}</c> line emitted by <c>--check-products</c>. It is the authoritative

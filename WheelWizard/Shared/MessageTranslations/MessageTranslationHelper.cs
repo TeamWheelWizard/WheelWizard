@@ -49,6 +49,7 @@ public enum MessageTranslation
     Warning_RecompSteamOs = 1015,
     Warning_RecompInstallationBusy = 1016,
     Warning_RecompDownloadTimeout = 1017,
+    Warning_RecompUnsupportedDisc = 1018,
 
     #endregion
 
@@ -155,6 +156,10 @@ public static class MessageTranslationHelper
             MessageTranslation.Warning_RecompOperationCancelled => (
                 t("message_warning.recomp_operation_cancelled.title"),
                 t("message_warning.recomp_operation_cancelled.extra")
+            ),
+            MessageTranslation.Warning_RecompUnsupportedDisc => (
+                t("message_warning.recomp_unsupported_disc.title"),
+                t("message_warning.recomp_unsupported_disc.extra")
             ),
             MessageTranslation.Warning_RecompDownloadTimeout => (
                 t("message_warning.recomp_download_timeout.title"),

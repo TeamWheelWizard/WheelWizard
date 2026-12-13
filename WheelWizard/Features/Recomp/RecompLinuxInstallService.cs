@@ -749,7 +749,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
 
         var setupResult = resultHolder.Value;
         if (setupResult is { Success: false })
-            return Fail(string.IsNullOrWhiteSpace(setupResult.Error) ? "The recomp installer reported a failure." : setupResult.Error);
+            return setupResult.ToError();
 
         if (runResult.Value != 0)
             return Fail($"The recomp installer exited with code {runResult.Value}.");

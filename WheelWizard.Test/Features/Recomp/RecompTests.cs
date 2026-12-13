@@ -1,6 +1,7 @@
 using WheelWizard.Models.Enums;
 using WheelWizard.Recomp;
 using WheelWizard.Recomp.Domain;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Test.Features.Recomp;
 
@@ -11,6 +12,34 @@ namespace WheelWizard.Test.Features.Recomp;
 /// </summary>
 public class RecompTests
 {
+    [Theory]
+    [InlineData(
+        "This build supports Mario Kart Wii PAL (RMCP01), NTSC-U (RMCE01). The selected image is RMCEA2 (Mario Kart Wii Deluxe Blue\r, NTSC-U)."
+    )]
+    [InlineData(
+        "This disc is 'RMCEA2', which is not a supported Mario Kart Wii release (RMCP01, RMCE01). Only your own legally-owned copy of a supported game/region can be used."
+    )]
+    public void UnsupportedDisc_ShowsAWarning(string message)
+    {
+        var result = new RecompSetupResultEvent(false, null, null, message);
+
+        Assert.Equal(MessageTranslation.Warning_RecompUnsupportedDisc, result.ToError().MessageTranslation);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    [InlineData("This build supports Mario Kart Wii PAL (RMCP01). Failed to read disc header.")]
+    [InlineData("This disc is 'RMCE01', but extraction failed.")]
+    [InlineData("Local recompilation failed with exit code 1.")]
+    public void OtherSetupFailures_StayReportable(string? message)
+    {
+        var error = new RecompSetupResultEvent(false, null, null, message).ToError();
+
+        Assert.Null(error.MessageTranslation);
+        Assert.Equal(string.IsNullOrWhiteSpace(message) ? "The recomp installer reported a failure." : message, error.Message);
+    }
+
     [Theory]
     [InlineData("--silent", ".mkwc-operation-0123456789abcdef.lock", true)]
     [InlineData("--repair-products", ".mkwc-operation-0123456789abcdef.lock", true)]

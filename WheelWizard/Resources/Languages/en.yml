@@ -469,6 +469,9 @@ en:
       extra: The operation was stopped before it finished. You can start it again
         whenever you're ready.
       title: WiiCompiled operation cancelled
+    recomp_unsupported_disc:
+      title: Unsupported game image
+      extra: WiiCompiled needs an original, unmodified Mario Kart Wii disc image from a supported region. Select a different game file and try again.
     recomp_download_timeout:
       title: WiiCompiled download timed out
       extra: Check your internet connection and try the download again.

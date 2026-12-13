@@ -41,10 +41,11 @@ public class OnboardingShellTests
         onboarding.SetGameFile("game.rvz").Returns(OperationResult.Ok());
         onboarding.ApplyDefaultNandChoiceAsync().Returns(OperationResult.Ok());
         OperationResult warning = OperationError.Fail("Link failed", MessageTranslation.Warning_RecompSteamOs);
+        OperationResult unsupported = OperationError.Fail("Wrong disc", MessageTranslation.Warning_RecompUnsupportedDisc);
         OperationResult other = OperationError.Fail("Another error");
         onboarding
             .FinishWiiCompiledAsync(Arg.Any<IProgress<RecompInstallProgress>>(), Arg.Any<CancellationToken>())
-            .Returns(warning, other);
+            .Returns(warning, unsupported, other);
         var download = Substitute.For<IRetroRewindBackgroundInstall>();
         download.State.Returns(BackgroundInstallState.Completed);
         var settings = Substitute.For<ISettingsManager>();
@@ -74,6 +75,9 @@ public class OnboardingShellTests
 
         page.FindControl<ActionButton>("StepRetryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(link.IsVisible);
+        Assert.Contains("unmodified Mario Kart Wii", error.Text);
+
+        page.FindControl<ActionButton>("StepRetryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Contains("Another error", error.Text);
     }
 

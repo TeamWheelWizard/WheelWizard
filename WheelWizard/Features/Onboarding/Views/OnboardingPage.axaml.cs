@@ -636,10 +636,12 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         cancellationToken.ThrowIfCancellationRequested();
         if (result.IsFailure)
         {
-            var steamOs = result.Error.MessageTranslation == MessageTranslation.Warning_RecompSteamOs;
-            var message = steamOs ? t("message_warning.recomp_steam_os.extra") : result.Error.Message;
+            var warning = result.Error.MessageTranslation;
+            var message = warning is MessageTranslation.Warning_RecompSteamOs or MessageTranslation.Warning_RecompUnsupportedDisc
+                ? MessageTranslationHelper.GetTranslationText(warning.Value).Item2
+                : result.Error.Message;
             ShowStepError($"{t("onboarding.wiicompiled_failed")} {message}", allowOwnDolphin: false);
-            SteamOsFlathubLink.IsVisible = steamOs;
+            SteamOsFlathubLink.IsVisible = warning == MessageTranslation.Warning_RecompSteamOs;
             return;
         }
 
