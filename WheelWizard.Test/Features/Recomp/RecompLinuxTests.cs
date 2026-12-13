@@ -19,6 +19,32 @@ namespace WheelWizard.Test.Features.Recomp;
 /// </summary>
 public class RecompLinuxTests
 {
+    [Theory]
+    [InlineData("SteamOS", "setup.AppImage", "install", "C", true)]
+    [InlineData("SteamOS 3.7", "setup.AppImage", "install", "C++", true)]
+    [InlineData("Ubuntu", "setup.AppImage", "install", "C", false)]
+    [InlineData("SteamOS", "wiicompiled-wrapper", "install", "C", false)]
+    [InlineData("SteamOS", "setup.AppImage", "launch-retro", "C", false)]
+    public void SteamOsLinkFailure_OnlySuggestsFlatpakForAppImageSetup(
+        string os,
+        string host,
+        string command,
+        string compiler,
+        bool expected
+    )
+    {
+        var line =
+            $"local-build.sh: error: The {compiler} compiler cannot link a test program. Install your distribution's development packages.";
+        Assert.Equal(expected, RecompProcessRunner.IsSteamOsLinkFailure(os, host, [command, "--progress-json"], line));
+    }
+
+    [Theory]
+    [InlineData("local-build.sh failed (exit 1). See diagnostics above.")]
+    [InlineData("ld.lld: error: undefined symbol")]
+    [InlineData("local-build.sh: error: The C compiler cannot compile a test program.")]
+    public void SteamOsLinkFailure_LeavesOtherBuildErrorsAlone(string diagnostic) =>
+        Assert.False(RecompProcessRunner.IsSteamOsLinkFailure("SteamOS", "setup.AppImage", ["install"], diagnostic));
+
     [Fact]
     public void Install_PassesTheGameAndRetroRewindTheWayTheAppImageExpects()
     {

@@ -45,6 +45,7 @@ public enum MessageTranslation
     Warning_DolphinToolSelected = 1012,
     Warning_RecompOperationCancelled = 2013,
     Warning_DiscordInviteNeedsWiiCompiled = 1014,
+    Warning_RecompSteamOs = 1015,
 
     #endregion
 
@@ -152,6 +153,10 @@ public static class MessageTranslationHelper
                 t("message_warning.recomp_operation_cancelled.title"),
                 t("message_warning.recomp_operation_cancelled.extra")
             ),
+            MessageTranslation.Warning_RecompSteamOs => (
+                t("message_warning.recomp_steam_os.title"),
+                t("message_warning.recomp_steam_os.extra")
+            ),
             MessageTranslation.Warning_DiscordInviteNeedsWiiCompiled => (
                 t("message_warning.discord_invite_needs_wiicompiled.title"),
                 t("message_warning.discord_invite_needs_wiicompiled.extra")
@@ -255,6 +260,8 @@ public static class MessageTranslationHelper
 
         if ((int)msg >= 2000)
             box.SetTag($"{(int)msg}");
+        if (msg == MessageTranslation.Warning_RecompSteamOs)
+            box.SetLink("https://flathub.org/apps/io.github.TeamWheelWizard.WheelWizard", t("message_warning.recomp_steam_os.link"));
 
         return box;
     }

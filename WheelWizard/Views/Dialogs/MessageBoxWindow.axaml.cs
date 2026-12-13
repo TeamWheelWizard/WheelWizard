@@ -55,9 +55,9 @@ public partial class MessageBoxWindow : ModalContent
         return this;
     }
 
-    public MessageBoxWindow SetLink(string url)
+    public MessageBoxWindow SetLink(string url, string? label = null)
     {
-        MessageLink.Text = url;
+        MessageLink.Text = label ?? url;
         MessageLink.Tag = url;
         MessageLink.IsVisible = true;
         return this;

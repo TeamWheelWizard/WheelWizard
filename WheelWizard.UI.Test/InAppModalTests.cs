@@ -9,6 +9,7 @@ using NSubstitute;
 using WheelWizard.CustomDistributions;
 using WheelWizard.CustomDistributions.Presentation;
 using WheelWizard.Shared;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Views.Components;
 using WheelWizard.Views.Dialogs;
 using WheelWizard.Views.Dialogs.Base;
@@ -289,6 +290,22 @@ public class InAppModalTests
         var titlePosition = title.TranslatePoint(default, colored)!.Value;
         var closePosition = close.TranslatePoint(default, colored)!.Value;
         Assert.True(titlePosition.X + title.Bounds.Width <= closePosition.X);
+    }
+
+    [AvaloniaFact]
+    public void SteamOsSetupWarning_LinksToWheelWizardOnFlathub()
+    {
+        using var owner = new ModalTestWindow();
+        owner.Show();
+        MessageTranslationHelper.ShowMessage(MessageTranslation.Warning_RecompSteamOs);
+        Layout(owner);
+
+        var modal = Assert.IsType<MessageBoxWindow>(owner.Modals.TopModal);
+        var link = modal.FindControl<ActionButton>("MessageLink")!;
+        Assert.True(link.IsVisible);
+        Assert.Equal("https://flathub.org/apps/io.github.TeamWheelWizard.WheelWizard", link.Tag);
+        Assert.Contains("Flathub", link.Text);
+        Assert.Contains("SteamOS", modal.FindControl<SelectableTextBlock>("MessageInformationBlock")!.Text);
     }
 
     [AvaloniaFact]

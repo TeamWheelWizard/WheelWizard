@@ -469,6 +469,10 @@ en:
       extra: The operation was stopped before it finished. You can start it again
         whenever you're ready.
       title: WiiCompiled operation cancelled
+    recomp_steam_os:
+      title: WiiCompiled needs build tools on SteamOS
+      extra: SteamOS is missing files needed to build WiiCompiled. Install the Wheel Wizard Flatpak from Flathub, then open it and run WiiCompiled setup again.
+      link: Open Wheel Wizard on Flathub
     unable_download_mod:
       extra: Files could not be found.
       title: Unable to download the mod

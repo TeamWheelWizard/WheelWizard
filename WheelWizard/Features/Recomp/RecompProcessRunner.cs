@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Recomp;
 
@@ -12,7 +13,7 @@ public interface IRecompProcessRunner
 {
     /// <summary>
     /// Runs a process to completion, forwarding every stdout line to <paramref name="onStandardOutputLine"/>.
-    /// Stderr is captured for diagnostics only, since the contract keeps it out of the NDJSON stream.
+    /// Stderr diagnostics stay separate from the NDJSON stream.
     /// <paramref name="arguments"/> are passed as separate values, never through a shell or a quoted string.
     /// </summary>
     Task<OperationResult<int>> RunAsync(
@@ -74,10 +75,13 @@ public sealed class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : I
                 if (eventArgs.Data is not null)
                     onStandardOutputLine?.Invoke(eventArgs.Data);
             };
+            var steamOsLinkFailure = false;
             process.ErrorDataReceived += (_, eventArgs) =>
             {
-                if (!string.IsNullOrWhiteSpace(eventArgs.Data))
-                    logger.LogDebug("Recomp setup stderr: {Line}", eventArgs.Data);
+                if (string.IsNullOrWhiteSpace(eventArgs.Data))
+                    return;
+                logger.LogDebug("Recomp setup stderr: {Line}", eventArgs.Data);
+                steamOsLinkFailure |= IsSteamOsLinkFailure(RuntimeInformation.OSDescription, fileName, arguments, eventArgs.Data);
             };
 
             if (!process.Start())
@@ -108,6 +112,9 @@ public sealed class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : I
                 return Ok(process.ExitCode);
             }
 
+            if (process.ExitCode != 0 && steamOsLinkFailure)
+                return Fail("WiiCompiled could not link a test program on SteamOS.", MessageTranslation.Warning_RecompSteamOs);
+
             return Ok(process.ExitCode);
         }
         catch (OperationCanceledException)
@@ -120,6 +127,15 @@ public sealed class RecompProcessRunner(ILogger<RecompProcessRunner> logger) : I
             return Fail(exception);
         }
     }
+
+    public static bool IsSteamOsLinkFailure(string osDescription, string fileName, IReadOnlyList<string> arguments, string diagnostic) =>
+        arguments is ["install", ..]
+        && fileName.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase)
+        && (osDescription == "SteamOS" || osDescription.StartsWith("SteamOS ", StringComparison.Ordinal))
+        && (
+            diagnostic.StartsWith("local-build.sh: error: The C compiler cannot link a test program.", StringComparison.Ordinal)
+            || diagnostic.StartsWith("local-build.sh: error: The C++ compiler cannot link a test program.", StringComparison.Ordinal)
+        );
 
     private static ProcessStartInfo CreateStartInfo(string fileName, IReadOnlyList<string> arguments, string? workingDirectory)
     {
