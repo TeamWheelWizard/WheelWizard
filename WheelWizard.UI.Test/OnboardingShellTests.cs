@@ -55,6 +55,7 @@ public class OnboardingShellTests
             download,
             Substitute.For<IManagedDolphinService>(),
             Substitute.For<IFilePickerService>(),
+            new MockFileSystem(),
             Substitute.For<IDiscImageService>(),
             Substitute.For<INavigationService>(),
             settings,
@@ -80,7 +81,7 @@ public class OnboardingShellTests
     public async Task FreshInstall_OpensOnboarding_WithTheRestOfTheAppOutOfReach()
     {
         var fileSystem = new MockFileSystem();
-        var directory = Path.Combine(Path.GetTempPath(), "wheelwizard-ui-onboarding");
+        var directory = fileSystem.Path.Combine(fileSystem.Path.GetTempPath(), "wheelwizard-ui-onboarding");
         fileSystem.Directory.CreateDirectory(directory);
         var location = Substitute.For<IApplicationDataLocation>();
         location.DirectoryPath.Returns(directory);
