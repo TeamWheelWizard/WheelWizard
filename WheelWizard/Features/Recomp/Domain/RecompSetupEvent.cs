@@ -16,10 +16,16 @@ public sealed record RecompSetupProgressEvent(string Stage, string Message, int 
 /// <summary>
 /// The terminal line of the stream, guaranteed exactly once on every exit path:
 /// <c>{"type":"result","success":true,"version":"...","installDir":"..."}</c> or
-/// <c>{"type":"result","success":false,"error":"..."}</c>
+/// <c>{"type":"result","success":false,"error":"..."}</c>, optionally with a stable <c>"code"</c>.
 /// </summary>
-public sealed record RecompSetupResultEvent(bool Success, string? Version, string? InstallDir, string? Error) : RecompSetupEvent
+public sealed record RecompSetupResultEvent(bool Success, string? Version, string? InstallDir, string? Error, string? Code = null)
+    : RecompSetupEvent
 {
+    /// <summary>The installed toolkit is missing or modified; only the release's setup repairs it.</summary>
+    public const string ToolkitIntegrityCode = "toolkit-integrity";
+
+    public bool NeedsReleaseSetup => !Success && Code == ToolkitIntegrityCode;
+
     public OperationError ToError()
     {
         if (string.IsNullOrWhiteSpace(Error))
