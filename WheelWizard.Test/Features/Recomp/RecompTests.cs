@@ -22,6 +22,9 @@ public class RecompTests
     [InlineData(
         "The disc is RMCP01 but its game data does not match the supported clean revision: main.dol has SHA-256 abc (expected def). Patched or otherwise modified game code cannot be installed safely."
     )]
+    [InlineData(
+        "main.dol sha256 mismatch: expected def, got abc. This disc revision does not match what this project's manifest is pinned to."
+    )]
     public void UnsupportedDisc_ShowsAWarning(string message)
     {
         var result = new RecompSetupResultEvent(false, null, null, message);
