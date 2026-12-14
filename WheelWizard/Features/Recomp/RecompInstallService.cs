@@ -433,17 +433,19 @@ public sealed class RecompInstallService : IRecompInstallService
                 progress,
                 payloadMode,
                 forceRetroRebuild,
-                () => ApplyReleaseAsync(release, payloadMode, progress, cancellationToken),
+                // The repair reports completion itself, once the recheck has confirmed the result.
+                () => ApplyReleaseAsync(release, payloadMode, progress, reportCompletion: false, cancellationToken),
                 cancellationToken
             );
 
-        return await ApplyReleaseAsync(release, payloadMode, progress, cancellationToken);
+        return await ApplyReleaseAsync(release, payloadMode, progress, reportCompletion: true, cancellationToken);
     }
 
     private async Task<OperationResult> ApplyReleaseAsync(
         RecompRelease release,
         RecompRetroWfcPayloadMode payloadMode,
         IProgress<RecompInstallProgress>? progress,
+        bool reportCompletion,
         CancellationToken cancellationToken
     )
     {
@@ -451,7 +453,7 @@ public sealed class RecompInstallService : IRecompInstallService
         if (setupResult.IsFailure)
             return setupResult.Error;
 
-        return await RunSilentInstallAsync(setupResult.Value, payloadMode, progress, cancellationToken);
+        return await RunSilentInstallAsync(setupResult.Value, payloadMode, progress, reportCompletion, cancellationToken);
     }
 
     public async Task<OperationResult> ReconcileForLaunchAsync(
@@ -627,6 +629,7 @@ public sealed class RecompInstallService : IRecompInstallService
         string setupFilePath,
         RecompRetroWfcPayloadMode payloadMode,
         IProgress<RecompInstallProgress>? progress,
+        bool reportCompletion,
         CancellationToken cancellationToken
     )
     {
@@ -656,7 +659,7 @@ public sealed class RecompInstallService : IRecompInstallService
             cancellationToken
         );
 
-        return FinishSetupRun(runResult, resultHolder, progress);
+        return FinishSetupRun(runResult, resultHolder, progress, reportCompletion);
     }
 
     /// <summary>

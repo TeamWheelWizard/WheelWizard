@@ -25,6 +25,24 @@ public class RecompToolkitRecoveryTests
     }
 
     [Fact]
+    public async Task Install_ReportsCompletionOnlyAfterTheRecheck()
+    {
+        var fixture = new Fixture(RecompSetupResultEvent.ToolkitIntegrityCode);
+        var reports = new List<RecompInstallProgress>();
+
+        var result = await fixture.Service.InstallAsync(new SynchronousProgress(reports.Add));
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+        Assert.Single(reports, report => report.Percent == 100);
+        Assert.Equal(100, reports[^1].Percent);
+    }
+
+    private sealed class SynchronousProgress(Action<RecompInstallProgress> report) : IProgress<RecompInstallProgress>
+    {
+        public void Report(RecompInstallProgress value) => report(value);
+    }
+
+    [Fact]
     public async Task Install_ReportsAFailedReleaseSetup_WithoutTryingAgain()
     {
         var fixture = new Fixture(RecompSetupResultEvent.ToolkitIntegrityCode, silentSucceeds: false);
