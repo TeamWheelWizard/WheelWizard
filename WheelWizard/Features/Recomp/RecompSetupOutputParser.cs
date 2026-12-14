@@ -53,7 +53,7 @@ public static class RecompSetupOutputParser
     private static RecompSetupResultEvent ParseResult(JsonElement root)
     {
         var success = root.TryGetProperty("success", out var successElement) && successElement.ValueKind == JsonValueKind.True;
-        return new(success, GetString(root, "version"), GetString(root, "installDir"), GetString(root, "error"));
+        return new(success, GetString(root, "version"), GetString(root, "installDir"), GetString(root, "error"), GetString(root, "code"));
     }
 
     private static RecompProductsEvent ParseProducts(JsonElement root)

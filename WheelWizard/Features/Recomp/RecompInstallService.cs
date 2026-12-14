@@ -417,19 +417,43 @@ public sealed class RecompInstallService : IRecompInstallService
         if (release is null)
         {
             if (hasInstalledHost && await InstalledHostCanRepairAsync(installedVersion, cancellationToken))
-                return await RepairWhatTheCheckDemandsAsync(progress, payloadMode, forceRetroRebuild, cancellationToken);
+                return await RepairWhatTheCheckDemandsAsync(
+                    progress,
+                    payloadMode,
+                    forceRetroRebuild,
+                    reapplyRelease: null,
+                    cancellationToken
+                );
 
             return Fail("Could not verify a current WiiCompiled setup release or installed repair host.");
         }
 
         if (hasInstalledHost && await InstalledHostCanRepairAsync(release.TagName, cancellationToken))
-            return await RepairWhatTheCheckDemandsAsync(progress, payloadMode, forceRetroRebuild, cancellationToken);
+            return await RepairWhatTheCheckDemandsAsync(
+                progress,
+                payloadMode,
+                forceRetroRebuild,
+                // The repair reports completion itself, once the recheck has confirmed the result.
+                () => ApplyReleaseAsync(release, payloadMode, progress, reportCompletion: false, cancellationToken),
+                cancellationToken
+            );
 
+        return await ApplyReleaseAsync(release, payloadMode, progress, reportCompletion: true, cancellationToken);
+    }
+
+    private async Task<OperationResult> ApplyReleaseAsync(
+        RecompRelease release,
+        RecompRetroWfcPayloadMode payloadMode,
+        IProgress<RecompInstallProgress>? progress,
+        bool reportCompletion,
+        CancellationToken cancellationToken
+    )
+    {
         var setupResult = await hosts.EnsureSetupDownloadedAsync(release, environment.CacheFolderPath, progress, cancellationToken);
         if (setupResult.IsFailure)
             return setupResult.Error;
 
-        return await RunSilentInstallAsync(setupResult.Value, payloadMode, progress, cancellationToken);
+        return await RunSilentInstallAsync(setupResult.Value, payloadMode, progress, reportCompletion, cancellationToken);
     }
 
     public async Task<OperationResult> ReconcileForLaunchAsync(
@@ -476,6 +500,7 @@ public sealed class RecompInstallService : IRecompInstallService
             payloadModeResult.Value,
             forceRetroRebuild: false,
             reportCompletion: false,
+            reapplyRelease: null,
             cancellationToken
         );
         if (repairResult.IsFailure)
@@ -604,6 +629,7 @@ public sealed class RecompInstallService : IRecompInstallService
         string setupFilePath,
         RecompRetroWfcPayloadMode payloadMode,
         IProgress<RecompInstallProgress>? progress,
+        bool reportCompletion,
         CancellationToken cancellationToken
     )
     {
@@ -633,7 +659,7 @@ public sealed class RecompInstallService : IRecompInstallService
             cancellationToken
         );
 
-        return FinishSetupRun(runResult, resultHolder, progress);
+        return FinishSetupRun(runResult, resultHolder, progress, reportCompletion);
     }
 
     /// <summary>
@@ -645,19 +671,33 @@ public sealed class RecompInstallService : IRecompInstallService
         IProgress<RecompInstallProgress>? progress,
         RecompRetroWfcPayloadMode payloadMode,
         bool forceRetroRebuild,
+        Func<Task<OperationResult>>? reapplyRelease,
         CancellationToken cancellationToken
-    ) => await RepairWhatTheCheckDemandsCoreAsync(progress, payloadMode, forceRetroRebuild, reportCompletion: true, cancellationToken);
+    ) =>
+        await RepairWhatTheCheckDemandsCoreAsync(
+            progress,
+            payloadMode,
+            forceRetroRebuild,
+            reportCompletion: true,
+            reapplyRelease,
+            cancellationToken
+        );
 
     /// <param name="forceRetroRebuild">
     /// Runs the repair even when the check reports every product current. The host decides for itself
     /// what that repair rebuilds; this exists so a payload choice that changed, which the check does
     /// not see, still reaches it.
     /// </param>
+    /// <param name="reapplyRelease">
+    /// Runs the release's own setup. The repair falls back to it once when the installed toolkit fails
+    /// its integrity check, which no repair can fix and would otherwise fail the same way every time.
+    /// </param>
     private async Task<OperationResult> RepairWhatTheCheckDemandsCoreAsync(
         IProgress<RecompInstallProgress>? progress,
         RecompRetroWfcPayloadMode payloadMode,
         bool forceRetroRebuild,
         bool reportCompletion,
+        Func<Task<OperationResult>>? reapplyRelease,
         CancellationToken cancellationToken
     )
     {
@@ -673,14 +713,16 @@ public sealed class RecompInstallService : IRecompInstallService
         }
 
         logger.LogInformation(
-            "Repairing WiiCompiled products (base: {BaseStatus}, retro: {RetroStatus}, compile required: {CompileRequired}, payload: {PayloadMode})",
+            "Repairing WiiCompiled products (base: {BaseStatus} {BaseDetail}, retro: {RetroStatus} {RetroDetail}, compile required: {CompileRequired}, payload: {PayloadMode})",
             checkResult.Value.Base.State,
+            checkResult.Value.Base.Detail,
             checkResult.Value.RetroRewind.State,
+            checkResult.Value.RetroRewind.Detail,
             checkResult.Value.Base.RequiresCompile || checkResult.Value.RetroRewind.RequiresCompile,
             payloadMode
         );
 
-        var repairResult = await RunTargetedRepairAsync(progress, payloadMode, cancellationToken);
+        var repairResult = await RunTargetedRepairAsync(progress, payloadMode, reapplyRelease, cancellationToken);
         if (repairResult.IsFailure)
             return repairResult;
 
@@ -700,6 +742,7 @@ public sealed class RecompInstallService : IRecompInstallService
     private async Task<OperationResult> RunTargetedRepairAsync(
         IProgress<RecompInstallProgress>? progress,
         RecompRetroWfcPayloadMode payloadMode,
+        Func<Task<OperationResult>>? reapplyRelease,
         CancellationToken cancellationToken
     )
     {
@@ -735,7 +778,17 @@ public sealed class RecompInstallService : IRecompInstallService
             _launchReconciled = false;
         }
 
-        return FinishSetupRun(runResult, resultHolder, progress, reportCompletion: false);
+        var result = FinishSetupRun(runResult, resultHolder, progress, reportCompletion: false);
+        if (result.IsFailure && reapplyRelease is not null && resultHolder.Value is { NeedsReleaseSetup: true } failure)
+        {
+            logger.LogWarning(
+                "Applying the WiiCompiled release again because the repair could not use the installed toolkit: {Error}",
+                failure.Error
+            );
+            return await reapplyRelease();
+        }
+
+        return result;
     }
 
     /// <summary>
