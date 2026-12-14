@@ -34,6 +34,15 @@ public sealed record RecompSetupResultEvent(bool Success, string? Version, strin
             || (
                 Error.StartsWith("This disc is '", StringComparison.Ordinal)
                 && Error.Contains("', which is not a supported Mario Kart Wii release (", StringComparison.Ordinal)
+            )
+            || (
+                Error.StartsWith("The disc is ", StringComparison.Ordinal)
+                && Error.Contains(" but its game data does not match the supported clean revision", StringComparison.Ordinal)
+            )
+            // Older Linux setups word the same rejection like this.
+            || (
+                Error.Contains(" sha256 mismatch: expected ", StringComparison.Ordinal)
+                && Error.Contains("This disc revision does not match what this project's manifest is pinned to.", StringComparison.Ordinal)
             );
 
         return unsupportedDisc ? Fail(Error, MessageTranslation.Warning_RecompUnsupportedDisc) : Fail(Error);

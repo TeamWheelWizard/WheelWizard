@@ -19,6 +19,12 @@ public class RecompTests
     [InlineData(
         "This disc is 'RMCEA2', which is not a supported Mario Kart Wii release (RMCP01, RMCE01). Only your own legally-owned copy of a supported game/region can be used."
     )]
+    [InlineData(
+        "The disc is RMCP01 but its game data does not match the supported clean revision: main.dol has SHA-256 abc (expected def). Patched or otherwise modified game code cannot be installed safely."
+    )]
+    [InlineData(
+        "main.dol sha256 mismatch: expected def, got abc. This disc revision does not match what this project's manifest is pinned to."
+    )]
     public void UnsupportedDisc_ShowsAWarning(string message)
     {
         var result = new RecompSetupResultEvent(false, null, null, message);
