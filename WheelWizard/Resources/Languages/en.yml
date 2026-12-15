@@ -847,7 +847,7 @@ en:
   report_privacy:
     accept: Accept
     decline: No thanks
-    extra: "Reports help us fix bugs. They include logs and details about your setup, like settings, mods and file paths. These can contain your computer's username, plus anything you type.\n\n• We only use reports to fix problems in our programs.\n• We will NEVER use them to train AI models.\n• We don't track you. Apart from a random ID for your install, reports carry nothing that follows you around.\n• Only our team and our host (Cloudflare) can see them. We never sell them.\n• Reports are deleted after about 30 days.\n\nTo see or delete a report, email rr.wheelwizard@gmail.com with its report ID."
+    extra: "Reports help us fix bugs. They include logs and details about your setup, like settings, mods and file paths. These can contain your computer's username, plus anything you type in the report box.\n\n• We only use reports to fix problems in our programs.\n• We will NEVER use them to train AI models.\n• We don't track you. Apart from a random ID for your install, reports carry nothing that follows you around.\n• Only our team and our host (Cloudflare) can see them. We never sell them.\n• Reports are deleted after about 30 days.\n\nTo see or delete a report, email rr.wheelwizard@gmail.com with its report ID."
     install_id: "Install ID: %{id}"
     policy: Privacy policy
     title: Before you send a report
