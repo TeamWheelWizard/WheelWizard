@@ -59,6 +59,14 @@ public partial class ProblemReportWindow : ModalContent
         SendButton.IsEnabled = !_sending && !string.IsNullOrWhiteSpace(DescriptionField.Text);
     }
 
+    // Edits made during the upload would be dropped, since the values were already sent.
+    private void SetInputsEnabled(bool enabled)
+    {
+        CategoryDropdown.IsEnabled = enabled;
+        DescriptionField.IsEnabled = enabled;
+        ContactField.IsEnabled = enabled;
+    }
+
     private async void SendButton_Click(object? sender, RoutedEventArgs e)
     {
         if (_send is null || _sending || string.IsNullOrWhiteSpace(DescriptionField.Text))
@@ -68,6 +76,7 @@ public partial class ProblemReportWindow : ModalContent
         // Closing mid-upload would still send the report but hide its ID, so the form stays until it is done.
         IsDismissible = false;
         CancelButton.IsEnabled = false;
+        SetInputsEnabled(false);
         ErrorText.IsVisible = false;
         SendButton.Text = t("problem_report.sending");
         UpdateState();
@@ -89,6 +98,7 @@ public partial class ProblemReportWindow : ModalContent
             _sending = false;
             IsDismissible = true;
             CancelButton.IsEnabled = true;
+            SetInputsEnabled(true);
             SendButton.Text = t("problem_report.send");
             UpdateState();
         }

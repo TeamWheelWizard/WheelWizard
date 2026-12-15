@@ -353,7 +353,18 @@ public sealed class CrashReportEnvironment(
             )
             .Append('\n');
 
-        var ratingFile = ReadRatingFile();
+        // A locked or vanished rating file must not hide the save checks below.
+        byte[]? ratingFile = null;
+        var ratingUnreadable = false;
+        try
+        {
+            ratingFile = ReadRatingFile();
+        }
+        catch (Exception)
+        {
+            ratingUnreadable = true;
+        }
+
         var found = false;
         foreach (var region in Enum.GetValues<MarioKartWiiEnums.Regions>().Where(r => r != MarioKartWiiEnums.Regions.None))
         {
@@ -402,7 +413,8 @@ public sealed class CrashReportEnvironment(
                 var profileId = BigEndianBinary.BufferToUint32(data, offset + 0x5C);
                 var rating = ratingFile is null ? null : ratings.ReadRatingFromFile(ratingFile, profileId);
                 text.Append(
-                        ratingFile is null ? ", no RRRating.pul"
+                        ratingUnreadable ? ", RRRating.pul unreadable"
+                        : ratingFile is null ? ", no RRRating.pul"
                         : rating is { } r ? $", RRRating.pul VR {r.vr} BR {r.br}"
                         : ", not in RRRating.pul"
                     )
