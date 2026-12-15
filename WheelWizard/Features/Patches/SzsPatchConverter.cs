@@ -66,11 +66,11 @@ public sealed class SzsPatchConverter(ISzsArchiveDecoder archiveDecoder) : ISzsP
         if (moddedU8Result.IsFailure)
             return moddedU8Result.Error;
 
-        var moddedU8 = moddedU8Result.Value;
+        var moddedFiles = BuildModdedMembers(moddedU8Result.Value);
         var baselineMembers = BuildBaselineMembers(baseline);
         var entries = new List<PatchConversionEntry>();
 
-        foreach (var (logicalPath, moddedEntry) in moddedU8.Files)
+        foreach (var (logicalPath, moddedEntry) in moddedFiles)
         {
             baselineMembers.TryGetValue(logicalPath, out var baselineMember);
 
@@ -100,7 +100,7 @@ public sealed class SzsPatchConverter(ISzsArchiveDecoder archiveDecoder) : ISzsP
 
         foreach (var logicalPath in baselineMembers.Keys)
         {
-            if (!moddedU8.Files.ContainsKey(logicalPath))
+            if (!moddedFiles.ContainsKey(logicalPath))
             {
                 var deletionPath = $"{logicalPath}.delete";
                 entries.Add(new(BuildTaggedPatchName(deletionPath, archiveTag), deletionPath, [], "Deleted archive member"));
@@ -136,11 +136,11 @@ public sealed class SzsPatchConverter(ISzsArchiveDecoder archiveDecoder) : ISzsP
         if (moddedU8Result.IsFailure)
             return 1;
 
-        var moddedU8 = moddedU8Result.Value;
+        var moddedFiles = BuildModdedMembers(moddedU8Result.Value);
         var baselineMembers = BuildBaselineMembers(baseline);
         var differences = 0;
 
-        foreach (var (logicalPath, moddedEntry) in moddedU8.Files)
+        foreach (var (logicalPath, moddedEntry) in moddedFiles)
         {
             baselineMembers.TryGetValue(logicalPath, out var baselineMember);
             if (baselineMember == null)
@@ -156,7 +156,7 @@ public sealed class SzsPatchConverter(ISzsArchiveDecoder archiveDecoder) : ISzsP
 
         foreach (var logicalPath in baselineMembers.Keys)
         {
-            if (!moddedU8.Files.ContainsKey(logicalPath))
+            if (!moddedFiles.ContainsKey(logicalPath))
                 differences++;
         }
 
@@ -180,11 +180,24 @@ public sealed class SzsPatchConverter(ISzsArchiveDecoder archiveDecoder) : ISzsP
 
             var hash = ReadJsonString(member[2]);
             if (!string.IsNullOrEmpty(logicalPath) && !string.IsNullOrEmpty(hash))
-                members[logicalPath] = new(size, hash);
+                members[NormalizeArchivePath(logicalPath)] = new(size, hash);
         }
 
         return members;
     }
+
+    // Stock archives keep their files under a "." folder, but repacked mods often don't. The game treats both
+    // the same, so compare without it; otherwise every member becomes both a replacement and a deletion.
+    private static Dictionary<string, byte[]> BuildModdedMembers(DecodedArchive archive)
+    {
+        var members = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var (logicalPath, bytes) in archive.Files)
+            members[NormalizeArchivePath(logicalPath)] = bytes;
+        return members;
+    }
+
+    private static string NormalizeArchivePath(string logicalPath) =>
+        string.Join('/', logicalPath.Split('/').Where(segment => segment.Length > 0 && segment != "."));
 
     private static string BuildTaggedPatchName(string logicalPath, string archiveTag)
     {
