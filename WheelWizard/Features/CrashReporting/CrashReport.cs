@@ -43,7 +43,8 @@ public sealed record CrashReport(
 public sealed record WiiCompiledRunSnapshot(
     IReadOnlySet<string> RunFolders,
     bool IsAvailable = true,
-    PatchStatus Patches = PatchStatus.Unknown
+    PatchStatus Patches = PatchStatus.Unknown,
+    string? PatchesFolder = null
 )
 {
     /// <summary>No run folders yet, e.g. before the first run ever.</summary>

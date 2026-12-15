@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Testably.Abstractions.Testing;
 using WheelWizard.ApplicationData;
 using WheelWizard.CrashReporting;
+using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.Recomp;
 
@@ -15,6 +16,7 @@ public class CrashReportCollectorTests
     private const string ConfigPath = "/wiicompiled/Config.toml";
     private const string CrashPulPath = "/dolphin/Wii/shared2/Pulsar/RetroRewind6/Crash.pul";
     private const string OsReportPath = "/dolphin/Wii/shared2/Pulsar/RetroRewind6/OSReport.txt";
+    private const string DolphinPatchesFolder = "/rr/RetroRewind6/Patches";
     private static readonly DateTimeOffset LaunchedAt = new(2026, 12, 12, 20, 0, 0, TimeSpan.Zero);
 
     [Fact]
@@ -116,6 +118,71 @@ public class CrashReportCollectorTests
         fixture.WriteRun("new", "{}", LaunchedAt);
 
         Assert.Equal(PatchStatus.Present, fixture.Collector.FindWiiCompiledCrash(before)?.Patches);
+    }
+
+    [Fact]
+    public void WiiCompiledCrash_ListsThePatchFilesByRelativePathAndSize()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/Patches/models");
+        fixture.Fs.File.WriteAllText("/Patches/models/kart.szs", "model");
+        fixture.Fs.File.WriteAllText("/Patches/1.Common.music.szs", "ab");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
+        fixture.WriteRun("new", "{}", LaunchedAt);
+
+        var list = fixture.Collector.FindWiiCompiledCrash(before)?.Files.Single(file => file.Name == "patches.txt");
+
+        Assert.NotNull(list);
+        Assert.Equal(
+            "2 file(s) in Patches when this report was made\n1.Common.music.szs\t2\nmodels/kart.szs\t5\n",
+            Encoding.UTF8.GetString(list.Content)
+        );
+    }
+
+    [Fact]
+    public void WiiCompiledCrash_WithEmptyPatches_HasNoPatchList()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/Patches/models");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
+        fixture.WriteRun("new", "{}", LaunchedAt);
+
+        Assert.DoesNotContain(fixture.Collector.FindWiiCompiledCrash(before)!.Files, file => file.Name == "patches.txt");
+    }
+
+    [Fact]
+    public void WiiCompiledCrash_PatchListSaysWhenItIsCut()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/Patches");
+        for (var i = 0; i <= CrashReportCollector.MaxListedPatchFiles; i++)
+            fixture.Fs.File.WriteAllText($"/Patches/{i:D5}.szs", "");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
+        fixture.WriteRun("new", "{}", LaunchedAt);
+
+        var list = Encoding.UTF8.GetString(
+            fixture.Collector.FindWiiCompiledCrash(before)!.Files.Single(file => file.Name == "patches.txt").Content
+        );
+
+        Assert.StartsWith(
+            $"{CrashReportCollector.MaxListedPatchFiles} file(s) in Patches when this report was made (not the full list",
+            list
+        );
+    }
+
+    [Fact]
+    public void DolphinCrash_ListsThePatchFiles()
+    {
+        var fixture = new Fixture();
+        fixture.Collector.TakeNewDolphinCrash();
+        fixture.Fs.Directory.CreateDirectory(DolphinPatchesFolder);
+        fixture.Fs.File.WriteAllText($"{DolphinPatchesFolder}/Award.szs", "podium");
+        fixture.Fs.File.WriteAllBytes(CrashPulPath, CrashPul(2));
+
+        var list = fixture.Collector.TakeNewDolphinCrash()?.Files.Single(file => file.Name == "patches.txt");
+
+        Assert.NotNull(list);
+        Assert.Equal("1 file(s) in Patches when this report was made\nAward.szs\t6\n", Encoding.UTF8.GetString(list.Content));
     }
 
     [Theory]
@@ -397,6 +464,7 @@ public class CrashReportCollectorTests
         private readonly IRecompPaths _recompPaths = Substitute.For<IRecompPaths>();
         private readonly IDolphinPaths _dolphinPaths = Substitute.For<IDolphinPaths>();
         private readonly IApplicationDataLocation _applicationData = Substitute.For<IApplicationDataLocation>();
+        private readonly ICustomDistributionPaths _distributionPaths = Substitute.For<ICustomDistributionPaths>();
 
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
         public CrashReportCollector Collector { get; }
@@ -410,11 +478,12 @@ public class CrashReportCollectorTests
             Fs.File.WriteAllText(ConfigPath, "[paths]\nretro_rewind_root = '/'");
             _dolphinPaths.WiiFolderPath.Returns("/dolphin/Wii");
             _applicationData.DirectoryPath.Returns("/whwz");
+            _distributionPaths.PatchesFolderPath.Returns(DolphinPatchesFolder);
             Collector = CollectorOver(Fs);
         }
 
         public CrashReportCollector CollectorOver(IFileSystem fileSystem) =>
-            new(fileSystem, _recompPaths, _dolphinPaths, _applicationData, NullLogger<CrashReportCollector>.Instance);
+            new(fileSystem, _recompPaths, _dolphinPaths, _distributionPaths, _applicationData, NullLogger<CrashReportCollector>.Instance);
 
         public string WriteRun(string name, string summary, DateTimeOffset writtenAt)
         {

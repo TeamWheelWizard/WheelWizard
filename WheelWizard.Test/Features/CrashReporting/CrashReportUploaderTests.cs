@@ -82,7 +82,11 @@ public class CrashReportUploaderTests
             "Retro Rewind crashed in Dolphin",
             null,
             null,
-            [new("Crash.pul", crashPul, IsBinary: true), new("OSReport.txt", Encoding.UTF8.GetBytes(noise.ToString()), IsBinary: false)]
+            [
+                new("Crash.pul", crashPul, IsBinary: true),
+                new("OSReport.txt", Encoding.UTF8.GetBytes(noise.ToString()), IsBinary: false),
+                new("patches.txt", "1 file(s) in Patches when this report was made\nAward.szs\t6\n"u8.ToArray(), IsBinary: false),
+            ]
         );
 
         var body = CreateUploader(new RecordingHandler(HttpStatusCode.Created, "")).BuildBody(report, Now);
@@ -94,6 +98,7 @@ public class CrashReportUploaderTests
         Assert.Equal(crashPul, files[0].GetProperty("content").GetBytesFromBase64());
         Assert.Equal("base64", files[0].GetProperty("encoding").GetString());
         Assert.EndsWith("THE END", files[1].GetProperty("content").GetString());
+        Assert.Equal("1 file(s) in Patches when this report was made\nAward.szs\t6\n", files[2].GetProperty("content").GetString());
     }
 
     private static CrashReport Report(CrashReportSource source, string reason) =>

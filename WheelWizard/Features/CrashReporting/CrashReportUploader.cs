@@ -99,8 +99,16 @@ public sealed partial class CrashReportUploader(
             var body = Gzip(Serialize(report, files, createdAt));
             if (body.Length <= MaxUploadBytes)
                 return body;
+            // The Patches list is small and only useful whole, so only the logs are shortened.
             files = files
-                .Select(file => file.IsBinary ? file : file with { Content = KeepEnd(file.Content, file.Content.Length / 2) })
+                .Select(file =>
+                    file.IsBinary || file.Name == CrashReportCollector.PatchListFileName
+                        ? file
+                        : file with
+                        {
+                            Content = KeepEnd(file.Content, file.Content.Length / 2),
+                        }
+                )
                 .ToList();
         }
 

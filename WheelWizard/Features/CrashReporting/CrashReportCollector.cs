@@ -8,6 +8,7 @@ using Tomlyn;
 using Tomlyn.Model;
 using WheelWizard.ApplicationData;
 using WheelWizard.ApplicationLifecycle.Logging;
+using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.Recomp;
 using WheelWizard.WiiManagement;
@@ -40,11 +41,14 @@ public sealed class CrashReportCollector(
     IFileSystem fileSystem,
     IRecompPaths recompPaths,
     IDolphinPaths dolphinPaths,
+    ICustomDistributionPaths distributionPaths,
     IApplicationDataLocation applicationData,
     ILogger<CrashReportCollector> logger
 ) : ICrashReportCollector
 {
     public const string CrashSummaryFileName = "crash_summary.json";
+    public const string PatchListFileName = "patches.txt";
+    public const int MaxListedPatchFiles = 4000;
     public const string StateFolderName = "crash-reports";
     public const string DolphinCrashStateFileName = "dolphin-last-crash.sha256";
     public const string NoDolphinCrashMarker = "none";
@@ -86,7 +90,12 @@ public sealed class CrashReportCollector(
             var resolved = fileSystem.Path.GetFullPath(root, directory);
             if (!fileSystem.Directory.Exists(resolved))
                 return runs;
-            return runs with { Patches = CheckPatches(fileSystem.Path.Combine(resolved, "Patches"), 0) };
+            // Keep the folder even if the check below fails, so the crash can still list what is readable.
+            runs = runs with
+            {
+                PatchesFolder = fileSystem.Path.Combine(resolved, "Patches"),
+            };
+            return runs with { Patches = CheckPatches(runs.PatchesFolder, 0) };
         }
         catch (Exception)
         {
@@ -200,6 +209,7 @@ public sealed class CrashReportCollector(
                 "console.log",
                 () => AddTail(files, fileSystem.Path.Combine(runFolder, "console.log"), "console.log", ConsoleLogTailBytes)
             );
+            AddOptional("the Patches file list", () => AddPatchList(files, before.PatchesFolder));
             AddOptional("Wheel Wizard's log", () => AddWheelWizardLog(files));
 
             return new(CrashReportSource.WiiCompiled, ToReason(category), category, details, runFolder, files, before.Patches);
@@ -266,6 +276,7 @@ public sealed class CrashReportCollector(
             var files = new List<CrashReportFile> { new("Crash.pul", crash, IsBinary: true) };
             // Pulsar only creates OSReport.txt once something was logged, so it is often missing.
             AddTail(files, fileSystem.Path.GetRrOsReportFilePath(nandFolder), "OSReport.txt", OsReportTailBytes);
+            AddOptional("the Patches file list", () => AddPatchList(files, distributionPaths.PatchesFolderPath));
             AddWheelWizardLog(files);
 
             var (osError, patches) = ReadPulsarCrash(crash);
@@ -369,6 +380,60 @@ public sealed class CrashReportCollector(
         {
             logger.LogWarning(exception, "Could not add {What} to the crash report", what);
         }
+    }
+
+    /// <summary>
+    /// Lists the files in Patches by path and size, so a crash can be matched to the game files a player replaced.
+    /// Paths are relative to Patches, so nothing about the player's own folders is sent.
+    /// </summary>
+    private void AddPatchList(List<CrashReportFile> files, string? folder)
+    {
+        if (string.IsNullOrEmpty(folder) || !fileSystem.Directory.Exists(folder))
+            return;
+
+        var entries = new List<(string Path, long Size)>();
+        var complete = ListPatchFiles(folder, folder, 0, entries);
+        if (entries.Count == 0 && complete)
+            return;
+
+        var text = new StringBuilder();
+        text.Append(entries.Count).Append(" file(s) in Patches when this report was made");
+        text.Append(complete ? "\n" : " (not the full list: a folder link, a very deep folder or too many files)\n");
+        foreach (var (path, size) in entries.OrderBy(entry => entry.Path, StringComparer.Ordinal))
+            text.Append(path).Append('\t').Append(size).Append('\n');
+        files.Add(new(PatchListFileName, Encoding.UTF8.GetBytes(text.ToString()), IsBinary: false));
+    }
+
+    /// <summary>Returns false when part of the folder was skipped, the same cases <see cref="CheckPatches"/> calls unknown.</summary>
+    private bool ListPatchFiles(string root, string folder, int depth, List<(string Path, long Size)> entries)
+    {
+        var complete = true;
+        try
+        {
+            foreach (var entry in fileSystem.Directory.EnumerateFileSystemEntries(folder))
+            {
+                var attributes = fileSystem.File.GetAttributes(entry);
+                if (attributes.HasFlag(FileAttributes.Directory))
+                {
+                    if (attributes.HasFlag(FileAttributes.ReparsePoint) || depth >= 32)
+                        complete = false;
+                    else
+                        complete &= ListPatchFiles(root, entry, depth + 1, entries);
+                    continue;
+                }
+
+                if (entries.Count >= MaxListedPatchFiles)
+                    return false;
+                var path = fileSystem.Path.GetRelativePath(root, entry).Replace('\\', '/');
+                entries.Add((path, fileSystem.FileInfo.New(entry).Length));
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Keep what was listed; one unreadable folder should not drop the whole list.
+            return false;
+        }
+        return complete;
     }
 
     private void AddWheelWizardLog(List<CrashReportFile> files)
