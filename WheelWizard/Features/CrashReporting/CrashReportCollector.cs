@@ -234,7 +234,6 @@ public sealed class CrashReportCollector(
         {
             logger.LogWarning(exception, "Could not read Wheel Wizard's log for a setup report");
         }
-        AddEnvironment(files, CrashReportSource.Setup);
 
         var details = error.Exception?.ToString();
         return new(CrashReportSource.Setup, "setup_failed", error.Message, details, WheelWizardLogsFolderPath, files);
