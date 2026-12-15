@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using WheelWizard.CrashReporting;
 using WheelWizard.Views.Components;
 using WheelWizard.Views.Dialogs.Base;
+using WheelWizard.Views.Shell;
 
 namespace WheelWizard.Views.Dialogs;
 
@@ -51,6 +52,9 @@ public partial class ProblemReportWindow : ModalContent
         _send = send;
         return this;
     }
+
+    private void PrivacyLink_OnClick(object? sender, RoutedEventArgs e) =>
+        ViewUtils.OpenLink(CrashReportUploader.PrivacyPolicyUrl.ToString());
 
     private void UpdateState()
     {

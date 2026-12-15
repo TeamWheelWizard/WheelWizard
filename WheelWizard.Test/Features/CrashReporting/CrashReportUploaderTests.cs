@@ -116,6 +116,38 @@ public class CrashReportUploaderTests
         Assert.Equal("kartfan", summary.GetProperty("contact").GetString());
     }
 
+    [Fact]
+    public void BuildBody_HidesTheHomeFolderInLogsAndDetails()
+    {
+        var log =
+            "saved C:\\Users\\Alice\\AppData\\x.json\nopened c:/users/alice/Games/rr.wbfs\nmixed C:\\Users/Alice/x\nother C:\\Users\\Alice-Smith\\x\n"
+            + "json \"C:\\\\Users\\\\Alice\\\\Desktop\"\nneighbour C:\\Users\\Alicia\\x\nhome C:\\Users\\Alice\n";
+        var report = new CrashReport(
+            CrashReportSource.Setup,
+            "setup_failed",
+            "Could not write C:\\Users\\Alice\\Downloads",
+            "at C:\\Users\\Alice\\setup.exe",
+            null,
+            [new("wheelwizard.log", Encoding.UTF8.GetBytes(log), IsBinary: false)]
+        );
+
+        var body = CreateUploader(new RecordingHandler(HttpStatusCode.Created, ""), "C:\\Users\\Alice").BuildBody(report, Now);
+
+        using var json = JsonDocument.Parse(Gunzip(body!));
+        Assert.Equal("at ~\\setup.exe", json.RootElement.GetProperty("summary").GetProperty("details").GetString());
+        Assert.Equal("Could not write ~\\Downloads", json.RootElement.GetProperty("summary").GetProperty("category").GetString());
+        Assert.Equal(
+            "saved ~\\AppData\\x.json\nopened ~/Games/rr.wbfs\nmixed ~/x\nother C:\\Users\\Alice-Smith\\x\njson \"~\\\\Desktop\"\nneighbour C:\\Users\\Alicia\\x\nhome ~\n",
+            json.RootElement.GetProperty("files")[0].GetProperty("content").GetString()
+        );
+    }
+
+    [Theory]
+    [InlineData("/home/alice/.local/share/CT-MKWII/log.txt", "~/.local/share/CT-MKWII/log.txt")]
+    [InlineData("/home/alicia/x and /HOME/ALICE/x", "/home/alicia/x and /HOME/ALICE/x")]
+    public void HideHome_OnLinuxMatchesTheExactFolderOnly(string text, string expected) =>
+        Assert.Equal(expected, CrashReportUploader.HideHome(text, "/home/alice/", windows: false));
+
     private static CrashReport Report(CrashReportSource source, string reason) =>
         new(
             source,
@@ -126,7 +158,7 @@ public class CrashReportUploaderTests
             [new("console.log", "booting\ncrashed"u8.ToArray(), IsBinary: false)]
         );
 
-    private static CrashReportUploader CreateUploader(HttpMessageHandler handler)
+    private static CrashReportUploader CreateUploader(HttpMessageHandler handler, string home = "")
     {
         var clients = Substitute.For<IHttpClientFactory>();
         clients.CreateClient(CrashReportUploader.HttpClientName).Returns(_ => new HttpClient(handler, disposeHandler: false));
@@ -144,6 +176,7 @@ public class CrashReportUploaderTests
         );
         var environment = Substitute.For<IRuntimeEnvironment>();
         environment.IsWindows.Returns(true);
+        environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile).Returns(home);
         var time = Substitute.For<TimeProvider>();
         time.GetUtcNow().Returns(Now);
         return new(clients, branding, environment, time, NullLogger<CrashReportUploader>.Instance);

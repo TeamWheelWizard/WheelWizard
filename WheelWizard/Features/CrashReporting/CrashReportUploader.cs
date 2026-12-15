@@ -33,6 +33,7 @@ public sealed partial class CrashReportUploader(
     /// else to collect people's logs.
     /// </summary>
     public static readonly Uri Endpoint = new("https://rr-crash-intake.wheelwizard.workers.dev/v1/reports");
+    public static readonly Uri PrivacyPolicyUrl = new("https://rr-crash-intake.wheelwizard.workers.dev/privacy");
 
     /// <summary>The intake refuses more than 256 KiB; stay a little under it.</summary>
     public const int MaxUploadBytes = 250 * 1024;
@@ -93,7 +94,12 @@ public sealed partial class CrashReportUploader(
     /// </summary>
     public byte[]? BuildBody(CrashReport report, DateTimeOffset createdAt)
     {
-        var files = report.Files;
+        // Scrubbed before any shortening: a cut in the middle of the home folder would leave the account name unmatched.
+        var files = report
+            .Files.Select(file =>
+                file.IsBinary ? file : file with { Content = Encoding.UTF8.GetBytes(Clean(Encoding.UTF8.GetString(file.Content))) }
+            )
+            .ToList();
         for (var pass = 0; pass <= MaxShrinkPasses; pass++)
         {
             var body = Gzip(Serialize(report, files, createdAt));
@@ -115,6 +121,9 @@ public sealed partial class CrashReportUploader(
         return null;
     }
 
+    private string Clean(string text) =>
+        HideHome(text, environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), environment.IsWindows);
+
     private byte[] Serialize(CrashReport report, IReadOnlyList<CrashReportFile> files, DateTimeOffset createdAt)
     {
         using var stream = new MemoryStream();
@@ -128,11 +137,12 @@ public sealed partial class CrashReportUploader(
             json.WriteString("os", $"{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}");
             json.WriteStartObject("summary");
             json.WriteString("reason", report.Reason);
-            json.WriteString("category", report.Category);
+            // Setup failures put the installer's error message here, which can name a path.
+            json.WriteString("category", Clean(report.Category));
             if (report.Patches != PatchStatus.Unknown)
                 json.WriteString("patches", report.Patches.ToString().ToLowerInvariant());
             if (report.Details is not null)
-                json.WriteString("details", report.Details);
+                json.WriteString("details", Clean(report.Details));
             if (report.Contact is not null)
                 json.WriteString("contact", report.Contact);
             json.WriteEndObject();
@@ -154,6 +164,23 @@ public sealed partial class CrashReportUploader(
         }
 
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Replaces the home folder with <c>~</c> everywhere in a log, since it usually carries the account name, often a
+    /// real name. On Windows both slash styles and JSON-escaped paths are caught, in any letter case.
+    /// </summary>
+    public static string HideHome(string text, string home, bool windows)
+    {
+        home = home.TrimEnd('/', '\\');
+        if (home.Length < 2)
+            return text;
+        // On Windows any separator may sit between the parts: C:\Users\Alice, C:/Users/Alice, C:\\Users\\Alice or a mix.
+        var parts = windows ? home.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape) : [Regex.Escape(home)];
+        // With home C:\Users\Al, C:\Users\Alice or C:\Users\Al-Smith is someone else's folder and stays as it is.
+        var pattern = string.Join(@"[\\/]+", parts) + @"(?![\w-])";
+        var options = RegexOptions.CultureInvariant | (windows ? RegexOptions.IgnoreCase : RegexOptions.None);
+        return Regex.Replace(text, pattern, "~", options);
     }
 
     private static byte[] Gzip(byte[] data)
