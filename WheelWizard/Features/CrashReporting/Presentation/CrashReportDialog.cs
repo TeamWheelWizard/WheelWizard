@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Microsoft.Extensions.Logging;
 using WheelWizard.Recomp;
+using WheelWizard.Settings;
 using WheelWizard.Shared.Desktop.Storage;
 using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Views.Components;
@@ -13,6 +14,8 @@ namespace WheelWizard.CrashReporting.Presentation;
 
 public sealed class CrashReportDialog(
     ICrashReportUploader uploader,
+    ICrashReportCollector collector,
+    ISettingsManager settings,
     IFilePickerService filePicker,
     IFileSystem fileSystem,
     ILogger<CrashReportDialog> logger
@@ -22,6 +25,9 @@ public sealed class CrashReportDialog(
         $"https://github.com/{RecompReleaseResolver.RepositoryOwner}/{RecompReleaseResolver.RepositoryName}/issues/new";
 
     private static readonly TimeSpan ClipboardTimeout = TimeSpan.FromSeconds(3);
+
+    /// <summary>Raise this when the privacy notice changes, so everyone is asked again.</summary>
+    public const int PrivacyNoticeVersion = 1;
 
     public Task ShowCrashAsync(CrashReport report)
     {
@@ -55,6 +61,8 @@ public sealed class CrashReportDialog(
             "ArrowUp",
             async button =>
             {
+                if (!await EnsurePrivacyAcceptedAsync())
+                    return;
                 if (
                     report.Source is CrashReportSource.WiiCompiled or CrashReportSource.Dolphin
                     && report.Patches is PatchStatus.Present or PatchStatus.Indexed
@@ -114,6 +122,57 @@ public sealed class CrashReportDialog(
                 }
             }
         );
+    }
+
+    public async Task ShowProblemReportAsync()
+    {
+        // Asked before the form, so nobody writes a report they then cannot send.
+        if (!await EnsurePrivacyAcceptedAsync())
+            return;
+
+        string? reportId = null;
+        var copied = false;
+        var form = new ProblemReportWindow();
+        form.OnSend(
+            async (category, description, contact) =>
+            {
+                var report = await Task.Run(() => collector.CollectProblem(category, description, contact));
+                var result = await uploader.UploadAsync(report);
+                if (result.IsFailure)
+                    return result.Error.Message;
+                reportId = result.Value;
+                // While the form is still open: it is what reaches the clipboard.
+                copied = await TryCopyAsync(form, reportId);
+                return null;
+            }
+        );
+        await form.ShowDialog();
+        if (reportId is null)
+            return;
+
+        var thanks = new MessageBoxWindow()
+            .SetMessageType(MessageBoxWindow.MessageType.Message)
+            .SetTitleText(t("problem_report.sent_title"))
+            .SetInfoText(t("problem_report.sent_extra"));
+        thanks.SetFooterText(t(copied ? "problem_report.sent_id" : "problem_report.sent_id_not_copied", new { id = reportId }));
+        await thanks.ShowDialog();
+    }
+
+    /// <summary>Every upload needs the privacy notice accepted once; declining sends nothing.</summary>
+    private async Task<bool> EnsurePrivacyAcceptedAsync()
+    {
+        if (settings.Get<int>(settings.REPORT_PRIVACY_ACCEPTED) >= PrivacyNoticeVersion)
+            return true;
+
+        var accepted = await new YesNoWindow()
+            .SetMainText(t("report_privacy.title"))
+            .SetExtraText(t("report_privacy.extra"))
+            .SetButtonText(t("report_privacy.accept"), t("report_privacy.decline"))
+            .SetButtonTones(ActionButtonTone.Brand, ActionButtonTone.Secondary)
+            .AwaitAnswer();
+        if (accepted)
+            settings.Set(settings.REPORT_PRIVACY_ACCEPTED, PrivacyNoticeVersion);
+        return accepted;
     }
 
     private async Task<string?> UploadAsync(MessageBoxWindow box, CrashReport report)

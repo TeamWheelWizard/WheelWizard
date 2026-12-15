@@ -51,6 +51,7 @@ en:
     refresh: Refresh
     rename: Rename
     report: Report
+    report_problem: Report a problem
     retry: Retry
     revert: Revert
     save: Save
@@ -659,6 +660,28 @@ en:
     mii_selector: Mii Selector
     mod_browser: Mod Browser
     mod_details: Mod Details
+  problem_report:
+    category: What is it about?
+    category_friends: Friends
+    category_launching: Launching the game
+    category_miis: Miis
+    category_mods: Mods
+    category_other: Something else
+    category_vr: VR or BR
+    contact: Discord name (optional)
+    contact_placeholder: Only if you're okay with us messaging you
+    counter: "%{length} / %{max}"
+    data_notice: Logs and info about your setup may be sent with your report.
+    description: What happened?
+    description_placeholder: What did you see, what did you expect, and what were you doing?
+    intro: Something not working right? Tell us what happened and we'll look into it.
+    send: Send
+    sending: Sending...
+    sent_extra: We read every report, but we can't reply here. Fixes come with Wheel Wizard updates.
+    sent_id: "Report ID: %{id} (copied)"
+    sent_id_not_copied: "Report ID: %{id}"
+    sent_title: Thanks, your report was sent!
+    title: Report a problem
   progress:
     applying_converted_mod: Applying converted mod
     combining_files: Combining files
@@ -821,6 +844,11 @@ en:
     japan: Japan
     south_korea: South Korea
     taiwan: Taiwan
+  report_privacy:
+    accept: Accept
+    decline: No thanks
+    extra: "Reports include logs and details about your setup, like your settings and where your files are, so we can fix bugs.\n\n• We only use them to debug problems in our programs.\n• We will NEVER use them to train AI models.\n• We will NOT use them to track down or identify anyone.\n• Only our developers can see them, and we never sell or share them.\n• They are deleted automatically after 30 days."
+    title: Before you send a report
   section:
     general: General
     graphics: Graphics

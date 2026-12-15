@@ -221,6 +221,7 @@ public class SettingsManager : ISettingsManager, IDisposable
         // While set, the Dolphin location and user folder are derived from the data folder on every start.
         DOLPHIN_MANAGED = RegisterWhWz("DolphinManaged", false);
         ONBOARDING_COMPLETED = RegisterWhWz("OnboardingCompleted", false);
+        REPORT_PRIVACY_ACCEPTED = RegisterWhWz("ReportPrivacyAccepted", 0);
         // The onboarding saves paths as it goes; while it is unfinished those are its own, not an earlier setup.
         ONBOARDING_STARTED = RegisterWhWz("OnboardingStarted", false);
         FORCE_WIIMOTE = RegisterWhWz("ForceWiimote", false);
@@ -338,6 +339,7 @@ public class SettingsManager : ISettingsManager, IDisposable
     public Setting<string> GAME_LOCATION { get; }
     public Setting<bool> DOLPHIN_MANAGED { get; }
     public Setting<bool> ONBOARDING_COMPLETED { get; }
+    public Setting<int> REPORT_PRIVACY_ACCEPTED { get; }
     public Setting<bool> ONBOARDING_STARTED { get; }
     public Setting<bool> FORCE_WIIMOTE { get; }
     public Setting<bool> LAUNCH_WITH_DOLPHIN { get; }

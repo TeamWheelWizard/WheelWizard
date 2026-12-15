@@ -12,11 +12,14 @@ using WheelWizard.Dolphin.Paths;
 using WheelWizard.DolphinInstaller;
 using WheelWizard.Models.Mods;
 using WheelWizard.Mods;
+using WheelWizard.Recomp;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
 using WheelWizard.Shared;
 using WheelWizard.Shared.Binary;
 using WheelWizard.Shared.Platform;
+using WheelWizard.WiiManagement;
+using WheelWizard.WiiManagement.GameLicense;
 using WheelWizard.WiiManagement.MiiManagement;
 using WheelWizard.WiiManagement.MiiManagement.Domain.Mii;
 
@@ -87,10 +90,78 @@ public class CrashReportEnvironmentTests
 
         Assert.Contains("Mii database: checksum ok\n", text);
         Assert.Contains("save RMCP: checksum ok\n", text);
-        Assert.Contains("  license 1: Mii found\n", text);
-        Assert.Contains("  license 2: Mii NOT found (Mii block not found)\n", text);
+        Assert.Contains("  license 1: Mii found, save VR 0 BR 0, no RRRating.pul\n", text);
+        Assert.Contains("  license 2: Mii NOT found (Mii block not found), save VR 0 BR 0, no RRRating.pul\n", text);
         Assert.Contains("  license 3: empty\n", text);
-        Assert.Contains("  license 4: no Mii set\n", text);
+        Assert.Contains("  license 4: no Mii set, save VR 0 BR 0, no RRRating.pul\n", text);
+    }
+
+    [Fact]
+    public void Licenses_CompareTheSaveVrWithTheRatingFileInTheGameNand()
+    {
+        var fixture = new Fixture();
+        var save = Rksys((0, 0), (1, 0));
+        BigEndianBinary.WriteUInt16BigEndian(save, 8 + 0xB0, 123);
+        BigEndianBinary.WriteUInt32BigEndian(save, 8 + 0x5C, 0x1234);
+        BigEndianBinary.WriteUInt32BigEndian(save, 8 + 0x8CC0 + 0x5C, 0x5678);
+        BigEndianBinary.WriteUInt32BigEndian(save, 0x27FFC, Crc.ComputeCrc32(save, 0, 0x27FFC));
+        fixture.Fs.Directory.CreateDirectory($"{SaveFolder}/RMCP");
+        fixture.Fs.File.WriteAllBytes($"{SaveFolder}/RMCP/rksys.dat", save);
+        fixture.Fs.Directory.CreateDirectory("/game-nand/shared2/Pulsar/RRRating");
+        fixture.Fs.File.WriteAllBytes("/game-nand/shared2/Pulsar/RRRating/RRRating.pul", RatingFile((0x1234, 9870, 5000)));
+
+        var text = fixture.Describe();
+
+        Assert.Contains("  license 1: no Mii set, save VR 123 BR 0, RRRating.pul VR 9870 BR 5000\n", text);
+        Assert.Contains("  license 2: no Mii set, save VR 0 BR 0, not in RRRating.pul\n", text);
+    }
+
+    [Fact]
+    public void Storage_SaysWhereTheGameReadsAndWhetherDolphinsCopyMatches()
+    {
+        var fixture = new Fixture();
+        fixture.GameNand.Current.Returns(new GameNand("/game-nand", GameNandKind.WiiCompiledPrivate));
+        foreach (var nand in new[] { "/game-nand", "/dolphin/Wii" })
+        {
+            fixture.Fs.Directory.CreateDirectory($"{nand}/shared2/menu/FaceLib");
+            fixture.Fs.Directory.CreateDirectory($"{nand}/shared2/Pulsar/RRRating");
+            fixture.Fs.File.WriteAllText($"{nand}/shared2/menu/FaceLib/RFL_DB.dat", "miis");
+        }
+        fixture.Fs.File.WriteAllText("/game-nand/shared2/Pulsar/RRRating/RRRating.pul", "new");
+        fixture.Fs.File.WriteAllText("/dolphin/Wii/shared2/Pulsar/RRRating/RRRating.pul", "old");
+
+        var text = fixture.Describe();
+
+        Assert.Contains("[storage]\ngame NAND: WiiCompiled's private NAND\n", text);
+        Assert.Matches("Mii database: sha256 [0-9a-f]{16}, Dolphin's NAND same\n", text);
+        Assert.Matches("RRRating.pul: sha256 [0-9a-f]{16}, Dolphin's NAND differs\n", text);
+        Assert.Contains("RRFriend.pul: missing, Dolphin's NAND has none\n", text);
+    }
+
+    [Fact]
+    public void Paths_WithForwardSlashesOnWindows_AreSentWithoutTheHomeFolder()
+    {
+        var fixture = new Fixture(windows: true);
+        fixture.GameNand.Current.Returns(new GameNand("c:/users/alice/Wii", GameNandKind.Dolphin));
+
+        var text = fixture.Describe();
+
+        Assert.Contains("game NAND: ~/Wii\n", text);
+        Assert.DoesNotContain("alice", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Paths_AreSentWithoutTheHomeFolder()
+    {
+        var fixture = new Fixture();
+        fixture.GameNand.Current.Returns(new GameNand("/home/test/.local/share/WiiCompiled/NAND", GameNandKind.WiiCompiledPrivate));
+
+        var text = fixture.Describe();
+
+        Assert.Contains("[paths]\nmode: dolphin\nWheel Wizard data: /whwz\nRetro Rewind: /rr/RetroRewind6\n", text);
+        Assert.Contains("game NAND: ~/.local/share/WiiCompiled/NAND\n", text);
+        Assert.Contains("Dolphin NAND: /dolphin/Wii\n", text);
+        Assert.DoesNotContain("/home/test", text);
     }
 
     [Fact]
@@ -207,8 +278,24 @@ public class CrashReportEnvironmentTests
         return data;
     }
 
+    private static byte[] RatingFile(params (uint ProfileId, uint Vr, uint Br)[] entries)
+    {
+        var data = new byte[8 + 12 * 100];
+        BigEndianBinary.WriteUInt32BigEndian(data, 0, 0x52525254);
+        BigEndianBinary.WriteUInt16BigEndian(data, 4, 2);
+        BigEndianBinary.WriteUInt16BigEndian(data, 6, 100);
+        for (var i = 0; i < entries.Length; i++)
+        {
+            BigEndianBinary.WriteUInt32BigEndian(data, 8 + i * 12, entries[i].ProfileId);
+            BigEndianBinary.WriteUInt32BigEndian(data, 8 + i * 12 + 4, entries[i].Vr);
+            BigEndianBinary.WriteUInt32BigEndian(data, 8 + i * 12 + 8, entries[i].Br);
+        }
+        return data;
+    }
+
     private sealed class Fixture
     {
+        public IGameNandLocator GameNand { get; } = Substitute.For<IGameNandLocator>();
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
         public IDiscImageService Discs { get; } = Substitute.For<IDiscImageService>();
         public IMiiDbService Miis { get; } = Substitute.For<IMiiDbService>();
@@ -217,7 +304,7 @@ public class CrashReportEnvironmentTests
         public ObservableCollection<Mod> Mods { get; } = [];
         public CrashReportEnvironment Environment { get; }
 
-        public Fixture()
+        public Fixture(bool windows = false)
         {
             Fs.Directory.CreateDirectory(RrFolder);
             var applicationData = Substitute.For<IApplicationDataLocation>();
@@ -234,14 +321,17 @@ public class CrashReportEnvironmentTests
             Repository.HasValidChecksum().Returns((bool?)null);
             ModManager.Mods.Returns(Mods);
             var runtime = Substitute.For<IRuntimeEnvironment>();
-            runtime.IsLinux.Returns(true);
-            runtime.GetFolderPath(System.Environment.SpecialFolder.UserProfile).Returns("/home/test");
+            runtime.IsLinux.Returns(!windows);
+            runtime.IsWindows.Returns(windows);
+            runtime.GetFolderPath(System.Environment.SpecialFolder.UserProfile).Returns(windows ? @"C:\Users\Alice" : "/home/test");
             var dolphinPaths = Substitute.For<IDolphinPaths>();
             dolphinPaths.ExecutablePath.Returns("/usr/bin/dolphin-emu");
             dolphinPaths.ConfigFolderPath.Returns("/dolphin-user/Config");
             dolphinPaths.Layout.Returns(new DolphinPathLayout(Fs.Path, runtime, false, "/usr/bin/dolphin-emu", "/dolphin-user"));
             var versions = Substitute.For<IDolphinVersionService>();
             versions.CheckConfiguredDolphin().Returns((DolphinVersionStatus.Supported, "2606a"));
+            dolphinPaths.WiiFolderPath.Returns("/dolphin/Wii");
+            GameNand.Current.Returns(new GameNand("/game-nand", GameNandKind.Dolphin));
             Environment = new(
                 Fs,
                 applicationData,
@@ -253,6 +343,10 @@ public class CrashReportEnvironmentTests
                 ModManager,
                 dolphinPaths,
                 versions,
+                GameNand,
+                new RrRatingReader(),
+                Substitute.For<IRecompPaths>(),
+                runtime,
                 NullLogger<CrashReportEnvironment>.Instance
             );
         }

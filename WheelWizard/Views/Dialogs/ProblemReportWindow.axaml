@@ -1,0 +1,51 @@
+<dialogBase:ModalContent xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                   mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+                   xmlns:components="clr-namespace:WheelWizard.Views.Components"
+                   xmlns:loc="clr-namespace:WheelWizard.Localization"
+                   x:Class="WheelWizard.Views.Dialogs.ProblemReportWindow"
+                   xmlns:dialogBase="clr-namespace:WheelWizard.Views.Dialogs.Base">
+    <Grid RowDefinitions="Auto,*,Auto" Width="440">
+        <components:ModalHeading>
+            <TextBlock Classes="TitleText" Text="{loc:T problem_report.title}"
+                       HorizontalAlignment="Left" TextWrapping="Wrap"
+                       Foreground="{StaticResource FormFieldLabelColor}" FontSize="18" />
+        </components:ModalHeading>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,10" Spacing="6">
+                <TextBlock Classes="BodyText" FontSize="14" TextWrapping="Wrap" Margin="0,4,0,6"
+                           Text="{loc:T problem_report.intro}" />
+
+                <components:FormFieldLabel Text="{loc:T problem_report.category}" />
+                <components:Dropdown x:Name="CategoryDropdown" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+
+                <components:FormFieldLabel Text="{loc:T problem_report.description}" />
+                <components:InputField x:Name="DescriptionField" Variant="Bordered"
+                                       AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" MaxHeight="180"
+                                       VerticalContentAlignment="Top"
+                                       Placeholder="{loc:T problem_report.description_placeholder}" />
+                <TextBlock x:Name="CounterText" Classes="BodyText" FontSize="12" Opacity="0.6"
+                           HorizontalAlignment="Right" />
+
+                <components:FormFieldLabel Text="{loc:T problem_report.contact}" />
+                <components:InputField x:Name="ContactField" Variant="Bordered"
+                                       Placeholder="{loc:T problem_report.contact_placeholder}" />
+
+                <TextBlock Classes="BodyText" FontSize="12" Opacity="0.75" TextWrapping="Wrap" Margin="0,10,0,0"
+                           Text="{loc:T problem_report.data_notice}" />
+                <TextBlock x:Name="ErrorText" FontSize="13" TextWrapping="Wrap" IsVisible="False"
+                           Foreground="{StaticResource Danger400}" Margin="0,4,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+        <UniformGrid Grid.Row="2" Columns="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,5,0,0">
+            <components:ActionButton x:Name="CancelButton" Text="{loc:T action.cancel}"
+                                     IconData="{StaticResource XMark}"
+                                     Click="CancelButton_Click" Margin="0,0,5,0" Tone="Secondary" />
+            <components:ActionButton x:Name="SendButton" Text="{loc:T problem_report.send}"
+                                     IconData="{StaticResource ArrowUp}" IsEnabled="False"
+                                     Click="SendButton_Click" Margin="5,0,0,0" Tone="Brand" />
+        </UniformGrid>
+    </Grid>
+</dialogBase:ModalContent>

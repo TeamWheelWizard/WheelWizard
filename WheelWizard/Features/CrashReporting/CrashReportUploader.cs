@@ -133,6 +133,8 @@ public sealed partial class CrashReportUploader(
                 json.WriteString("patches", report.Patches.ToString().ToLowerInvariant());
             if (report.Details is not null)
                 json.WriteString("details", report.Details);
+            if (report.Contact is not null)
+                json.WriteString("contact", report.Contact);
             json.WriteEndObject();
             json.WriteStartArray("files");
             foreach (var file in files)
@@ -173,6 +175,7 @@ public sealed partial class CrashReportUploader(
         {
             CrashReportSource.WiiCompiled => "wiicompiled",
             CrashReportSource.Dolphin => "dolphin",
+            CrashReportSource.Problem => "problem",
             _ => "setup",
         };
 

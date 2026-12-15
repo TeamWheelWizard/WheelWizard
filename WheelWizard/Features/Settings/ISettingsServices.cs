@@ -42,6 +42,9 @@ public interface ISettingsProperties
     Setting<string> GAME_LOCATION { get; }
     Setting<bool> DOLPHIN_MANAGED { get; }
     Setting<bool> ONBOARDING_COMPLETED { get; }
+
+    /// <summary>The version of the report privacy notice the user accepted; 0 when they never did.</summary>
+    Setting<int> REPORT_PRIVACY_ACCEPTED { get; }
     Setting<bool> ONBOARDING_STARTED { get; }
     Setting<bool> FORCE_WIIMOTE { get; }
     Setting<bool> LAUNCH_WITH_DOLPHIN { get; }

@@ -10,6 +10,7 @@ using WheelWizard.Shared.Binary;
 using WheelWizard.Shared.Platform;
 using WheelWizard.Shared.Polling;
 using WheelWizard.Shared.Processes;
+using WheelWizard.WiiManagement;
 using WheelWizard.WiiManagement.FriendCodes;
 using WheelWizard.WiiManagement.GameLicense;
 using WheelWizard.WiiManagement.MiiManagement;
@@ -866,7 +867,8 @@ public class FriendListTests
         environment.IsLinux.Returns(linux);
         var dolphinPaths = Substitute.For<IDolphinPaths>();
         dolphinPaths.ExecutablePath.Returns(executable);
-        dolphinPaths.WiiFolderPath.Returns("/nand");
+        var gameNand = Substitute.For<IGameNandLocator>();
+        gameNand.Current.Returns(new GameNand("/nand", GameNandKind.Dolphin));
         var processes = Substitute.For<IProcessLauncher>();
         processes.GetProcessIds(Arg.Any<string>()).Returns([]);
         if (unixProcesses == null)
@@ -889,6 +891,7 @@ public class FriendListTests
             settings,
             saveRegions,
             dolphinPaths,
+            gameNand,
             paths,
             Substitute.For<IRoomPresence>(),
             processes,

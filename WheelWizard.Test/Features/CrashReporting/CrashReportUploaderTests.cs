@@ -101,6 +101,21 @@ public class CrashReportUploaderTests
         Assert.Equal("1 file(s) in Patches when this report was made\nAward.szs\t6\n", files[2].GetProperty("content").GetString());
     }
 
+    [Fact]
+    public void BuildBody_ProblemReportCarriesTheUsersWordsAndContact()
+    {
+        var report = new CrashReport(CrashReportSource.Problem, "vr_br", "vr_br", "VR is wrong", null, [], Contact: "kartfan");
+
+        var body = CreateUploader(new RecordingHandler(HttpStatusCode.Created, "")).BuildBody(report, Now);
+
+        using var json = JsonDocument.Parse(Gunzip(body!));
+        Assert.Equal("problem", json.RootElement.GetProperty("source").GetString());
+        var summary = json.RootElement.GetProperty("summary");
+        Assert.Equal("vr_br", summary.GetProperty("reason").GetString());
+        Assert.Equal("VR is wrong", summary.GetProperty("details").GetString());
+        Assert.Equal("kartfan", summary.GetProperty("contact").GetString());
+    }
+
     private static CrashReport Report(CrashReportSource source, string reason) =>
         new(
             source,

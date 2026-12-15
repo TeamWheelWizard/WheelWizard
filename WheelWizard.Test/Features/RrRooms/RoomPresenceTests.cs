@@ -7,6 +7,7 @@ using WheelWizard.Settings;
 using WheelWizard.Shared.Platform;
 using WheelWizard.Shared.Polling;
 using WheelWizard.Shared.Processes;
+using WheelWizard.WiiManagement;
 using WheelWizard.WiiManagement.GameLicense;
 using WheelWizard.WiiManagement.GameLicense.Domain;
 using WheelWizard.WiiManagement.MiiManagement;
@@ -40,6 +41,7 @@ public class RoomPresenceTests
             Substitute.For<ISettingsManager>(),
             Substitute.For<ISaveRegionService>(),
             Substitute.For<IDolphinPaths>(),
+            Substitute.For<IGameNandLocator>(),
             Substitute.For<ICustomDistributionPaths>(),
             presence,
             Substitute.For<IProcessLauncher>(),
