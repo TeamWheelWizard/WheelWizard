@@ -187,7 +187,7 @@ public sealed class RecompInstallService : IRecompInstallService
             return IsGameFileConfigured() ? WheelWizardStatus.OutOfDate : WheelWizardStatus.ConfigNotFinished;
 
         var installedVersion = IsCurrentInstallState(state) ? state!.SetupVersion : null;
-        var latestRelease = await TryGetLatestReleaseAsync(cancellationToken);
+        var latestRelease = await hosts.TryGetLatestReleaseAsync(cancellationToken);
         var setupUpgradeRequired =
             RecompVersion.TryParse(installedVersion, out var installed)
             && latestRelease is not null
@@ -399,7 +399,7 @@ public sealed class RecompInstallService : IRecompInstallService
         var state = ReadInstalledState();
         var installedVersion = string.IsNullOrWhiteSpace(state?.SetupVersion) ? null : state.SetupVersion;
         var hasInstalledHost = fileSystem.File.Exists(environment.InstalledSetupFilePath);
-        var release = await TryGetLatestReleaseAsync(cancellationToken);
+        var lookup = await hosts.GetLatestReleaseAsync(cancellationToken);
 
         // Decided up front, before any download or build, so the user is asked while nothing has started
         // yet rather than after a multi-minute build has already failed on the payload.
@@ -414,7 +414,7 @@ public sealed class RecompInstallService : IRecompInstallService
 
         // A repair is deliberately independent of GitHub: once a setup host has been installed,
         // it owns the installed toolkit/workspace and can bring changed compile inputs current offline.
-        if (release is null)
+        if (lookup.IsFailure)
         {
             if (hasInstalledHost && await InstalledHostCanRepairAsync(installedVersion, cancellationToken))
                 return await RepairWhatTheCheckDemandsAsync(
@@ -425,9 +425,10 @@ public sealed class RecompInstallService : IRecompInstallService
                     cancellationToken
                 );
 
-            return Fail("Could not verify a current WiiCompiled setup release or installed repair host.");
+            return lookup.Error;
         }
 
+        var release = lookup.Value;
         if (hasInstalledHost && await InstalledHostCanRepairAsync(release.TagName, cancellationToken))
             return await RepairWhatTheCheckDemandsAsync(
                 progress,
@@ -855,9 +856,6 @@ public sealed class RecompInstallService : IRecompInstallService
             Report(progress, t("progress.recomp_finished"), 100);
         return Ok();
     }
-
-    private Task<RecompRelease?> TryGetLatestReleaseAsync(CancellationToken cancellationToken) =>
-        hosts.TryGetLatestReleaseAsync(cancellationToken);
 
     private RecompInstallState? ReadInstalledState()
     {

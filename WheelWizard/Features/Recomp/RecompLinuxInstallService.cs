@@ -271,10 +271,11 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
         var ignoreRecompRelease = IsBundledRecomp(environment.InstalledSetupFilePath);
 
         // Avoid fetching the GitHub release if we don't want it
-        var release = ignoreRecompRelease ? null : await hosts.TryGetLatestReleaseAsync(cancellationToken);
+        var lookup = ignoreRecompRelease ? null : await hosts.GetLatestReleaseAsync(cancellationToken);
+        var latest = lookup is { IsSuccess: true } ? lookup.Value : null;
 
         // The installed host repairs on its own, offline included, as long as no newer release exists.
-        if (await InstalledHostIsCurrentAsync(state, release, cancellationToken))
+        if (await InstalledHostIsCurrentAsync(state, latest, cancellationToken))
             return await RepairWhatTheCheckDemandsAsync(
                 progress,
                 payloadMode,
@@ -284,12 +285,13 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
             );
 
         // Return early in case we have to use the bundled recomp
-        if (ignoreRecompRelease)
+        if (lookup is null)
             return await RunFullInstallAsync(environment.InstalledSetupFilePath, null, payloadMode, progress, cancellationToken);
 
-        if (release is null)
-            return Fail("Could not verify a current WiiCompiled setup release or installed repair host.");
+        if (lookup.IsFailure)
+            return lookup.Error;
 
+        var release = lookup.Value;
         var setupResult = await hosts.EnsureSetupDownloadedAsync(release, environment.CacheFolderPath, progress, cancellationToken);
         if (setupResult.IsFailure)
             return setupResult.Error;

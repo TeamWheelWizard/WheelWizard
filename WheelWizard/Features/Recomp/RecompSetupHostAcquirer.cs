@@ -1,5 +1,7 @@
 using System.IO.Abstractions;
+using System.Net;
 using Microsoft.Extensions.Logging;
+using Refit;
 using WheelWizard.GitHub;
 using WheelWizard.Recomp.Domain;
 
@@ -25,6 +27,12 @@ public sealed class RecompSetupHostAcquirer(
 
     public async Task<RecompRelease?> TryGetLatestReleaseAsync(CancellationToken cancellationToken)
     {
+        var result = await GetLatestReleaseAsync(cancellationToken);
+        return result.IsSuccess ? result.Value : null;
+    }
+
+    public async Task<OperationResult<RecompRelease>> GetLatestReleaseAsync(CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         var releasesResult = await gitHubService.GetReleasesAsync(
@@ -35,10 +43,25 @@ public sealed class RecompSetupHostAcquirer(
         if (releasesResult.IsFailure)
         {
             logger.LogWarning("Could not retrieve the recomp releases: {Message}", releasesResult.Error.Message);
-            return null;
+            if (releasesResult.Error.Exception is ApiException api && IsRateLimited(api))
+                return Fail("GitHub's request limit prevented Wheel Wizard from checking for WiiCompiled updates. Please try again later.");
+        }
+        else if (RecompReleaseResolver.FindLatest(releasesResult.Value) is { } release)
+        {
+            return release;
         }
 
-        return RecompReleaseResolver.FindLatest(releasesResult.Value);
+        return Fail("Could not verify a current WiiCompiled setup release or installed repair host.");
+    }
+
+    private static bool IsRateLimited(ApiException error)
+    {
+        if (error.StatusCode != HttpStatusCode.Forbidden)
+            return error.StatusCode == HttpStatusCode.TooManyRequests;
+
+        return (error.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining) && remaining.Contains("0"))
+            || error.ReasonPhrase?.Contains("rate limit", StringComparison.OrdinalIgnoreCase) == true
+            || error.Content?.Contains("rate limit", StringComparison.OrdinalIgnoreCase) == true;
     }
 
     /// <summary>
