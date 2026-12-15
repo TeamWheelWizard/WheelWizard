@@ -190,7 +190,7 @@ public class OnboardingServiceTests
     }
 
     [Fact]
-    public void AWiiCompiledWhoseDataChoiceWasMade_IsNotAskedAgain_NorSwitchedToPrivate()
+    public async Task AWiiCompiledWhoseDataChoiceWasMade_IsNotAskedAgain_NorSwitchedToPrivate()
     {
         var fixture = new Fixture();
         var install = Substitute.For<IRecompInstallService>();
@@ -202,14 +202,14 @@ public class OnboardingServiceTests
         fixture.Services.GetService(typeof(IRecompDolphinDataService)).Returns(data);
 
         Assert.False(fixture.Service.HasDolphinNandToOffer);
-        Assert.True(fixture.Service.ApplyDefaultNandChoiceAsync().Result.IsSuccess);
+        Assert.True((await fixture.Service.ApplyDefaultNandChoiceAsync()).IsSuccess);
         data.DidNotReceive().SetSharingEnabled(Arg.Any<bool>());
         data.DidNotReceive().SetCopyEnabled(Arg.Any<bool>());
 
         // A first install without any choice yet starts private.
         data.HasNandChoice.Returns(false);
         data.SourceNandFolderPath.Returns((string?)null);
-        Assert.True(fixture.Service.ApplyDefaultNandChoiceAsync().Result.IsSuccess);
+        Assert.True((await fixture.Service.ApplyDefaultNandChoiceAsync()).IsSuccess);
         data.Received(1).SetSharingEnabled(false);
         data.Received(1).SetCopyEnabled(false);
     }

@@ -1,6 +1,4 @@
 using System.Text;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using WheelWizard.GameBanana;
 using WheelWizard.GameBanana.Domain;
 using WheelWizard.Mods.ViewModels;
@@ -107,13 +105,9 @@ public class ModPreviewRetryTests
         Assert.Empty(fixture.Media.ReceivedCalls());
     }
 
-    private static byte[] ImageBytes()
-    {
-        using var image = new Image<Rgba32>(2, 3);
-        using var stream = new MemoryStream();
-        image.SaveAsPng(stream);
-        return stream.ToArray();
-    }
+    // A transparent 2x3 PNG.
+    private static byte[] ImageBytes() =>
+        Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAC0lEQVR4nGNgwAkAABsAAco8Sg0AAAAASUVORK5CYII=");
 
     private static GameBananaModDetails Details() =>
         new()
