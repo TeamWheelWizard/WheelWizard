@@ -54,7 +54,8 @@ public sealed class RetroRewindLaunchService(
                 return preflightResult.Error;
 
             // Pulsar writes Crash.pul and returns to the menu, so the next launch is when a crash can be offered.
-            if (crashReports.TakeNewDolphinCrash() is { } crash)
+            // Off the UI thread: describing the setup hashes files and asks Dolphin for its version.
+            if (await Task.Run(crashReports.TakeNewDolphinCrash) is { } crash)
                 await prompts.OfferCrashReportAsync(crash);
 
             dolphin.KillDolphin();

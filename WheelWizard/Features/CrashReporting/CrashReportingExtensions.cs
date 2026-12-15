@@ -19,6 +19,7 @@ public static class CrashReportingExtensions
             // The endpoint is fixed; following a redirect would send the logs somewhere else.
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 
+        services.AddSingleton<ICrashReportEnvironment, CrashReportEnvironment>();
         services.AddSingleton<ICrashReportCollector, CrashReportCollector>();
         services.AddSingleton<ICrashReportUploader, CrashReportUploader>();
         return services;

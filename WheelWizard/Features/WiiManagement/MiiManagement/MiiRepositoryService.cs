@@ -48,6 +48,9 @@ public interface IMiiRepositoryService
     /// </summary>
     bool Exists();
 
+    /// <summary>Whether the Mii database's checksum matches its contents; <see langword="null"/> when there is no full database.</summary>
+    bool? HasValidChecksum();
+
     /// <summary>
     /// Forcefully creates a new database file.
     /// </summary>
@@ -247,6 +250,15 @@ public class MiiRepositoryServiceService(
         }
 
         return !updated ? Fail("Mii not found.", MessageTranslation.Error_UpdateMiiDb_MiiNotFound) : SaveAllBlocks(allBlocks, databasePath);
+    }
+
+    public bool? HasValidChecksum()
+    {
+        var db = ReadDatabase(ResolveMiiDbFilePath());
+        if (db.Length < CrcOffset + 2)
+            return null;
+        var stored = (ushort)((db[CrcOffset] << 8) | db[CrcOffset + 1]);
+        return stored == Crc.ComputeCrc16Ccitt(db, 0, CrcOffset);
     }
 
     private byte[] ReadDatabase(string databasePath)
