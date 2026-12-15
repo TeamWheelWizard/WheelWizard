@@ -31,6 +31,9 @@ public interface ICrashReportEnvironment
     /// </summary>
     /// <param name="retroRewindFolder">The RetroRewind6 folder the game ran from, when it differs from Wheel Wizard's.</param>
     string Describe(CrashReportSource source, string? retroRewindFolder = null);
+
+    /// <summary>The random id every report from this install carries; shown to the user so they can ask for a copy.</summary>
+    string InstallId();
 }
 
 public sealed class CrashReportEnvironment(
@@ -115,7 +118,7 @@ public sealed class CrashReportEnvironment(
     }
 
     /// <summary>A random id kept for this install, so several reports from one player can be told apart from many players.</summary>
-    private string InstallId()
+    public string InstallId()
     {
         var folder = fileSystem.Path.Combine(applicationData.DirectoryPath, CrashReportCollector.StateFolderName);
         var path = fileSystem.Path.Combine(folder, InstallIdFileName);

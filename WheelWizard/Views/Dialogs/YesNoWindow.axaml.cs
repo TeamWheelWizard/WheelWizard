@@ -3,6 +3,7 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using WheelWizard.Views.Components;
 using WheelWizard.Views.Dialogs.Base;
+using WheelWizard.Views.Shell;
 
 namespace WheelWizard.Views.Dialogs;
 
@@ -38,6 +39,16 @@ public partial class YesNoWindow : ModalContent
         ExtraTextBlock.Text = extraText;
         return this;
     }
+
+    public YesNoWindow SetLink(string url, string label)
+    {
+        LinkButton.Text = label;
+        LinkButton.Tag = url;
+        LinkButton.IsVisible = true;
+        return this;
+    }
+
+    private void LinkButton_OnClick(object? sender, RoutedEventArgs e) => ViewUtils.OpenLink((string)LinkButton.Tag!);
 
     public YesNoWindow SetButtonText(string yesText, string noText)
     {

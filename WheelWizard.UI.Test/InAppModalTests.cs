@@ -89,6 +89,8 @@ public class InAppModalTests
         var report = new CrashReport(CrashReportSource.WiiCompiled, "test", "Test crash", null, null, []);
         uploader.UploadAsync(report).Returns(OperationResult.Ok("RR-XXXXX-XXXXX"));
         var settings = Substitute.For<ISettingsManager>();
+        // Accepting the first notice is not enough once it changed.
+        settings.Get<int>(Arg.Any<Setting<int>>()).Returns(1);
         _ = CreateReportDialog(uploader, settings).ShowCrashAsync(report);
         Layout(owner);
         var box = Assert.IsType<MessageBoxWindow>(owner.Modals.TopModal);
@@ -97,6 +99,8 @@ public class InAppModalTests
         Click(owner, upload);
         var notice = Assert.IsType<YesNoWindow>(owner.Modals.TopModal);
         Assert.Contains("train AI", notice.FindControl<SelectableTextBlock>("ExtraTextBlock")!.Text);
+        Assert.Contains("rr.wheelwizard@gmail.com", notice.FindControl<SelectableTextBlock>("ExtraTextBlock")!.Text);
+        Assert.True(notice.FindControl<ActionButton>("LinkButton")!.IsVisible);
         Click(owner, notice.FindControl<ActionButton>("NoButton")!);
         await uploader.DidNotReceive().UploadAsync(Arg.Any<CrashReport>());
         settings.DidNotReceive().Set(Arg.Any<Setting<int>>(), Arg.Any<int>(), Arg.Any<bool>());
@@ -105,6 +109,7 @@ public class InAppModalTests
         Click(owner, Assert.IsType<YesNoWindow>(owner.Modals.TopModal).FindControl<ActionButton>("YesButton")!);
         settings.Received(1).Set(Arg.Any<Setting<int>>(), CrashReportDialog.PrivacyNoticeVersion, Arg.Any<bool>());
         await uploader.Received(1).UploadAsync(report);
+        Assert.Contains("0123456789abcdef0123456789abcdef", box.FindControl<SelectableTextBlock>("MessageFooterBlock")!.Text);
     }
 
     [AvaloniaFact]
@@ -154,6 +159,7 @@ public class InAppModalTests
         await WaitFor(owner, () => owner.Modals.TopModal is MessageBoxWindow);
         var thanks = (MessageBoxWindow)owner.Modals.TopModal!;
         Assert.Contains("RR-ABCDE-12345", thanks.FindControl<SelectableTextBlock>("MessageFooterBlock")!.Text);
+        Assert.Contains("0123456789abcdef0123456789abcdef", thanks.FindControl<SelectableTextBlock>("MessageFooterBlock")!.Text);
         Click(owner, thanks.FindControl<ActionButton>("CancelButton")!);
         await shown.WaitAsync(TimeSpan.FromSeconds(2));
         await uploader.Received(2).UploadAsync(report);
@@ -167,11 +173,19 @@ public class InAppModalTests
         new(
             uploader,
             collector ?? Substitute.For<ICrashReportCollector>(),
+            InstallIdOf("0123456789abcdef0123456789abcdef"),
             settings,
             Substitute.For<IFilePickerService>(),
             new MockFileSystem(),
             NullLogger<CrashReportDialog>.Instance
         );
+
+    private static ICrashReportEnvironment InstallIdOf(string id)
+    {
+        var environment = Substitute.For<ICrashReportEnvironment>();
+        environment.InstallId().Returns(id);
+        return environment;
+    }
 
     private static ISettingsManager AcceptedPrivacy()
     {

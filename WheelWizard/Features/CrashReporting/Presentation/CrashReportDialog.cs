@@ -15,6 +15,7 @@ namespace WheelWizard.CrashReporting.Presentation;
 public sealed class CrashReportDialog(
     ICrashReportUploader uploader,
     ICrashReportCollector collector,
+    ICrashReportEnvironment environment,
     ISettingsManager settings,
     IFilePickerService filePicker,
     IFileSystem fileSystem,
@@ -27,7 +28,7 @@ public sealed class CrashReportDialog(
     private static readonly TimeSpan ClipboardTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>Raise this when the privacy notice changes, so everyone is asked again.</summary>
-    public const int PrivacyNoticeVersion = 1;
+    public const int PrivacyNoticeVersion = 2;
 
     public Task ShowCrashAsync(CrashReport report)
     {
@@ -85,7 +86,11 @@ public sealed class CrashReportDialog(
                 button.Text = t("text.crash_report_uploaded");
                 button.IsEnabled = false;
                 var copied = await TryCopyAsync(box, reportId);
-                box.SetFooterText(t(copied ? "text.crash_report_id" : "text.crash_report_id_not_copied", new { id = reportId }));
+                box.SetFooterText(
+                    t(copied ? "text.crash_report_id" : "text.crash_report_id_not_copied", new { id = reportId })
+                        // Setup reports carry no environment, so no install id to match against.
+                        + (report.Source == CrashReportSource.Setup ? "" : InstallIdLine())
+                );
             },
             ActionButtonTone.Brand
         );
@@ -154,7 +159,9 @@ public sealed class CrashReportDialog(
             .SetMessageType(MessageBoxWindow.MessageType.Message)
             .SetTitleText(t("problem_report.sent_title"))
             .SetInfoText(t("problem_report.sent_extra"));
-        thanks.SetFooterText(t(copied ? "problem_report.sent_id" : "problem_report.sent_id_not_copied", new { id = reportId }));
+        thanks.SetFooterText(
+            t(copied ? "problem_report.sent_id" : "problem_report.sent_id_not_copied", new { id = reportId }) + InstallIdLine()
+        );
         await thanks.ShowDialog();
     }
 
@@ -167,12 +174,27 @@ public sealed class CrashReportDialog(
         var accepted = await new YesNoWindow()
             .SetMainText(t("report_privacy.title"))
             .SetExtraText(t("report_privacy.extra"))
+            .SetLink(CrashReportUploader.PrivacyPolicyUrl.ToString(), t("report_privacy.policy"))
             .SetButtonText(t("report_privacy.accept"), t("report_privacy.decline"))
             .SetButtonTones(ActionButtonTone.Brand, ActionButtonTone.Secondary)
             .AwaitAnswer();
         if (accepted)
             settings.Set(settings.REPORT_PRIVACY_ACCEPTED, PrivacyNoticeVersion);
         return accepted;
+    }
+
+    /// <summary>Asking for a copy of a report needs this id too, since report IDs are sometimes posted in public.</summary>
+    private string InstallIdLine()
+    {
+        try
+        {
+            return "\n" + t("report_privacy.install_id", new { id = environment.InstallId() });
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not read the install id");
+            return "";
+        }
     }
 
     private async Task<string?> UploadAsync(MessageBoxWindow box, CrashReport report)
