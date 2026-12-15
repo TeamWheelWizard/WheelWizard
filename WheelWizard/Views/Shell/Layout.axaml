@@ -259,6 +259,11 @@
                                 <PathIcon Data="{StaticResource GithubIcon}" Width="16" Height="16" />
                             </MenuItem.Icon>
                         </MenuItem>
+                        <MenuItem Header="{loc:T action.report_problem}" Click="ReportProblem_Click" MinWidth="120">
+                            <MenuItem.Icon>
+                                <PathIcon Data="{StaticResource WarningTip}" Width="16" Height="16" />
+                            </MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem x:Name="CollapsedSupportMenuItem" IsVisible="False"
                                   Header="{loc:T action.link.support}" Click="Support_Click">
                             <MenuItem.Icon>

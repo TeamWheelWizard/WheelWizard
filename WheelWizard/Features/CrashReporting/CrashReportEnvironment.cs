@@ -11,8 +11,11 @@ using WheelWizard.Dolphin.Paths;
 using WheelWizard.DolphinInstaller;
 using WheelWizard.Models.Enums;
 using WheelWizard.Mods;
+using WheelWizard.Recomp;
 using WheelWizard.Settings;
 using WheelWizard.Shared.Binary;
+using WheelWizard.Shared.Platform;
+using WheelWizard.WiiManagement;
 using WheelWizard.WiiManagement.GameLicense;
 using WheelWizard.WiiManagement.MiiManagement;
 
@@ -22,7 +25,8 @@ public interface ICrashReportEnvironment
 {
     /// <summary>
     /// A plain-text overview of the setup a crash happened on: install id, Retro Rewind files, game file, licenses,
-    /// mods and, for Dolphin, its version and settings. Never names the player, their Miis, friend codes or folders.
+    /// mods and, for Dolphin, its version and settings. Never names the player, their Miis or friend codes; folder paths
+    /// are sent with the home folder replaced by <c>~</c>, so the account name stays out.
     /// A part that cannot be read says so instead of failing the report.
     /// </summary>
     /// <param name="retroRewindFolder">The RetroRewind6 folder the game ran from, when it differs from Wheel Wizard's.</param>
@@ -40,6 +44,10 @@ public sealed class CrashReportEnvironment(
     IModManager mods,
     IDolphinPaths dolphinPaths,
     IDolphinVersionService dolphinVersions,
+    IGameNandLocator gameNand,
+    IRrRatingReader ratings,
+    IRecompPaths recompPaths,
+    IRuntimeEnvironment runtime,
     ILogger<CrashReportEnvironment> logger
 ) : ICrashReportEnvironment
 {
@@ -73,15 +81,18 @@ public sealed class CrashReportEnvironment(
     {
         var text = new StringBuilder();
         Section(text, "install", section => section.Append("id: ").Append(InstallId()).Append('\n'));
+        Section(text, "paths", section => DescribePaths(section, retroRewindFolder ?? distributionPaths.RetroRewindFolderPath));
         Section(
             text,
             "retro rewind",
             section => DescribeRetroRewind(section, source, retroRewindFolder ?? distributionPaths.RetroRewindFolderPath)
         );
         Section(text, "game file", DescribeGameFile);
+        Section(text, "storage", DescribeStorage);
         Section(text, "licenses", DescribeLicenses);
         Section(text, "mods", DescribeMods);
-        if (source == CrashReportSource.Dolphin)
+        // A problem report is about the setup in use, which is Dolphin unless WiiCompiled mode is on.
+        if (source == CrashReportSource.Dolphin || source == CrashReportSource.Problem && !settings.IsRecompModeActive())
             Section(text, "dolphin", DescribeDolphin);
         return text.ToString();
     }
@@ -115,6 +126,56 @@ public sealed class CrashReportEnvironment(
         fileSystem.Directory.CreateDirectory(folder);
         fileSystem.File.WriteAllText(path, id);
         return id;
+    }
+
+    /// <summary>Where everything lives, so a mixup between copies or installs shows at a glance.</summary>
+    private void DescribePaths(StringBuilder text, string retroRewindFolder)
+    {
+        text.Append("mode: ").Append(settings.IsRecompModeActive() ? "wiicompiled" : "dolphin").Append('\n');
+        AppendPath(text, "Wheel Wizard data", () => applicationData.DirectoryPath);
+        AppendPath(text, "Retro Rewind", () => retroRewindFolder);
+        AppendPath(text, "saves", () => distributionPaths.SaveFolderPath);
+        AppendPath(text, "game file", () => settings.Get<string>(settings.GAME_LOCATION));
+        AppendPath(text, "game NAND", () => gameNand.Current.FolderPath);
+        AppendPath(text, "Dolphin", () => dolphinPaths.ExecutablePath);
+        AppendPath(text, "Dolphin user folder", () => dolphinPaths.UserFolderPath);
+        AppendPath(text, "Dolphin NAND", () => dolphinPaths.WiiFolderPath);
+        if (settings.IsRecompModeActive())
+            AppendPath(text, "WiiCompiled config", () => recompPaths.ConfigFilePath);
+    }
+
+    private void AppendPath(StringBuilder text, string name, Func<string?> read)
+    {
+        text.Append(name).Append(": ");
+        try
+        {
+            var path = read();
+            text.Append(string.IsNullOrWhiteSpace(path) ? "not set" : Clean(WithoutHome(path), 260));
+        }
+        catch (Exception exception)
+        {
+            text.Append("could not be read: ").Append(exception.GetType().Name);
+        }
+        text.Append('\n');
+    }
+
+    /// <summary>The home folder usually carries the account name, often a real name, so it becomes <c>~</c>.</summary>
+    private string WithoutHome(string path)
+    {
+        var home = runtime.GetFolderPath(System.Environment.SpecialFolder.UserProfile).TrimEnd('/', '\\');
+        if (home.Length < 2)
+            return path;
+        // Windows takes both slashes, so C:/Users/name must match C:\Users\name too.
+        var comparable = runtime.IsWindows ? path.Replace('/', '\\') : path;
+        if (runtime.IsWindows)
+            home = home.Replace('/', '\\');
+        var comparison = runtime.IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!comparable.StartsWith(home, comparison))
+            return path;
+        var rest = path[home.Length..];
+        return rest.Length == 0 ? "~"
+            : rest[0] is '/' or '\\' ? "~" + rest
+            : path;
     }
 
     private void DescribeRetroRewind(StringBuilder text, CrashReportSource source, string folder)
@@ -214,6 +275,70 @@ public sealed class CrashReportEnvironment(
     }
 
     /// <summary>Whether each license's Mii can be found; the game cannot draw a license whose Mii is gone.</summary>
+    /// <summary>
+    /// Which NAND the game reads Miis, ratings and friends from, and for WiiCompiled whether Dolphin's NAND still matches.
+    /// Wheel Wizard showing other data than the game almost always means the two read different copies.
+    /// </summary>
+    private void DescribeStorage(StringBuilder text)
+    {
+        var nand = gameNand.Current;
+        text.Append("game NAND: ")
+            .Append(
+                nand.Kind switch
+                {
+                    GameNandKind.Dolphin => "Dolphin's NAND",
+                    GameNandKind.WiiCompiledShared => "Dolphin's NAND, shared with WiiCompiled",
+                    GameNandKind.WiiCompiledCopy => "WiiCompiled's copy of Dolphin's NAND",
+                    _ => "WiiCompiled's private NAND",
+                }
+            )
+            .Append('\n');
+
+        var dolphinNand = nand.Kind is GameNandKind.WiiCompiledCopy or GameNandKind.WiiCompiledPrivate ? dolphinPaths.WiiFolderPath : null;
+        foreach (var (name, pathIn) in NandFiles())
+        {
+            var hash = HashOrNull(pathIn(nand.FolderPath));
+            text.Append(name).Append(": ").Append(hash is null ? "missing" : "sha256 " + hash[..16]);
+            if (!string.IsNullOrWhiteSpace(dolphinNand))
+            {
+                var dolphinHash = HashOrNull(pathIn(dolphinNand));
+                text.Append(", Dolphin's NAND ")
+                    .Append(
+                        dolphinHash is null ? "has none"
+                        : dolphinHash == hash ? "same"
+                        : "differs"
+                    );
+            }
+            text.Append('\n');
+        }
+    }
+
+    private (string Name, Func<string, string> PathIn)[] NandFiles() =>
+        [
+            ("Mii database", folder => fileSystem.Path.GetMiiDbFilePath(folder)),
+            ("RRRating.pul", folder => fileSystem.Path.GetRrRatingFilePath(folder)),
+            ("RRRating.pul (old location)", folder => fileSystem.Path.GetLegacyRrRatingFilePath(folder)),
+            ("RRFriend.pul", folder => fileSystem.Path.GetRrFriendFilePath(folder)),
+        ];
+
+    private string? HashOrNull(string path)
+    {
+        if (!fileSystem.File.Exists(path))
+            return null;
+        using var stream = fileSystem.File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+
+    /// <summary>The rating file the game reads, the same way Wheel Wizard picks it for the license page.</summary>
+    private byte[]? ReadRatingFile()
+    {
+        var folder = gameNand.Current.FolderPath;
+        var path = fileSystem.Path.GetRrRatingFilePath(folder);
+        if (!fileSystem.File.Exists(path))
+            path = fileSystem.Path.GetLegacyRrRatingFilePath(folder);
+        return fileSystem.File.Exists(path) ? fileSystem.File.ReadAllBytes(path) : null;
+    }
+
     private void DescribeLicenses(StringBuilder text)
     {
         var databaseChecksum = miiRepository.HasValidChecksum();
@@ -228,6 +353,7 @@ public sealed class CrashReportEnvironment(
             )
             .Append('\n');
 
+        var ratingFile = ReadRatingFile();
         var found = false;
         foreach (var region in Enum.GetValues<MarioKartWiiEnums.Regions>().Where(r => r != MarioKartWiiEnums.Regions.None))
         {
@@ -266,6 +392,19 @@ public sealed class CrashReportEnvironment(
                             { IsSuccess: true } => "Mii found",
                             _ => "Mii NOT found (" + Clean(mii.Error.Message, 80) + ")",
                         }
+                    )
+                    .Append(", save VR ")
+                    .Append(BigEndianBinary.BufferToUint16(data, offset + 0xB0))
+                    .Append(" BR ")
+                    .Append(BigEndianBinary.BufferToUint16(data, offset + 0xB2));
+
+                // Wheel Wizard shows the rating file's VR when it has this license, like the game does.
+                var profileId = BigEndianBinary.BufferToUint32(data, offset + 0x5C);
+                var rating = ratingFile is null ? null : ratings.ReadRatingFromFile(ratingFile, profileId);
+                text.Append(
+                        ratingFile is null ? ", no RRRating.pul"
+                        : rating is { } r ? $", RRRating.pul VR {r.vr} BR {r.br}"
+                        : ", not in RRRating.pul"
                     )
                     .Append('\n');
             }

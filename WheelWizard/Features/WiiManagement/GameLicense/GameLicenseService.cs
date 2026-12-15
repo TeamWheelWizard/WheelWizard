@@ -100,6 +100,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
     private readonly ISettingsManager _settingsManager;
     private readonly ISaveRegionService _saveRegions;
     private readonly IDolphinPaths _dolphinPaths;
+    private readonly IGameNandLocator _gameNand;
     private readonly ICustomDistributionPaths _distributionPaths;
     private readonly IRoomPresence _presence;
     private readonly IProcessLauncher _processes;
@@ -117,6 +118,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         ISettingsManager settingsManager,
         ISaveRegionService saveRegions,
         IDolphinPaths dolphinPaths,
+        IGameNandLocator gameNand,
         ICustomDistributionPaths distributionPaths,
         IRoomPresence presence,
         IProcessLauncher processes,
@@ -135,6 +137,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         _settingsManager = settingsManager;
         _saveRegions = saveRegions;
         _dolphinPaths = dolphinPaths;
+        _gameNand = gameNand;
         _distributionPaths = distributionPaths;
         _presence = presence;
         _processes = processes;
@@ -365,9 +368,10 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
     {
         try
         {
-            var rrRatingPath = _fileSystem.Path.GetRrRatingFilePath(_dolphinPaths.WiiFolderPath);
+            var nandFolder = _gameNand.Current.FolderPath;
+            var rrRatingPath = _fileSystem.Path.GetRrRatingFilePath(nandFolder);
             if (!_fileSystem.File.Exists(rrRatingPath))
-                rrRatingPath = _fileSystem.Path.GetLegacyRrRatingFilePath(_dolphinPaths.WiiFolderPath);
+                rrRatingPath = _fileSystem.Path.GetLegacyRrRatingFilePath(nandFolder);
 
             if (_fileSystem.File.Exists(rrRatingPath))
             {
@@ -629,7 +633,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         return ParseUsers(original == null ? null : roster.Data);
     }
 
-    private string RrFriendPath => _fileSystem.Path.GetRrFriendFilePath(_dolphinPaths.WiiFolderPath);
+    private string RrFriendPath => _fileSystem.Path.GetRrFriendFilePath(_gameNand.Current.FolderPath);
 
     private OperationResult<byte[]?> ReadRrFriends(string path)
     {

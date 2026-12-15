@@ -472,6 +472,24 @@ public class CrashReportCollectorTests
         Assert.Equal(["Crash.pul"], report.Files.Select(file => file.Name));
     }
 
+    [Fact]
+    public void Problem_CarriesTheUsersWordsAndTheSetup()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory(DolphinPatchesFolder);
+        fixture.Fs.File.WriteAllText($"{DolphinPatchesFolder}/kart.szs", "x");
+
+        var report = fixture.Collector.CollectProblem(ProblemCategory.Miis, "  my new Mii is missing  " + new string('!', 600), "  ");
+
+        Assert.Equal(CrashReportSource.Problem, report.Source);
+        Assert.Equal("miis", report.Reason);
+        Assert.Equal(CrashReportCollector.MaxProblemLength, report.Details!.Length);
+        Assert.StartsWith("my new Mii is missing", report.Details);
+        Assert.Null(report.Contact);
+        Assert.Equal(["environment.txt", "patches.txt"], report.Files.Select(file => file.Name));
+        fixture.Environment.Received(1).Describe(CrashReportSource.Problem, null);
+    }
+
     [Theory]
     [InlineData("a native crash occurred", "a_native_crash_occurred")]
     [InlineData("Missing translated function", "missing_translated_function")]

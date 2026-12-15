@@ -10,6 +10,34 @@ public enum CrashReportSource
 
     /// <summary>A WiiCompiled install or update failed.</summary>
     Setup,
+
+    /// <summary>The user reported a problem that is not a crash, from "Report a problem".</summary>
+    Problem,
+}
+
+/// <summary>What a "Report a problem" report is about. The slug is the report's reason, which the intake checks.</summary>
+public enum ProblemCategory
+{
+    VrBr,
+    Miis,
+    Friends,
+    Mods,
+    Launching,
+    Other,
+}
+
+public static class ProblemCategories
+{
+    public static string Slug(this ProblemCategory category) =>
+        category switch
+        {
+            ProblemCategory.VrBr => "vr_br",
+            ProblemCategory.Miis => "miis",
+            ProblemCategory.Friends => "friends",
+            ProblemCategory.Mods => "mods",
+            ProblemCategory.Launching => "launching",
+            _ => "other",
+        };
 }
 
 /// <summary>One file of a crash report. Text files are sent as UTF-8, binary files (Crash.pul) as base64.</summary>
@@ -32,7 +60,8 @@ public sealed record CrashReport(
     string? Details,
     string? LocalFolderPath,
     IReadOnlyList<CrashReportFile> Files,
-    PatchStatus Patches = PatchStatus.Unknown
+    PatchStatus Patches = PatchStatus.Unknown,
+    string? Contact = null
 );
 
 /// <summary>

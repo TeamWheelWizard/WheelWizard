@@ -72,16 +72,8 @@ public class MiiRepositoryServiceService(
     private const int HeaderOffset = 0x04;
     private static readonly byte[] EmptyMii = Enumerable.Repeat((byte)0x00, MiiLength).ToArray();
 
-    private string ResolveMiiDbFilePath()
-    {
-        if (!settings.IsRecompModeActive())
-            return fileSystem.Path.GetMiiDbFilePath(dolphinPaths.WiiFolderPath);
-
-        // Match the launcher's selection, including the runtime's private NAND when no linked
-        // NAND is available. A missing copy must never send Mii edits to Dolphin's source NAND.
-        var nandFolder = recompDolphinData?.NandFolderPath ?? recompPaths.PrivateNandFolderPath;
-        return fileSystem.Path.GetMiiDbFilePath(nandFolder);
-    }
+    private string ResolveMiiDbFilePath() =>
+        fileSystem.Path.GetMiiDbFilePath(GameNandLocator.Resolve(settings, recompPaths, dolphinPaths, recompDolphinData).FolderPath);
 
     public List<byte[]> LoadAllBlocks()
     {

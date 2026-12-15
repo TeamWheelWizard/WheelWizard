@@ -29,6 +29,9 @@ public interface ICrashReportCollector
     /// <summary>A report for a failed WiiCompiled install or update, made from Wheel Wizard's own log.</summary>
     CrashReport CollectSetupFailure(OperationError error);
 
+    /// <summary>A "Report a problem" report: the user's own words plus the same setup details a crash report has.</summary>
+    CrashReport CollectProblem(ProblemCategory category, string description, string? contact);
+
     /// <summary>
     /// Returns a report when Retro Rewind's <c>Crash.pul</c> changed since Wheel Wizard last looked, and remembers the
     /// new one either way, so each crash is offered once. The first look only records the current file: a crash from
@@ -50,6 +53,8 @@ public sealed class CrashReportCollector(
     public const string CrashSummaryFileName = "crash_summary.json";
     public const string PatchListFileName = "patches.txt";
     public const int MaxListedPatchFiles = 4000;
+    public const int MaxProblemLength = 500;
+    public const int MaxContactLength = 40;
     public const string StateFolderName = "crash-reports";
     public const string DolphinCrashStateFileName = "dolphin-last-crash.sha256";
     public const string NoDolphinCrashMarker = "none";
@@ -237,6 +242,30 @@ public sealed class CrashReportCollector(
 
         var details = error.Exception?.ToString();
         return new(CrashReportSource.Setup, "setup_failed", error.Message, details, WheelWizardLogsFolderPath, files);
+    }
+
+    public CrashReport CollectProblem(ProblemCategory category, string description, string? contact)
+    {
+        var files = new List<CrashReportFile>();
+        AddEnvironment(files, CrashReportSource.Problem);
+        AddOptional("the Patches file list", () => AddPatchList(files, distributionPaths.PatchesFolderPath));
+        AddOptional("Wheel Wizard's log", () => AddWheelWizardLog(files));
+        var slug = category.Slug();
+        return new(
+            CrashReportSource.Problem,
+            slug,
+            slug,
+            Trim(description, MaxProblemLength),
+            WheelWizardLogsFolderPath,
+            files,
+            Contact: string.IsNullOrWhiteSpace(contact) ? null : Trim(contact, MaxContactLength)
+        );
+    }
+
+    private static string Trim(string text, int max)
+    {
+        text = text.Trim();
+        return text.Length <= max ? text : text[..max];
     }
 
     public CrashReport? TakeNewDolphinCrash()

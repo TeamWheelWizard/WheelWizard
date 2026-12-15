@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using WheelWizard.AutoUpdating;
 using WheelWizard.Branding;
+using WheelWizard.CrashReporting;
 using WheelWizard.Localization;
 using WheelWizard.MiiImages.Views;
 using WheelWizard.Mods;
@@ -85,6 +86,8 @@ public partial class Layout : BaseWindow, IPollingListener
 
     private IOnboardingService Onboarding { get; }
 
+    private ICrashReportDialog Reports { get; }
+
     public Layout(
         INavigationService navigation,
         LiveRoomsService liveRooms,
@@ -95,10 +98,12 @@ public partial class Layout : BaseWindow, IPollingListener
         ISettingsSignalBus settingsSignalBus,
         IModManager modManagerService,
         IAutoUpdaterSingletonService autoUpdater,
-        IOnboardingService onboarding
+        IOnboardingService onboarding,
+        ICrashReportDialog reports
     )
     {
         Onboarding = onboarding;
+        Reports = reports;
         Navigation = navigation;
         LiveRooms = liveRooms;
         LiveStatus = liveStatus;
@@ -622,6 +627,8 @@ public partial class Layout : BaseWindow, IPollingListener
     private void Discord_Click(object? sender, RoutedEventArgs e) => ViewUtils.OpenLink(BrandingService.Branding.DiscordUrl.ToString());
 
     private void Github_Click(object? sender, RoutedEventArgs e) => ViewUtils.OpenLink(BrandingService.Branding.RepositoryUrl.ToString());
+
+    private async void ReportProblem_Click(object? sender, RoutedEventArgs e) => await Reports.ShowProblemReportAsync();
 
     private void Support_Click(object? sender, RoutedEventArgs e) => ViewUtils.OpenLink(BrandingService.Branding.SupportUrl.ToString());
 
