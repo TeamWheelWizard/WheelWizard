@@ -43,6 +43,7 @@ public sealed class CrashReportCollector(
     IDolphinPaths dolphinPaths,
     ICustomDistributionPaths distributionPaths,
     IApplicationDataLocation applicationData,
+    ICrashReportEnvironment environment,
     ILogger<CrashReportCollector> logger
 ) : ICrashReportCollector
 {
@@ -210,6 +211,7 @@ public sealed class CrashReportCollector(
                 () => AddTail(files, fileSystem.Path.Combine(runFolder, "console.log"), "console.log", ConsoleLogTailBytes)
             );
             AddOptional("the Patches file list", () => AddPatchList(files, before.PatchesFolder));
+            AddEnvironment(files, CrashReportSource.WiiCompiled, fileSystem.Path.GetDirectoryName(before.PatchesFolder));
             AddOptional("Wheel Wizard's log", () => AddWheelWizardLog(files));
 
             return new(CrashReportSource.WiiCompiled, ToReason(category), category, details, runFolder, files, before.Patches);
@@ -232,6 +234,7 @@ public sealed class CrashReportCollector(
         {
             logger.LogWarning(exception, "Could not read Wheel Wizard's log for a setup report");
         }
+        AddEnvironment(files, CrashReportSource.Setup);
 
         var details = error.Exception?.ToString();
         return new(CrashReportSource.Setup, "setup_failed", error.Message, details, WheelWizardLogsFolderPath, files);
@@ -277,6 +280,7 @@ public sealed class CrashReportCollector(
             // Pulsar only creates OSReport.txt once something was logged, so it is often missing.
             AddTail(files, fileSystem.Path.GetRrOsReportFilePath(nandFolder), "OSReport.txt", OsReportTailBytes);
             AddOptional("the Patches file list", () => AddPatchList(files, distributionPaths.PatchesFolderPath));
+            AddEnvironment(files, CrashReportSource.Dolphin);
             AddWheelWizardLog(files);
 
             var (osError, patches) = ReadPulsarCrash(crash);
@@ -381,6 +385,19 @@ public sealed class CrashReportCollector(
             logger.LogWarning(exception, "Could not add {What} to the crash report", what);
         }
     }
+
+    private void AddEnvironment(List<CrashReportFile> files, CrashReportSource source, string? retroRewindFolder = null) =>
+        AddOptional(
+            "the environment",
+            () =>
+                files.Add(
+                    new(
+                        CrashReportEnvironment.FileName,
+                        Encoding.UTF8.GetBytes(environment.Describe(source, retroRewindFolder)),
+                        IsBinary: false
+                    )
+                )
+        );
 
     /// <summary>
     /// Lists the files in Patches by path and size, so a crash can be matched to the game files a player replaced.

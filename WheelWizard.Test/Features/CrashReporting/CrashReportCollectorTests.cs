@@ -232,7 +232,10 @@ public class CrashReportCollectorTests
         Assert.Equal("Exception 0xC0000005", report.Details);
         Assert.Equal("a_native_crash_occurred", report.Reason);
         Assert.Equal(run, report.LocalFolderPath);
-        Assert.Equal(["crash_summary.json", "crash_seh.txt", "console.log", "wheelwizard.log"], report.Files.Select(file => file.Name));
+        Assert.Equal(
+            ["crash_summary.json", "crash_seh.txt", "console.log", "environment.txt", "wheelwizard.log"],
+            report.Files.Select(file => file.Name)
+        );
         Assert.All(report.Files, file => Assert.False(file.IsBinary));
     }
 
@@ -333,7 +336,7 @@ public class CrashReportCollectorTests
             report = fixture.Collector.FindWiiCompiledCrash(before);
 
         Assert.NotNull(report);
-        Assert.Equal(["crash_summary.json", "crash_seh.txt", "wheelwizard.log"], report.Files.Select(file => file.Name));
+        Assert.Equal(["crash_summary.json", "crash_seh.txt", "environment.txt", "wheelwizard.log"], report.Files.Select(file => file.Name));
     }
 
     [Fact]
@@ -409,7 +412,7 @@ public class CrashReportCollectorTests
         var report = fixture.Collector.TakeNewDolphinCrash();
 
         Assert.NotNull(report);
-        Assert.Equal(["Crash.pul"], report.Files.Select(file => file.Name));
+        Assert.Equal(["Crash.pul", "environment.txt"], report.Files.Select(file => file.Name));
     }
 
     [Fact]
@@ -434,6 +437,39 @@ public class CrashReportCollectorTests
         Assert.Equal("os_error_2", report.Reason);
         Assert.Equal(PatchStatus.Unknown, report.Patches);
         Assert.Null(fixture.Collector.TakeNewDolphinCrash());
+    }
+
+    [Fact]
+    public void WiiCompiledCrash_DescribesTheRetroRewindFolderItRanFrom()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/custom/Patches");
+        fixture.Fs.File.WriteAllText(ConfigPath, "[paths]\nretro_rewind_root = '/custom'");
+        var before = fixture.Collector.SnapshotWiiCompiledRuns();
+        fixture.WriteRun("new", "{}", LaunchedAt);
+
+        var report = fixture.Collector.FindWiiCompiledCrash(before);
+
+        Assert.Equal(
+            "[install]\nid: test\n",
+            Encoding.UTF8.GetString(Assert.Single(report!.Files, f => f.Name == "environment.txt").Content)
+        );
+        fixture.Environment.Received(1).Describe(CrashReportSource.WiiCompiled, "/custom");
+    }
+
+    [Fact]
+    public void Crash_WhoseEnvironmentFails_IsStillReported()
+    {
+        var fixture = new Fixture();
+        fixture.Environment.Describe(Arg.Any<CrashReportSource>(), Arg.Any<string?>()).Returns(_ => throw new IOException("busy"));
+        fixture.Fs.File.WriteAllBytes(CrashPulPath, CrashPul(error: 2));
+        fixture.Collector.TakeNewDolphinCrash();
+        fixture.Fs.File.WriteAllBytes(CrashPulPath, CrashPul(error: 6));
+
+        var report = fixture.Collector.TakeNewDolphinCrash();
+
+        Assert.NotNull(report);
+        Assert.Equal(["Crash.pul"], report.Files.Select(file => file.Name));
     }
 
     [Theory]
@@ -465,6 +501,7 @@ public class CrashReportCollectorTests
         private readonly IDolphinPaths _dolphinPaths = Substitute.For<IDolphinPaths>();
         private readonly IApplicationDataLocation _applicationData = Substitute.For<IApplicationDataLocation>();
         private readonly ICustomDistributionPaths _distributionPaths = Substitute.For<ICustomDistributionPaths>();
+        public ICrashReportEnvironment Environment { get; } = Substitute.For<ICrashReportEnvironment>();
 
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
         public CrashReportCollector Collector { get; }
@@ -479,11 +516,20 @@ public class CrashReportCollectorTests
             _dolphinPaths.WiiFolderPath.Returns("/dolphin/Wii");
             _applicationData.DirectoryPath.Returns("/whwz");
             _distributionPaths.PatchesFolderPath.Returns(DolphinPatchesFolder);
+            Environment.Describe(Arg.Any<CrashReportSource>(), Arg.Any<string?>()).Returns("[install]\nid: test\n");
             Collector = CollectorOver(Fs);
         }
 
         public CrashReportCollector CollectorOver(IFileSystem fileSystem) =>
-            new(fileSystem, _recompPaths, _dolphinPaths, _distributionPaths, _applicationData, NullLogger<CrashReportCollector>.Instance);
+            new(
+                fileSystem,
+                _recompPaths,
+                _dolphinPaths,
+                _distributionPaths,
+                _applicationData,
+                Environment,
+                NullLogger<CrashReportCollector>.Instance
+            );
 
         public string WriteRun(string name, string summary, DateTimeOffset writtenAt)
         {
