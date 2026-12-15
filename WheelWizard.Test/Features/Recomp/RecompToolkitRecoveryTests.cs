@@ -1,5 +1,7 @@
+using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
+using Refit;
 using Testably.Abstractions.Testing;
 using WheelWizard.GitHub;
 using WheelWizard.GitHub.Domain;
@@ -11,6 +13,50 @@ namespace WheelWizard.Test.Features.Recomp;
 
 public class RecompToolkitRecoveryTests
 {
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "rate limit exceeded", null, true)]
+    [InlineData(HttpStatusCode.Forbidden, "Forbidden", "0", true)]
+    [InlineData(HttpStatusCode.Forbidden, "Forbidden", "15", true, """{"message":"You have exceeded a secondary rate limit."}""")]
+    [InlineData(HttpStatusCode.TooManyRequests, null, null, true)]
+    [InlineData(HttpStatusCode.Forbidden, "Forbidden", "15", false)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, null, "0", false)]
+    public async Task Install_ExplainsRateLimitsWhenNoHostCanRepair(
+        HttpStatusCode status,
+        string? reason,
+        string? remaining,
+        bool rateLimited,
+        string? body = null
+    )
+    {
+        var fixture = new Fixture(code: null);
+        fixture.FileSystem.File.Delete("/ww/Recomp/Install/WiiCompiled-Setup.exe");
+        await fixture.FailReleaseLookupAsync(status, reason, remaining, body);
+
+        var result = await fixture.Service.InstallAsync();
+
+        Assert.True(result.IsFailure);
+        if (rateLimited)
+        {
+            Assert.Contains("GitHub's request limit", result.Error.Message);
+            Assert.Contains("try again later", result.Error.Message);
+        }
+        else
+            Assert.Equal("Could not verify a current WiiCompiled setup release or installed repair host.", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task Install_StillUsesTheInstalledHostWhenRateLimited()
+    {
+        var fixture = new Fixture(code: null);
+        await fixture.FailReleaseLookupAsync(HttpStatusCode.TooManyRequests, null, null);
+
+        var result = await fixture.Service.InstallAsync();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("The repair failed.", result.Error.Message);
+        Assert.Equal(1, fixture.Runner.Count("--repair-products"));
+    }
+
     [Fact]
     public async Task Install_AppliesTheReleaseAgain_WhenTheRepairCannotUseTheToolkit()
     {
@@ -102,6 +148,21 @@ public class RecompToolkitRecoveryTests
         public FakeRunner Runner { get; }
         public RecompInstallService Service { get; }
         public string CachedSetup { get; } = Cache + "/" + RecompPlatform.CachedSetupFileName(Tag);
+        private readonly IGitHubSingletonService _gitHub = Substitute.For<IGitHubSingletonService>();
+
+        public async Task FailReleaseLookupAsync(HttpStatusCode status, string? reason, string? remaining, string? body = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/");
+            using var response = new HttpResponseMessage(status) { ReasonPhrase = reason };
+            if (body is not null)
+                response.Content = new StringContent(body);
+            if (remaining is not null)
+                response.Headers.Add("X-RateLimit-Remaining", remaining);
+            var error = await ApiException.Create(request, request.Method, response, new RefitSettings());
+            _gitHub
+                .GetReleasesAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>())
+                .Returns(Task.FromResult<OperationResult<List<GithubRelease>>>(error));
+        }
 
         public Fixture(string? code, bool silentSucceeds = true)
         {
@@ -116,8 +177,7 @@ public class RecompToolkitRecoveryTests
             environment.CacheFolderPath.Returns(Cache);
             environment.RetroRewindFolderPath.Returns("/rr");
 
-            var gitHub = Substitute.For<IGitHubSingletonService>();
-            gitHub
+            _gitHub
                 .GetReleasesAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>())
                 .Returns(
                     Task.FromResult<OperationResult<List<GithubRelease>>>(
@@ -140,7 +200,7 @@ public class RecompToolkitRecoveryTests
             var hosts = new RecompSetupHostAcquirer(
                 Runner,
                 Substitute.For<IRecompSetupDownloader>(),
-                gitHub,
+                _gitHub,
                 FileSystem,
                 NullLogger<RecompSetupHostAcquirer>.Instance
             );
