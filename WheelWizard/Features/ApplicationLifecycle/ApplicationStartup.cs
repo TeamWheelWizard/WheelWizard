@@ -7,6 +7,7 @@ using WheelWizard.Models.Enums;
 using WheelWizard.Mods;
 using WheelWizard.RrRooms;
 using WheelWizard.Settings;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.ApplicationLifecycle;
 
@@ -24,6 +25,7 @@ public sealed class ApplicationStartup(
     ISettingsManager settings,
     ILauncherProvider launchers,
     IDiscordInviteLauncher discordInvites,
+    ILaunchPrompts prompts,
     ILogger<ApplicationStartup> logger
 ) : IApplicationStartup
 {
@@ -58,7 +60,7 @@ public sealed class ApplicationStartup(
             if (options.AcceptDiscordInvite)
             {
                 var result = await discordInvites.LaunchAsync().WaitAsync(cancellationToken);
-                if (result.IsFailure)
+                if (result.IsFailure && !await ShowPatchWarningAsync(result.Error, cancellationToken))
                     logger.LogWarning(
                         result.Error.Exception,
                         "Failed to launch Retro Rewind for a Discord invite: {Message}",
@@ -108,7 +110,20 @@ public sealed class ApplicationStartup(
         }
 
         var result = await launcher.Launch().WaitAsync(cancellationToken);
-        if (result.IsFailure)
+        if (result.IsFailure && !await ShowPatchWarningAsync(result.Error, cancellationToken))
             logger.LogError(result.Error.Exception, "Failed to launch Retro Rewind on startup: {Message}", result.Error.Message);
+    }
+
+    private async Task<bool> ShowPatchWarningAsync(OperationError error, CancellationToken cancellationToken)
+    {
+        if (
+            error.MessageTranslation
+            is not (MessageTranslation.Warning_AwardArchiveInMod or MessageTranslation.Warning_AwardArchiveInPatches)
+        )
+            return false;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await prompts.ShowLaunchWarningAsync(error).WaitAsync(cancellationToken);
+        return true;
     }
 }

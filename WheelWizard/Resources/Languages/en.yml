@@ -411,6 +411,22 @@ en:
     settings_saved:
       title: Settings saved successfully!
   message_warning:
+    award_archive:
+      title: Launch blocked by Award.szs
+      mods: |-
+        A mod's Award.szs replaces both the podium models and the awards screen. This can crash Retro Rewind at the end of a cup.
+
+        Open Patches and disable the affected mods, then launch again. Each line starts with the mod name.
+
+        %{files}
+
+        To keep a mod enabled, right-click it, choose Open Folder and move only Award.szs out of the mod folder.
+      files: |-
+        A loose Award.szs replaces both the podium models and the awards screen. This can crash Retro Rewind at the end of a cup.
+
+        Move each file listed below out of the Patches folder, then launch again. You can keep your other patches.
+
+        %{files}
     cannot_delete_fav_mii:
       extra: One or more of the selected Mii(s) is a favorite. Miis can only be deleted
         if they are not favorites to prevent accidental deletions.

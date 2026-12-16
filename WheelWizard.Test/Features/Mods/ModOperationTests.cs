@@ -1,17 +1,118 @@
 using System.Collections.ObjectModel;
+using System.IO.Abstractions;
 using System.IO.Compression;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testably.Abstractions.Testing;
 using WheelWizard.ApplicationData;
 using WheelWizard.Features.Patches;
+using WheelWizard.Localization;
 using WheelWizard.Models.Mods;
 using WheelWizard.Mods;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Processes;
 
 namespace WheelWizard.Test.Features.Mods;
 
 public class ModOperationTests
 {
+    [Fact]
+    public async Task RawAwardArchives_ReportAllEnabledModsBeforeChangingPatches()
+    {
+        var fixture = new Fixture();
+        fixture.Write("First/Podium/Award.szs", "model");
+        fixture.Write("First/UI/Award.szs", "layout");
+        fixture.Write("Second/aWaRd.SzS", "model");
+        fixture.Write("Disabled/Award.szs", "disabled");
+        var existing = fixture.Write("Target/keep.bin", "manual");
+        var service = fixture.LaunchService("First", "Second");
+        var onValidated = Substitute.For<Action>();
+
+        var result = await service.PrepareModsForLaunch(Path.GetDirectoryName(existing)!, onValidated: onValidated);
+
+        Assert.True(result.IsFailure);
+        onValidated.DidNotReceive().Invoke();
+        Assert.Equal(MessageTranslation.Warning_AwardArchiveInMod, result.Error.MessageTranslation);
+        var (title, body) = MessageTranslationHelper.GetTranslationText(MessageTranslation.Warning_AwardArchiveInMod);
+        var message = TranslationFunctions.tFormat(body!, result.Error.ExtraReplacements);
+        Assert.Contains("Award.szs", title);
+        Assert.Contains(Path.Combine("First", "Podium", "Award.szs"), message);
+        Assert.Contains(Path.Combine("First", "UI", "Award.szs"), message);
+        Assert.Contains(Path.Combine("Second", "aWaRd.SzS"), message);
+        Assert.DoesNotContain("Disabled", message);
+        Assert.Equal("manual", fixture.Fs.File.ReadAllText(existing));
+    }
+
+    [Fact]
+    public async Task AwardMembersAndBundles_AreAllowedAndReplaceStaleRawArchive()
+    {
+        var fixture = new Fixture();
+        fixture.Write("Safe/fk.brres.Award", "member");
+        fixture.Write("Safe/MyMod.Award.szs", "bundle");
+        fixture.Write("Disabled/Award.szs", "disabled");
+        var stale = fixture.Write("Target/Award.szs", "stale");
+        var target = Path.GetDirectoryName(stale)!;
+
+        var result = await fixture
+            .LaunchService("Safe")
+            .PrepareModsForLaunch(target, onValidated: () => Assert.True(fixture.Fs.File.Exists(stale)));
+
+        Assert.True(result.IsSuccess);
+        Assert.False(fixture.Fs.File.Exists(stale));
+        Assert.True(fixture.Fs.File.Exists(Path.Combine(target, "fk.brres.Award")));
+        Assert.True(fixture.Fs.File.Exists(Path.Combine(target, "0.MyMod.Award.szs")));
+    }
+
+    [Theory]
+    [InlineData("AWARD.szs", false)]
+    [InlineData("Nested/Award.SZS", false)]
+    [InlineData("Nested/Award.SZS", true)]
+    public async Task ManualAwardArchive_BlocksOnlyWhenItWouldRemain(string relativePath, bool enabled)
+    {
+        var fixture = new Fixture();
+        var file = fixture.Write($"Target/{relativePath}", "manual");
+        var target = Path.Combine(fixture.Paths.RootFolderPath, "Target");
+        var service = enabled ? fixture.LaunchService("Safe") : fixture.LaunchService();
+
+        var result = await service.PrepareModsForLaunch(target);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(MessageTranslation.Warning_AwardArchiveInPatches, result.Error.MessageTranslation);
+        var (_, body) = MessageTranslationHelper.GetTranslationText(MessageTranslation.Warning_AwardArchiveInPatches);
+        Assert.Contains(Path.GetFullPath(file), TranslationFunctions.tFormat(body!, result.Error.ExtraReplacements));
+        Assert.True(fixture.Fs.File.Exists(file));
+    }
+
+    [Fact]
+    public async Task UnreadablePatchFolder_StopsBeforeLaunch()
+    {
+        var fs = Substitute.For<IFileSystem>();
+        fs.Directory.Exists("patches").Returns(true);
+        fs.Directory.GetFiles("patches", "*", SearchOption.AllDirectories)
+            .Returns(_ => throw new UnauthorizedAccessException("Access denied"));
+        var manager = Substitute.For<IModManager>();
+        manager.Mods.Returns(new ObservableCollection<Mod>());
+        var service = new ModsLaunchService(manager, fs, Substitute.For<IModPaths>());
+        var onValidated = Substitute.For<Action>();
+
+        var result = await service.PrepareModsForLaunch("patches", onValidated: onValidated);
+
+        Assert.True(result.IsFailure);
+        Assert.IsType<UnauthorizedAccessException>(result.Error.Exception);
+        onValidated.DidNotReceive().Invoke();
+    }
+
+    [Fact]
+    public async Task ManualAwardArchive_ExplicitCleanupAllowsLaunch()
+    {
+        var fixture = new Fixture();
+        var file = fixture.Write("Target/Award.szs", "manual");
+
+        var result = await fixture.LaunchService().PrepareModsForLaunch(Path.GetDirectoryName(file)!, true);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(fixture.Fs.File.Exists(file));
+    }
+
     [Fact]
     public async Task LaunchPreparation_PreservesPriorityAndArchives_AndRemovesStaleFiles()
     {
@@ -190,6 +291,22 @@ public class ModOperationTests
             Fs.Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             Fs.File.WriteAllText(file, contents);
             return file;
+        }
+
+        public ModsLaunchService LaunchService(params string[] enabled)
+        {
+            var manager = Substitute.For<IModManager>();
+            var mods = new ObservableCollection<Mod>(
+                enabled.Select(title => new Mod
+                {
+                    Title = title,
+                    IsEnabled = true,
+                    Priority = 0,
+                })
+            );
+            mods.Add(new Mod { Title = "Disabled", IsEnabled = false });
+            manager.Mods.Returns(mods);
+            return new ModsLaunchService(manager, Fs, Paths);
         }
 
         public string Archive(string entryName, string contents)

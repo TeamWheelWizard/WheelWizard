@@ -1,5 +1,6 @@
 using WheelWizard.CrashReporting;
 using WheelWizard.Launching;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Views.Dialogs;
 
 namespace WheelWizard.Launching.Presentation;
@@ -14,4 +15,6 @@ public sealed class LaunchPrompts(ICrashReportDialog crashDialog) : ILaunchPromp
             .AwaitAnswer();
 
     public Task OfferCrashReportAsync(CrashReport report) => crashDialog.ShowCrashAsync(report);
+
+    public Task ShowLaunchWarningAsync(OperationError error) => MessageTranslationHelper.AwaitMessageAsync(error);
 }

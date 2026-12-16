@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 using WheelWizard.Models.Mods;
 using WheelWizard.Shared.IO;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Mods;
 
@@ -11,7 +12,8 @@ public interface IModsLaunchService
     Task<OperationResult> PrepareModsForLaunch(
         string targetFolderPath,
         bool clearTargetFolderWhenNoEnabledMods = false,
-        IProgress<ModOperationProgress>? progress = null
+        IProgress<ModOperationProgress>? progress = null,
+        Action? onValidated = null
     );
 }
 
@@ -22,47 +24,104 @@ public sealed class ModsLaunchService(IModManager modManager, IFileSystem fileSy
     public async Task<OperationResult> PrepareModsForLaunch(
         string targetFolderPath,
         bool clearTargetFolderWhenNoEnabledMods = false,
-        IProgress<ModOperationProgress>? progress = null
+        IProgress<ModOperationProgress>? progress = null,
+        Action? onValidated = null
     )
     {
-        var mods = modManager.Mods.Where(mod => mod.IsEnabled).ToArray();
-        if (mods.Length == 0)
-        {
-            if (clearTargetFolderWhenNoEnabledMods && ShouldAskToClearTargetFolder(targetFolderPath))
-                return fileSystem.DeleteDirectoryIfExists(targetFolderPath);
-
-            return Ok();
-        }
-        var reversedMods = modManager.Mods.Reverse().ToArray();
+        var mods = modManager.Mods.Where(mod => mod.IsEnabled).Reverse().ToArray();
+        var clear = mods.Length == 0 && clearTargetFolderWhenNoEnabledMods && ShouldAskToClearTargetFolder(targetFolderPath);
 
         // Build the final file list
         var finalFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // relative path -> source file path
+        var blockedFiles = new List<string>();
 
-        foreach (var mod in reversedMods)
+        foreach (var mod in mods)
         {
-            if (!mod.IsEnabled)
-                continue;
-
             var modFolder = fileSystem.Path.Combine(ModsFolderPath, mod.Title);
             if (!fileSystem.Directory.Exists(modFolder))
                 continue;
 
-            foreach (var file in fileSystem.Directory.GetFiles(modFolder, "*", SearchOption.AllDirectories))
+            var files = fileSystem.FindFilesByExtension(modFolder, "*");
+            if (files.IsFailure)
+                return files.Error;
+
+            foreach (var file in files.Value)
             {
                 if (!ShouldCopyFile(mod, file))
                     continue;
 
                 var relativePath = GetLaunchPatchFileName(mod, file);
+                if (IsRawAwardArchive(relativePath))
+                {
+                    blockedFiles.Add(fileSystem.Path.GetRelativePath(ModsFolderPath, file));
+                    continue;
+                }
+
                 // Since higher priority mods overwrite lower ones, we can overwrite entries in the dictionary.
                 // Modding archives keep separate filenames so Pulsar can resolve conflicts inside the archives.
                 finalFiles[relativePath] = file;
             }
         }
 
+        if (blockedFiles.Count > 0)
+            return Fail(
+                $"Launch blocked by Award.szs in enabled mods: {string.Join(", ", blockedFiles)}",
+                MessageTranslation.Warning_AwardArchiveInMod,
+                extraReplacements: new { files = string.Join("\n", blockedFiles) }
+            );
+
+        if (!clear)
+        {
+            var manualCheck = CheckManualAwardArchives(targetFolderPath, replaceTopLevelFiles: mods.Length > 0);
+            if (manualCheck.IsFailure)
+                return manualCheck;
+        }
+
+        onValidated?.Invoke();
+        if (clear)
+            return fileSystem.DeleteDirectoryIfExists(targetFolderPath);
+        if (mods.Length == 0)
+            return Ok();
+
         fileSystem.Directory.CreateDirectory(targetFolderPath);
 
         progress?.Report(new(ModOperationStage.Installing, 0, TotalFiles: finalFiles.Count));
         return await Task.Run(() => CopyFinalFiles(targetFolderPath, finalFiles, progress));
+    }
+
+    private static bool IsRawAwardArchive(string name) => name.Equals("Award.szs", StringComparison.OrdinalIgnoreCase);
+
+    private OperationResult CheckManualAwardArchives(string targetFolderPath, bool replaceTopLevelFiles)
+    {
+        if (!fileSystem.Directory.Exists(targetFolderPath))
+            return Ok();
+
+        var files = fileSystem.FindFilesByExtension(targetFolderPath, "*");
+        if (files.IsFailure)
+            return files.Error;
+
+        var conflicts = new List<string>();
+        foreach (var file in files.Value)
+        {
+            if (!IsRawAwardArchive(fileSystem.Path.GetFileName(file)))
+                continue;
+
+            // CopyFinalFiles removes stale files at the root, but leaves subfolders in place.
+            var relativePath = fileSystem.Path.GetRelativePath(targetFolderPath, file);
+            if (replaceTopLevelFiles && string.IsNullOrEmpty(fileSystem.Path.GetDirectoryName(relativePath)))
+                continue;
+
+            conflicts.Add(file);
+        }
+
+        if (conflicts.Count == 0)
+            return Ok();
+
+        return Fail(
+            "Launch blocked by Award.szs in the Patches folder.",
+            MessageTranslation.Warning_AwardArchiveInPatches,
+            extraReplacements: new { files = string.Join("\n", conflicts) }
+        );
     }
 
     public bool ShouldAskToClearTargetFolder(string targetFolderPath) =>

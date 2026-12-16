@@ -18,6 +18,7 @@ public interface IRetroRewindLaunchService
 public interface ILaunchPrompts
 {
     Task<bool> ConfirmPatchCleanupAsync();
+    Task ShowLaunchWarningAsync(OperationError error);
 
     /// <summary>Tells the user their last session crashed and offers to upload the report; returns once they close it.</summary>
     Task OfferCrashReportAsync(CrashReport report);
@@ -58,9 +59,6 @@ public sealed class RetroRewindLaunchService(
             if (await Task.Run(crashReports.TakeNewDolphinCrash) is { } crash)
                 await prompts.OfferCrashReportAsync(crash);
 
-            dolphin.KillDolphin();
-            if (settings.Get<bool>(settings.FORCE_WIIMOTE))
-                remotes.SetVirtualRemoteEnabled(dolphinPaths.ConfigFolderPath, false);
             var targetFolderPath = (beta ? paths.BetaPatchesFolderPath : paths.PatchesFolderPath);
             var clearTargetFolder = false;
             if (mods.ShouldAskToClearTargetFolder(targetFolderPath))
@@ -69,10 +67,13 @@ public sealed class RetroRewindLaunchService(
             }
 
             var modsLaunchResult = await modPresentation.RunAsync(
-                (progress, _) => mods.PrepareModsForLaunch(targetFolderPath, clearTargetFolder, progress)
+                (progress, _) => mods.PrepareModsForLaunch(targetFolderPath, clearTargetFolder, progress, dolphin.KillDolphin)
             );
             if (modsLaunchResult.IsFailure)
                 return modsLaunchResult.Error;
+
+            if (settings.Get<bool>(settings.FORCE_WIIMOTE))
+                remotes.SetVirtualRemoteEnabled(dolphinPaths.ConfigFolderPath, false);
 
             descriptor.GenerateLaunchJson(beta ? paths.BetaXmlFilePath : paths.XmlFilePath);
             var dolphinLaunchType = settings.Get<bool>(settings.LAUNCH_WITH_DOLPHIN) ? "" : "-b";

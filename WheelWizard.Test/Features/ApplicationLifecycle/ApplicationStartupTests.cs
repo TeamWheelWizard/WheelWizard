@@ -8,11 +8,28 @@ using WheelWizard.Models.Enums;
 using WheelWizard.Mods;
 using WheelWizard.RrRooms;
 using WheelWizard.Settings;
+using WheelWizard.Shared;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Test.Features.ApplicationLifecycle;
 
 public class ApplicationStartupTests
 {
+    [Theory]
+    [InlineData(true, MessageTranslation.Warning_AwardArchiveInMod)]
+    [InlineData(false, MessageTranslation.Warning_AwardArchiveInPatches)]
+    public async Task BlockedLaunch_ShowsThePatchWarning(bool invite, MessageTranslation translation)
+    {
+        var fixture = new Fixture();
+        var error = Fail("Award.szs", translation);
+        fixture.DiscordInvites.LaunchAsync().Returns((OperationResult)error);
+        fixture.Launch.Launch().Returns((OperationResult)error);
+
+        await fixture.Startup.RunAsync(new StartupOptions(null, !invite, AcceptDiscordInvite: invite));
+
+        await fixture.Prompts.Received(1).ShowLaunchWarningAsync(error);
+    }
+
     [Theory]
     [InlineData("--launch", "rr")]
     [InlineData("-l", "RetroRewind")]
@@ -238,6 +255,7 @@ public class ApplicationStartupTests
         public ILauncherProvider Launchers { get; } = Substitute.For<ILauncherProvider>();
         public ILauncher Launch { get; } = Substitute.For<ILauncher>();
         public IDiscordInviteLauncher DiscordInvites { get; } = Substitute.For<IDiscordInviteLauncher>();
+        public ILaunchPrompts Prompts { get; } = Substitute.For<ILaunchPrompts>();
         public ApplicationStartup Startup { get; }
 
         public Fixture()
@@ -258,6 +276,7 @@ public class ApplicationStartupTests
                 Settings,
                 Launchers,
                 DiscordInvites,
+                Prompts,
                 NullLogger<ApplicationStartup>.Instance
             );
         }
