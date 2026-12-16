@@ -6,6 +6,7 @@ using WheelWizard.Mods;
 using WheelWizard.Recomp;
 using WheelWizard.Recomp.Domain;
 using WheelWizard.Shared;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Test.Features.Recomp;
 
@@ -187,6 +188,19 @@ public class RecompLauncherTests
     }
 
     [Fact]
+    public async Task FailedModPreparation_StopsBeforeReconciliationAndLaunch()
+    {
+        using var fixture = new Fixture();
+        var error = Fail("Award.szs", MessageTranslation.Warning_AwardArchiveInMod);
+        fixture.Mods.PrepareModsForLaunch("patches", false, Arg.Any<IProgress<ModOperationProgress>>()).Returns((OperationResult)error);
+
+        var result = await fixture.Launcher.Launch();
+
+        Assert.Same(error, result.Error);
+        Assert.Empty(fixture.Install.ReceivedCalls());
+    }
+
+    [Fact]
     public async Task CancelledPreparation_DoesNotLaunchGame()
     {
         using var fixture = new Fixture();
@@ -210,6 +224,7 @@ public class RecompLauncherTests
         public IRecompDolphinDataService Nand { get; } = Substitute.For<IRecompDolphinDataService>();
         public IRecompPresentation Presentation { get; } = Substitute.For<IRecompPresentation>();
         public ILaunchPrompts Prompts { get; } = Substitute.For<ILaunchPrompts>();
+        public IModsLaunchService Mods { get; } = Substitute.For<IModsLaunchService>();
         public ICrashReportCollector CrashReports { get; } = Substitute.For<ICrashReportCollector>();
         public CancellationTokenSource Cancellation { get; } = new();
         public List<RecompOperationProgress> Progress { get; } = [];
@@ -233,14 +248,13 @@ public class RecompLauncherTests
                     ScopeClosed = true;
                     return result;
                 });
-            var mods = Substitute.For<IModsLaunchService>();
-            mods.PrepareModsForLaunch(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IProgress<ModOperationProgress>>()).Returns(Ok());
+            Mods.PrepareModsForLaunch(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IProgress<ModOperationProgress>>()).Returns(Ok());
             var paths = Substitute.For<ICustomDistributionPaths>();
             paths.PatchesFolderPath.Returns("patches");
             Launcher = new RecompLauncher(
                 Install,
                 distributions,
-                mods,
+                Mods,
                 Nand,
                 paths,
                 new Launching.InlineModPresentation(),

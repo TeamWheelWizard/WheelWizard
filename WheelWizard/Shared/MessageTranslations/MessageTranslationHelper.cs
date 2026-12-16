@@ -50,6 +50,8 @@ public enum MessageTranslation
     Warning_RecompInstallationBusy = 1016,
     Warning_RecompDownloadTimeout = 1017,
     Warning_RecompUnsupportedDisc = 1018,
+    Warning_AwardArchiveInMod = 1019,
+    Warning_AwardArchiveInPatches = 1020,
 
     #endregion
 
@@ -110,6 +112,14 @@ public static class MessageTranslationHelper
             #region Warnings
 
             MessageTranslation.Warning_StanderdWarning => ("Warning", "Something went wrong!"),
+            MessageTranslation.Warning_AwardArchiveInMod => (
+                t("message_warning.award_archive.title"),
+                t("message_warning.award_archive.mods")
+            ),
+            MessageTranslation.Warning_AwardArchiveInPatches => (
+                t("message_warning.award_archive.title"),
+                t("message_warning.award_archive.files")
+            ),
             MessageTranslation.Warning_InvalidPathSettings => (
                 t("message_warning.invalid_paths.title"),
                 t("message_warning.invalid_paths.extra")

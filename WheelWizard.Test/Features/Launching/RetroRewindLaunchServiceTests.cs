@@ -26,7 +26,8 @@ public class RetroRewindLaunchServiceTests
 
         Assert.True((await fixture.Service.LaunchAsync(beta)).IsSuccess);
 
-        await fixture.Mods.Received(1).PrepareModsForLaunch(patches, true, Arg.Any<IProgress<ModOperationProgress>>());
+        await fixture.Mods.Received(1).PrepareModsForLaunch(patches, true, Arg.Any<IProgress<ModOperationProgress>>(), Arg.Any<Action>());
+        fixture.Dolphin.Received(1).KillDolphin();
         fixture.Descriptor.Received(1).GenerateLaunchJson(xml);
         fixture.Remotes.Received(1).SetVirtualRemoteEnabled("/dolphin/Config", false);
         await fixture.Dolphin.Received(1).PreflightDolphinVersionAsync();
@@ -82,12 +83,14 @@ public class RetroRewindLaunchServiceTests
     {
         var fixture = new Fixture();
         fixture
-            .Mods.PrepareModsForLaunch(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IProgress<ModOperationProgress>>())
+            .Mods.PrepareModsForLaunch(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IProgress<ModOperationProgress>>(), Arg.Any<Action>())
             .Returns(Fail("preparation failed"));
 
         Assert.True((await fixture.Service.LaunchAsync()).IsFailure);
 
         Assert.Empty(fixture.Descriptor.ReceivedCalls());
+        fixture.Dolphin.DidNotReceive().KillDolphin();
+        Assert.Empty(fixture.Remotes.ReceivedCalls());
         await fixture.Dolphin.DidNotReceive().LaunchDolphin(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<OperationResult>());
     }
 
@@ -178,7 +181,12 @@ public class RetroRewindLaunchServiceTests
             dolphinPaths.ConfigFolderPath.Returns("/dolphin/Config");
             Dolphin.PreflightDolphinVersionAsync().Returns(Ok());
             Dolphin.LaunchDolphin(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<OperationResult>()).Returns(Ok());
-            Mods.PrepareModsForLaunch(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IProgress<ModOperationProgress>>()).Returns(Ok());
+            Mods.PrepareModsForLaunch(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IProgress<ModOperationProgress>>(), Arg.Any<Action>())
+                .Returns(call =>
+                {
+                    call.Arg<Action>()();
+                    return Ok();
+                });
             Service = new(
                 settings,
                 Fs,
