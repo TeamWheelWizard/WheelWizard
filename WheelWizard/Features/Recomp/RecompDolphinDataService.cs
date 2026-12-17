@@ -358,10 +358,27 @@ public sealed class RecompDolphinDataService(
         return settings.Set(setting, value);
     }
 
-    private bool Overlaps(string first, string second) =>
-        fileSystem.Path.PathsEqual(first, second)
-        || fileSystem.Path.IsDescendantPath(first, second)
-        || fileSystem.Path.IsDescendantPath(second, first);
+    private bool Overlaps(string first, string second)
+    {
+        first = ResolveLinkedFolder(first);
+        second = ResolveLinkedFolder(second);
+        return fileSystem.Path.PathsEqual(first, second)
+            || fileSystem.Path.IsDescendantPath(first, second)
+            || fileSystem.Path.IsDescendantPath(second, first);
+    }
+
+    // A symlink or junction can make two different paths name the same folder.
+    private string ResolveLinkedFolder(string folderPath)
+    {
+        try
+        {
+            return fileSystem.DirectoryInfo.New(folderPath).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? folderPath;
+        }
+        catch (IOException)
+        {
+            return folderPath;
+        }
+    }
 
     private void CopyDirectory(string sourceFolder, string destinationFolder)
     {
