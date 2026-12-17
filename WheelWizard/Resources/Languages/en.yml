@@ -284,6 +284,7 @@ en:
     recomp_gx_worker: Draws the game on its own thread so it runs faster. Turn this
       off if you get crashes or broken graphics. Takes effect the next time the game
       starts.
+    recomp_needs_newer_windows: WiiCompiled needs Windows 10 version 1903 or newer.
     recomp_prevent_stutters: While a shader is still compiling, the objects that need
       it are skipped for a few frames instead of the whole game stalling until it
       is ready. You get a tiny bit of pop-in instead of a stutter.

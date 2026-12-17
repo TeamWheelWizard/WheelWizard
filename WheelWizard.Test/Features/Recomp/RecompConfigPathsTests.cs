@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Testably.Abstractions.Testing;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Discovery;
@@ -174,6 +175,59 @@ public class RecompConfigPathsTests
     }
 
     [Fact]
+    public void CopyNand_ThatFails_SaysWhyAndLogsTheCause()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/dolphin/Wii/title");
+        fixture.Fs.File.WriteAllText("/dolphin/Wii/title/rksys.dat", "dolphin");
+        var cause = new IOException("The process cannot access the file because it is being used by another process.");
+        WheelWizard.Shared.OperationResult result;
+        using (
+            fixture.Fs.Intercept.Event(
+                _ => throw cause,
+                change =>
+                    change.FileSystemType == FileSystemTypes.File && change.Path.StartsWith("/data/Recomp/Nand/", StringComparison.Ordinal)
+            )
+        )
+        {
+            result = fixture.Service.CopyNandForRecomp();
+        }
+
+        Assert.True(result.IsFailure);
+        Assert.Equal($"Wheel Wizard could not copy the Dolphin Wii data folder: {cause.Message}", result.Error.Message);
+        Assert.Contains(
+            fixture.Logger.ReceivedCalls(),
+            call =>
+                call.GetMethodInfo().Name == nameof(ILogger.Log)
+                && call.GetArguments()[0] is LogLevel.Error
+                && ReferenceEquals(call.GetArguments()[3], cause)
+        );
+    }
+
+    [Theory]
+    [InlineData("/data")]
+    [InlineData("/data/Recomp")]
+    [InlineData("/data/Recomp/Nand")]
+    [InlineData("/data/Recomp/Nand/Wii")]
+    public void CopyNand_RefusesAWiiFolderThatOverlapsTheCopy(string nandRoot)
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory(nandRoot + "/title");
+        fixture.Fs.File.WriteAllText(nandRoot + "/title/rksys.dat", "dolphin");
+        fixture.NandOverride.Set(nandRoot, skipSave: true);
+
+        var result = fixture.Service.CopyNandForRecomp();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            "Wheel Wizard could not copy the Dolphin Wii data folder because it overlaps the folder WiiCompiled keeps its copy in.",
+            result.Error.Message
+        );
+        Assert.Equal("dolphin", fixture.Fs.File.ReadAllText(nandRoot + "/title/rksys.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+    }
+
+    [Fact]
     public void CopyNand_ThatCannotMoveTheEarlierCopyAside_LeavesItAlone()
     {
         var fixture = new Fixture();
@@ -246,6 +300,7 @@ public class RecompConfigPathsTests
         public WhWzSetting<bool> NandRootApplied { get; } = new("RecompNandRootApplied", false);
         public IRecompSettingManager RecompSettings { get; } = Substitute.For<IRecompSettingManager>();
         public ICustomDistributionPaths Distribution { get; } = Substitute.For<ICustomDistributionPaths>();
+        public ILogger<RecompDolphinDataService> Logger { get; } = Substitute.For<ILogger<RecompDolphinDataService>>();
         public RecompDolphinDataService Service { get; }
 
         public Fixture(bool withConfig = true)
@@ -291,7 +346,8 @@ public class RecompConfigPathsTests
                 Substitute.For<IDolphinDiscoveryService>(),
                 paths,
                 Distribution,
-                System.TimeProvider.System
+                System.TimeProvider.System,
+                Logger
             );
         }
     }

@@ -53,8 +53,27 @@ public class RecompToolkitRecoveryTests
         var result = await fixture.Service.InstallAsync();
 
         Assert.True(result.IsFailure);
-        Assert.Equal("The repair failed.", result.Error.Message);
+        Assert.StartsWith("GitHub's request limit prevented Wheel Wizard from checking for WiiCompiled updates", result.Error.Message);
+        Assert.Contains("the installed version v0.9.10, which failed: The repair failed.", result.Error.Message);
+        Assert.EndsWith("Please try again later.", result.Error.Message);
         Assert.Equal(1, fixture.Runner.Count("--repair-products"));
+    }
+
+    [Fact]
+    public async Task Install_SaysTheInstalledHostRanWhenGitHubIsUnreachable()
+    {
+        var fixture = new Fixture(code: null);
+        fixture.FailReleaseLookup(new HttpRequestException("No such host is known. (api.github.com:443)"));
+
+        var result = await fixture.Service.InstallAsync();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            "Wheel Wizard could not check for WiiCompiled updates, so it used the installed version v0.9.10, which failed: The repair failed. Check your internet connection and try again.",
+            result.Error.Message
+        );
+        Assert.Equal(1, fixture.Runner.Count("--repair-products"));
+        Assert.Equal(0, fixture.Runner.Count("--silent"));
     }
 
     [Fact]
@@ -163,6 +182,11 @@ public class RecompToolkitRecoveryTests
                 .GetReleasesAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>())
                 .Returns(Task.FromResult<OperationResult<List<GithubRelease>>>(error));
         }
+
+        public void FailReleaseLookup(Exception exception) =>
+            _gitHub
+                .GetReleasesAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>())
+                .Returns(Task.FromResult<OperationResult<List<GithubRelease>>>(exception));
 
         public Fixture(string? code, bool silentSucceeds = true)
         {

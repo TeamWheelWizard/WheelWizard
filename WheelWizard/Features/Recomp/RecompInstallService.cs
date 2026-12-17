@@ -416,16 +416,19 @@ public sealed class RecompInstallService : IRecompInstallService
         // it owns the installed toolkit/workspace and can bring changed compile inputs current offline.
         if (lookup.IsFailure)
         {
-            if (hasInstalledHost && await InstalledHostCanRepairAsync(installedVersion, cancellationToken))
-                return await RepairWhatTheCheckDemandsAsync(
-                    progress,
-                    payloadMode,
-                    forceRetroRebuild,
-                    reapplyRelease: null,
-                    cancellationToken
-                );
+            if (!hasInstalledHost || !await InstalledHostCanRepairAsync(installedVersion, cancellationToken))
+                return lookup.Error;
 
-            return lookup.Error;
+            var repairResult = await RepairWhatTheCheckDemandsAsync(
+                progress,
+                payloadMode,
+                forceRetroRebuild,
+                reapplyRelease: null,
+                cancellationToken
+            );
+            return repairResult.IsFailure && repairResult.Error.Message != InstallationBusyMessage
+                ? RecompSetupHostAcquirer.ExplainInstalledHostFailure(repairResult.Error, lookup.Error, installedVersion)
+                : repairResult;
         }
 
         var release = lookup.Value;

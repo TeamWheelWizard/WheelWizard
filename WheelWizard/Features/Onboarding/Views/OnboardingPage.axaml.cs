@@ -109,7 +109,14 @@ public partial class OnboardingPage : UserControl, IBlockingPage
 
         _navigation.IsLocked = true;
         _onboarding.MarkStarted();
-        if (_onboarding.IsWiiCompiledAvailable)
+        // A Windows too old for WiiCompiled still sees it, with the reason it cannot be picked.
+        if (RecompPlatform.IsWindowsTooOld)
+        {
+            WiiCompiledTile.IsEnabled = false;
+            WiiCompiledDescriptionText.Text = t("helper_text.recomp_needs_newer_windows");
+        }
+
+        if (_onboarding.IsWiiCompiledAvailable || RecompPlatform.IsWindowsTooOld)
             Show(Step.Choice);
         else
             _ = EnterDolphinPathAsync(remember: false);

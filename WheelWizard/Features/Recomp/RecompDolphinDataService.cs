@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using Microsoft.Extensions.Logging;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Discovery;
 using WheelWizard.Settings;
@@ -61,7 +62,8 @@ public sealed class RecompDolphinDataService(
     IDolphinDiscoveryService dolphinDiscovery,
     IRecompPaths paths,
     ICustomDistributionPaths distributionPaths,
-    TimeProvider time
+    TimeProvider time,
+    ILogger<RecompDolphinDataService> logger
 ) : IRecompDolphinDataService
 {
     public bool IsSharingEnabled => settings.Get<bool>(settings.RECOMP_USE_DOLPHIN_DATA);
@@ -163,23 +165,31 @@ public sealed class RecompDolphinDataService(
             return Fail("No Dolphin Wii data folder was found to copy.");
 
         var destination = paths.NandCopyFolderPath;
+        // Copying a folder into itself never ends, and moving the earlier copy aside would move the source with it.
+        if (Overlaps(source, destination))
+            return Fail(
+                "Wheel Wizard could not copy the Dolphin Wii data folder because it overlaps the folder WiiCompiled keeps its copy in."
+            );
+
         string? backup;
         try
         {
             backup = SetAsideExistingCopy(destination);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            logger.LogError(exception, "Could not move the earlier WiiCompiled Wii data copy aside");
             // The earlier copy is still in place, so there is nothing of this attempt to clean up.
-            return Fail("Wheel Wizard could not move the earlier WiiCompiled Wii data copy aside.");
+            return Fail($"Wheel Wizard could not move the earlier WiiCompiled Wii data copy aside: {exception.Message}");
         }
 
         try
         {
             CopyDirectory(source, destination);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            logger.LogError(exception, "Could not copy the Dolphin Wii data folder for WiiCompiled");
             // A half-written copy must not survive: NandFolderPath would hand the recomp a NAND with
             // silently missing saves. Only this attempt's own files are removed; the earlier copy comes back.
             try
@@ -189,13 +199,14 @@ public sealed class RecompDolphinDataService(
                 if (backup is not null && !fileSystem.Directory.Exists(destination))
                     fileSystem.Directory.Move(backup, destination);
             }
-            catch
+            catch (Exception cleanupException)
             {
                 // The partial copy could not be removed either; the validation on read still guards it, and
                 // the earlier copy is still in its backup folder.
+                logger.LogWarning(cleanupException, "Could not remove the partial WiiCompiled Wii data copy");
             }
 
-            return Fail("Wheel Wizard could not copy the Dolphin Wii data folder.");
+            return Fail($"Wheel Wizard could not copy the Dolphin Wii data folder: {exception.Message}");
         }
 
         return Ok();
@@ -346,6 +357,11 @@ public sealed class RecompDolphinDataService(
         settings.Set(setting, "", skipSave: true);
         return settings.Set(setting, value);
     }
+
+    private bool Overlaps(string first, string second) =>
+        fileSystem.Path.PathsEqual(first, second)
+        || fileSystem.Path.IsDescendantPath(first, second)
+        || fileSystem.Path.IsDescendantPath(second, first);
 
     private void CopyDirectory(string sourceFolder, string destinationFolder)
     {
