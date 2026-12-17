@@ -40,6 +40,25 @@ public static class ProblemCategories
         };
 }
 
+/// <summary>Which onboarding install failed. The slug is the report's reason.</summary>
+public enum OnboardingFailure
+{
+    Dolphin,
+    RetroRewind,
+    WiiCompiled,
+}
+
+public static class OnboardingFailures
+{
+    public static string Slug(this OnboardingFailure failure) =>
+        failure switch
+        {
+            OnboardingFailure.Dolphin => "onboarding_dolphin",
+            OnboardingFailure.RetroRewind => "onboarding_retro_rewind",
+            _ => "onboarding_wiicompiled",
+        };
+}
+
 /// <summary>One file of a crash report. Text files are sent as UTF-8, binary files (Crash.pul) as base64.</summary>
 public sealed record CrashReportFile(string Name, byte[] Content, bool IsBinary);
 

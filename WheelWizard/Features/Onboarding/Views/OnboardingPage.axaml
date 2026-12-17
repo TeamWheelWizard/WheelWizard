@@ -55,7 +55,8 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid>
+    <!-- A long install error must not push its buttons out of reach -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Width="420" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
             <StackPanel Spacing="16">
                 <components:ActionButton x:Name="BackButton"
@@ -155,6 +156,9 @@
                     <components:ActionButton x:Name="StepRetryButton" Tone="Brand" HorizontalAlignment="Stretch"
                                              IconData="{StaticResource Refresh}"
                                              Text="{loc:T onboarding.retry}" Click="StepRetry_OnClick" />
+                    <components:ActionButton x:Name="StepReportButton" Variant="Link" Tone="Secondary"
+                                             HorizontalAlignment="Center" IconData="{StaticResource ArrowUp}"
+                                             Text="{loc:T onboarding.report}" Click="StepReport_OnClick" />
                     <components:ActionButton x:Name="SelectOwnInsteadButton" Variant="Link" Tone="Secondary"
                                              HorizontalAlignment="Center"
                                              Text="{loc:T onboarding.dolphin_select_own_instead}" Click="SelectOwnInstead_OnClick" />
@@ -225,14 +229,23 @@
             </StackPanel>
 
             <!-- The background Retro Rewind download -->
-            <Grid x:Name="RetroRewindStatus" ColumnDefinitions="Auto,*,Auto" Margin="2,4,2,0">
+            <Grid x:Name="RetroRewindStatus" ColumnDefinitions="Auto,*,Auto,Auto" Margin="2,4,2,0">
                 <components:Spinner x:Name="RetroRewindSpinner" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
                 <PathIcon x:Name="RetroRewindIcon" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
                 <TextBlock x:Name="RetroRewindText" Grid.Column="1" Classes="TinyText" VerticalAlignment="Center" />
-                <components:ActionButton x:Name="RetroRewindRetryButton" Grid.Column="2"
+                <components:ActionButton x:Name="RetroRewindReportButton" Grid.Column="2"
+                                         Variant="Link" Tone="Secondary" Padding="0" MinHeight="0" Margin="0,0,12,0"
+                                         Text="{loc:T onboarding.report_short}" Click="RetroRewindReport_OnClick" />
+                <components:ActionButton x:Name="RetroRewindRetryButton" Grid.Column="3"
                                          Variant="Link" Tone="Brand" Padding="0" MinHeight="0"
                                          Text="{loc:T onboarding.retry}" Click="RetroRewindRetry_OnClick" />
             </Grid>
+
+            <!-- The sidebar's Report a problem is out of reach until the onboarding finishes -->
+            <components:ActionButton x:Name="ReportProblemButton"
+                                     Variant="Link" Tone="Secondary" Padding="0" MinHeight="0" Margin="0,8,0,0"
+                                     HorizontalAlignment="Center"
+                                     Text="{loc:T action.report_problem}" Click="ReportProblem_OnClick" />
         </StackPanel>
-    </Grid>
+    </ScrollViewer>
 </UserControl>

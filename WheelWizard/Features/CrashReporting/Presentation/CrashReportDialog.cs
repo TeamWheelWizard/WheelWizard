@@ -88,15 +88,20 @@ public sealed class CrashReportDialog(
                 var copied = await TryCopyAsync(box, reportId);
                 box.SetFooterText(
                     t(copied ? "text.crash_report_id" : "text.crash_report_id_not_copied", new { id = reportId })
-                        // Setup reports carry no environment, so no install id to match against.
-                        + (report.Source == CrashReportSource.Setup ? "" : InstallIdLine())
+                        // A WiiCompiled update failure carries no environment, so no install id to match against.
+                        + (
+                            report.Source != CrashReportSource.Setup
+                            || report.Files.Any(file => file.Name == CrashReportEnvironment.FileName)
+                                ? InstallIdLine()
+                                : ""
+                        )
                 );
             },
             ActionButtonTone.Brand
         );
 
-        // Retro Rewind on Dolphin gets OK and Upload only; issues are for WiiCompiled.
-        if (report.Source == CrashReportSource.Dolphin)
+        // Issues go to the WiiCompiled repository, so everything else gets OK and Upload only.
+        if (!IsAboutWiiCompiled(report))
             return;
 
         var openingIssue = false;
@@ -128,6 +133,15 @@ public sealed class CrashReportDialog(
             }
         );
     }
+
+    private static bool IsAboutWiiCompiled(CrashReport report) =>
+        report.Source switch
+        {
+            CrashReportSource.WiiCompiled => true,
+            CrashReportSource.Setup => report.Reason != OnboardingFailure.Dolphin.Slug()
+                && report.Reason != OnboardingFailure.RetroRewind.Slug(),
+            _ => false,
+        };
 
     public async Task ShowProblemReportAsync()
     {

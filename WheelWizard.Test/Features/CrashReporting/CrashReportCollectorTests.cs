@@ -7,6 +7,7 @@ using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.Recomp;
+using WheelWizard.Shared;
 
 namespace WheelWizard.Test.Features.CrashReporting;
 
@@ -488,6 +489,22 @@ public class CrashReportCollectorTests
         Assert.Null(report.Contact);
         Assert.Equal(["environment.txt", "patches.txt"], report.Files.Select(file => file.Name));
         fixture.Environment.Received(1).Describe(CrashReportSource.Problem, null);
+    }
+
+    [Fact]
+    public void OnboardingFailure_CarriesTheErrorAndTheSetup()
+    {
+        var fixture = new Fixture();
+        var error = OperationError.Fail(new IOException("disk full"));
+
+        var report = fixture.Collector.CollectOnboardingFailure(OnboardingFailure.RetroRewind, error);
+
+        Assert.Equal(CrashReportSource.Setup, report.Source);
+        Assert.Equal("onboarding_retro_rewind", report.Reason);
+        Assert.Equal("disk full", report.Category);
+        Assert.Contains("IOException", report.Details);
+        Assert.Equal(["environment.txt"], report.Files.Select(file => file.Name));
+        fixture.Environment.Received(1).Describe(CrashReportSource.Setup, null);
     }
 
     [Theory]

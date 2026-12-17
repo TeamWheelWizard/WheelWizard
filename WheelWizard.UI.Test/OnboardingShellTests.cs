@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Testably.Abstractions.Testing;
 using WheelWizard.ApplicationData;
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.DiscImages;
 using WheelWizard.DolphinInstaller;
@@ -33,7 +34,7 @@ namespace WheelWizard.UI.Test;
 public class OnboardingShellTests
 {
     [AvaloniaFact]
-    public void WiiCompiledSetup_ShowsSteamOsHelpAndClearsItOnRetry()
+    public async Task WiiCompiledSetup_ShowsSteamOsHelpAndClearsItOnRetry()
     {
         var onboarding = Substitute.For<IOnboardingService>();
         onboarding.IsWiiCompiledAvailable.Returns(true);
@@ -51,6 +52,10 @@ public class OnboardingShellTests
         var settings = Substitute.For<ISettingsManager>();
         settings.GAME_LOCATION.Returns(new WhWzSetting<string>("GameLocation", "game.rvz"));
         settings.Get(settings.GAME_LOCATION).Returns("game.rvz");
+        var crashReports = Substitute.For<ICrashReportCollector>();
+        var crashReport = new CrashReport(CrashReportSource.Setup, "onboarding_wiicompiled", "Another error", null, null, []);
+        crashReports.CollectOnboardingFailure(OnboardingFailure.WiiCompiled, Arg.Any<OperationError>()).Returns(crashReport);
+        var crashDialog = Substitute.For<ICrashReportDialog>();
         var page = new OnboardingPage(
             onboarding,
             download,
@@ -60,6 +65,8 @@ public class OnboardingShellTests
             Substitute.For<IDiscImageService>(),
             Substitute.For<INavigationService>(),
             settings,
+            crashReports,
+            crashDialog,
             NullLogger<OnboardingPage>.Instance
         );
 
@@ -72,13 +79,25 @@ public class OnboardingShellTests
         var link = page.FindControl<ActionButton>("SteamOsFlathubLink")!;
         Assert.True(link.IsVisible);
         Assert.Contains("Flathub", link.Text);
+        var report = page.FindControl<ActionButton>("StepReportButton")!;
+        Assert.False(report.IsVisible);
 
         page.FindControl<ActionButton>("StepRetryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(link.IsVisible);
         Assert.Contains("unmodified Mario Kart Wii", error.Text);
+        Assert.False(report.IsVisible);
 
         page.FindControl<ActionButton>("StepRetryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Contains("Another error", error.Text);
+        Assert.True(report.IsVisible);
+
+        report.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        for (var i = 0; i < 100 && report.IsLoading; i++)
+            await Task.Delay(10);
+        crashDialog.Received(1).ShowSetupError(Arg.Is<OperationError>(e => e.Message == "Another error"), crashReport);
+
+        page.FindControl<ActionButton>("ReportProblemButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await crashDialog.Received(1).ShowProblemReportAsync();
     }
 
     [AvaloniaFact]

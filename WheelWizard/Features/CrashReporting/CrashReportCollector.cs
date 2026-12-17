@@ -29,6 +29,9 @@ public interface ICrashReportCollector
     /// <summary>A report for a failed WiiCompiled install or update, made from Wheel Wizard's own log.</summary>
     CrashReport CollectSetupFailure(OperationError error);
 
+    /// <summary>A report for an install that failed during the onboarding, with the setup details and Wheel Wizard's log.</summary>
+    CrashReport CollectOnboardingFailure(OnboardingFailure failure, OperationError error);
+
     /// <summary>A "Report a problem" report: the user's own words plus the same setup details a crash report has.</summary>
     CrashReport CollectProblem(ProblemCategory category, string description, string? contact);
 
@@ -242,6 +245,14 @@ public sealed class CrashReportCollector(
 
         var details = error.Exception?.ToString();
         return new(CrashReportSource.Setup, "setup_failed", error.Message, details, WheelWizardLogsFolderPath, files);
+    }
+
+    public CrashReport CollectOnboardingFailure(OnboardingFailure failure, OperationError error)
+    {
+        var files = new List<CrashReportFile>();
+        AddEnvironment(files, CrashReportSource.Setup);
+        AddOptional("Wheel Wizard's log", () => AddWheelWizardLog(files));
+        return new(CrashReportSource.Setup, failure.Slug(), error.Message, error.Exception?.ToString(), WheelWizardLogsFolderPath, files);
     }
 
     public CrashReport CollectProblem(ProblemCategory category, string description, string? contact)
