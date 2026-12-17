@@ -374,11 +374,19 @@ public sealed class RecompDolphinDataService(
         {
             var fullPath = fileSystem.Path.GetFullPath(folderPath);
             var resolved = fileSystem.Path.GetPathRoot(fullPath) ?? "";
-            foreach (var part in fullPath[resolved.Length..].Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries))
+            char[] separators = [fileSystem.Path.DirectorySeparatorChar, fileSystem.Path.AltDirectorySeparatorChar];
+            foreach (var part in fullPath[resolved.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
             {
                 resolved = fileSystem.Path.Combine(resolved, part);
-                if (fileSystem.DirectoryInfo.New(resolved).ResolveLinkTarget(returnFinalTarget: true) is { } target)
-                    resolved = target.FullName;
+                try
+                {
+                    if (fileSystem.DirectoryInfo.New(resolved).ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                        resolved = target.FullName;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // A folder that does not exist yet is not a link; keep the resolved parent.
+                }
             }
 
             return resolved;
