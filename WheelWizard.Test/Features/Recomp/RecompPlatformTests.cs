@@ -17,6 +17,26 @@ public class RecompPlatformTests
         Assert.Equal($"WiiCompiled-Setup-*{Path.GetExtension(result)}", RecompPlatform.CachedSetupSearchPattern);
     }
 
+    [Theory]
+    [InlineData("10.0.17763.0", true)]
+    [InlineData("10.0.18361.0", true)]
+    [InlineData("6.3.9600.0", true)]
+    [InlineData("10.0.18362.0", false)]
+    [InlineData("10.0.19045.0", false)]
+    [InlineData("10.0.26100.0", false)]
+    public void WindowsOlderThan1903_IsTooOldForTheSetup(string version, bool tooOld) =>
+        Assert.Equal(tooOld, RecompPlatform.IsTooOldWindows(Version.Parse(version)));
+
+    [Fact]
+    public void WindowsIsOnlySupportedWhenTheSetupRunsOnIt()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Equal(!RecompPlatform.IsTooOldWindows(Environment.OSVersion.Version), RecompPlatform.IsSupported);
+        Assert.Equal(RecompPlatform.IsTooOldWindows(Environment.OSVersion.Version), RecompPlatform.IsWindowsTooOld);
+    }
+
     [Fact]
     public void MacUsesThePublishedHostAndMetal()
     {

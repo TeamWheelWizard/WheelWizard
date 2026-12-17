@@ -417,7 +417,16 @@ internal sealed class Session
             NullLogger<ManagedDolphinService>.Instance
         );
 
-        RecompData = new RecompDolphinDataService(Settings, RecompSettings, fs, discovery, RecompPaths, Paths, System.TimeProvider.System);
+        RecompData = new RecompDolphinDataService(
+            Settings,
+            RecompSettings,
+            fs,
+            discovery,
+            RecompPaths,
+            Paths,
+            System.TimeProvider.System,
+            NullLogger<RecompDolphinDataService>.Instance
+        );
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(IRecompDolphinDataService)).Returns(RecompData);
         var recompInstall = Substitute.For<IRecompInstallService>();

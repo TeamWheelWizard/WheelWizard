@@ -25,6 +25,9 @@ public sealed class RecompSetupHostAcquirer(
     public const int DownloadPercentFloor = 5;
     public const int SetupPercentFloor = 35;
 
+    private const string RateLimitedMessage =
+        "GitHub's request limit prevented Wheel Wizard from checking for WiiCompiled updates. Please try again later.";
+
     public async Task<RecompRelease?> TryGetLatestReleaseAsync(CancellationToken cancellationToken)
     {
         var result = await GetLatestReleaseAsync(cancellationToken);
@@ -44,7 +47,7 @@ public sealed class RecompSetupHostAcquirer(
         {
             logger.LogWarning("Could not retrieve the recomp releases: {Message}", releasesResult.Error.Message);
             if (releasesResult.Error.Exception is ApiException api && IsRateLimited(api))
-                return Fail("GitHub's request limit prevented Wheel Wizard from checking for WiiCompiled updates. Please try again later.");
+                return Fail(RateLimitedMessage);
         }
         else if (RecompReleaseResolver.FindLatest(releasesResult.Value) is { } release)
         {
@@ -53,6 +56,34 @@ public sealed class RecompSetupHostAcquirer(
 
         return Fail("Could not verify a current WiiCompiled setup release or installed repair host.");
     }
+
+    /// <summary>
+    /// The installed host only runs instead of the release when the release lookup failed, so it may be an
+    /// outdated one whose failure a newer release already fixes. Its failure says so, and how to get past it.
+    /// </summary>
+    public static OperationError ExplainInstalledHostFailure(OperationError error, OperationError lookupError, string? installedVersion)
+    {
+        // A full drive is not something a newer release fixes.
+        if (error.MessageTranslation is not null || IsSetupSpaceWarning(error.Message))
+            return error;
+
+        var installed = RecompVersion.TryParse(installedVersion, out var parsed)
+            ? $"the installed version v{parsed}"
+            : "the installed version";
+        var message =
+            lookupError.Message == RateLimitedMessage
+                ? $"GitHub's request limit prevented Wheel Wizard from checking for WiiCompiled updates, so it used {installed}, which failed: {error.Message} Please try again later."
+                : $"Wheel Wizard could not check for WiiCompiled updates, so it used {installed}, which failed: {error.Message} Check your internet connection and try again.";
+        return new OperationError { Message = message, Exception = error.Exception };
+    }
+
+    public static bool IsSetupSpaceWarning(string message) =>
+        message.StartsWith("Not enough free space on ", StringComparison.Ordinal)
+        && (
+            message.Contains(". Setup needs approximately ", StringComparison.Ordinal)
+            || message.Contains(". Local recompilation needs approximately ", StringComparison.Ordinal)
+        )
+        && message.EndsWith(" GiB is available.", StringComparison.Ordinal);
 
     private static bool IsRateLimited(ApiException error)
     {

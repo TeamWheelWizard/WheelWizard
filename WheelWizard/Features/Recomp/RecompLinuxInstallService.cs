@@ -276,13 +276,18 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
 
         // The installed host repairs on its own, offline included, as long as no newer release exists.
         if (await InstalledHostIsCurrentAsync(state, latest, cancellationToken))
-            return await RepairWhatTheCheckDemandsAsync(
+        {
+            var repairResult = await RepairWhatTheCheckDemandsAsync(
                 progress,
                 payloadMode,
                 forceRetroRebuild,
                 reportCompletion: true,
                 cancellationToken
             );
+            return repairResult.IsFailure && lookup is { IsFailure: true }
+                ? RecompSetupHostAcquirer.ExplainInstalledHostFailure(repairResult.Error, lookup.Error, state!.SetupVersion)
+                : repairResult;
+        }
 
         // Return early in case we have to use the bundled recomp
         if (lookup is null)

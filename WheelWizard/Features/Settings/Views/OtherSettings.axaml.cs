@@ -71,11 +71,15 @@ public partial class OtherSettings : UserControl
         // Always loads
 
         // The recomp only runs where a setup backend exists for it, so elsewhere the whole section stays hidden.
+        // A Windows too old for the setup still shows it, to say why it cannot be turned on.
         var recompSupported = RecompPlatform.IsSupported;
-        RecompSectionLabel.IsVisible = recompSupported;
-        RecompBorder.IsVisible = recompSupported;
+        RecompSectionLabel.IsVisible = recompSupported || RecompPlatform.IsWindowsTooOld;
+        RecompBorder.IsVisible = recompSupported || RecompPlatform.IsWindowsTooOld;
+        EnableRecomp.IsEnabled = recompSupported;
         if (recompSupported)
             EnableRecomp.IsChecked = SettingsService.Get<bool>(SettingsService.ENABLE_RECOMP);
+        else if (RecompPlatform.IsWindowsTooOld)
+            EnableRecompHelperText.Text = t("helper_text.recomp_needs_newer_windows");
     }
 
     private void RefreshRetroRewindVersion()

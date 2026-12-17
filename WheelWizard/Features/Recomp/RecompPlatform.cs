@@ -30,7 +30,18 @@ public static class RecompPlatform
     /// <summary>Whether this platform drives the setup through its subcommand interface (Linux and macOS).</summary>
     public static bool UsesSubcommandSetup => IsLinux || IsMacOS;
 
-    public static bool IsSupported => OperatingSystem.IsWindows() || UsesSubcommandSetup;
+    public static bool IsSupported => (OperatingSystem.IsWindows() && !IsWindowsTooOld) || UsesSubcommandSetup;
+
+    /// <summary>The oldest Windows the setup runs on, Windows 10 version 1903. It refuses anything older.</summary>
+    public static readonly Version MinimumWindowsVersion = new(10, 0, 18362);
+
+    /// <summary>
+    /// Whether this is a Windows the setup refuses to run on. WiiCompiled is then unsupported here, but unlike on
+    /// other platforms the settings and the onboarding still show it, to say why it cannot be used.
+    /// </summary>
+    public static bool IsWindowsTooOld { get; } = OperatingSystem.IsWindows() && IsTooOldWindows(Environment.OSVersion.Version);
+
+    public static bool IsTooOldWindows(Version version) => version < MinimumWindowsVersion;
 
     /// <summary>The macOS release asset, fixed by the recomp's packaging workflow. It is also the installed host's name.</summary>
     public const string MacReleaseAssetName = "WiiCompiled-Setup-macos.run";
