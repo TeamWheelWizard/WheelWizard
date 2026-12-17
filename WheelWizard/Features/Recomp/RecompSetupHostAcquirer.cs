@@ -63,7 +63,8 @@ public sealed class RecompSetupHostAcquirer(
     /// </summary>
     public static OperationError ExplainInstalledHostFailure(OperationError error, OperationError lookupError, string? installedVersion)
     {
-        if (error.MessageTranslation is not null)
+        // A full drive is not something a newer release fixes.
+        if (error.MessageTranslation is not null || IsSetupSpaceWarning(error.Message))
             return error;
 
         var installed = RecompVersion.TryParse(installedVersion, out var parsed)
@@ -75,6 +76,14 @@ public sealed class RecompSetupHostAcquirer(
                 : $"Wheel Wizard could not check for WiiCompiled updates, so it used {installed}, which failed: {error.Message} Check your internet connection and try again.";
         return new OperationError { Message = message, Exception = error.Exception };
     }
+
+    public static bool IsSetupSpaceWarning(string message) =>
+        message.StartsWith("Not enough free space on ", StringComparison.Ordinal)
+        && (
+            message.Contains(". Setup needs approximately ", StringComparison.Ordinal)
+            || message.Contains(". Local recompilation needs approximately ", StringComparison.Ordinal)
+        )
+        && message.EndsWith(" GiB is available.", StringComparison.Ordinal);
 
     private static bool IsRateLimited(ApiException error)
     {

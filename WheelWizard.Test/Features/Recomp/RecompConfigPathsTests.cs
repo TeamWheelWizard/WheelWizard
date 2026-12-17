@@ -245,6 +245,24 @@ public class RecompConfigPathsTests
     }
 
     [Fact]
+    public void CopyNand_RefusesACopyFolderReachedThroughALinkedParent()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/elsewhere");
+        fixture.Fs.Directory.Move("/data/Recomp", "/elsewhere/Recomp");
+        fixture.Fs.Directory.CreateSymbolicLink("/data/Recomp", "/elsewhere/Recomp");
+        fixture.Fs.Directory.CreateDirectory("/elsewhere/Recomp/Nand/title");
+        fixture.Fs.File.WriteAllText("/elsewhere/Recomp/Nand/title/rksys.dat", "wiicompiled progress");
+        fixture.NandOverride.Set("/elsewhere/Recomp/Nand", skipSave: true);
+
+        var result = fixture.Service.CopyNandForRecomp();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("wiicompiled progress", fixture.Fs.File.ReadAllText("/elsewhere/Recomp/Nand/title/rksys.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/elsewhere/Recomp", "Nand.backup-*"));
+    }
+
+    [Fact]
     public void CopyNand_ThatCannotMoveTheEarlierCopyAside_LeavesItAlone()
     {
         var fixture = new Fixture();

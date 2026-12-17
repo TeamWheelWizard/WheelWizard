@@ -367,14 +367,23 @@ public sealed class RecompDolphinDataService(
             || fileSystem.Path.IsDescendantPath(second, first);
     }
 
-    // A symlink or junction can make two different paths name the same folder.
+    // A symlink or junction, on the folder itself or a parent, can make two different paths name the same folder.
     private string ResolveLinkedFolder(string folderPath)
     {
         try
         {
-            return fileSystem.DirectoryInfo.New(folderPath).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? folderPath;
+            var fullPath = fileSystem.Path.GetFullPath(folderPath);
+            var resolved = fileSystem.Path.GetPathRoot(fullPath) ?? "";
+            foreach (var part in fullPath[resolved.Length..].Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                resolved = fileSystem.Path.Combine(resolved, part);
+                if (fileSystem.DirectoryInfo.New(resolved).ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                    resolved = target.FullName;
+            }
+
+            return resolved;
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return folderPath;
         }

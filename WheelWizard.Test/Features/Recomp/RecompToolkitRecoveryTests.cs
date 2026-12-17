@@ -77,6 +77,22 @@ public class RecompToolkitRecoveryTests
     }
 
     [Fact]
+    public void InstalledHostFailure_LeavesALowSpaceWarningAlone()
+    {
+        const string warning =
+            "Not enough free space on D:\\. Local recompilation needs approximately 16.0 GiB free, but only 5.2 GiB is available.";
+
+        var explained = RecompSetupHostAcquirer.ExplainInstalledHostFailure(
+            new OperationError { Message = warning },
+            new OperationError { Message = "Could not verify a current WiiCompiled setup release or installed repair host." },
+            "0.9.10"
+        );
+
+        Assert.Equal(warning, explained.Message);
+        Assert.True(RecompSetupHostAcquirer.IsSetupSpaceWarning(explained.Message));
+    }
+
+    [Fact]
     public async Task Install_AppliesTheReleaseAgain_WhenTheRepairCannotUseTheToolkit()
     {
         var fixture = new Fixture(RecompSetupResultEvent.ToolkitIntegrityCode);
