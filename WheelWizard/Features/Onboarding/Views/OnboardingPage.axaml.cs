@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
+using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.DiscImages;
 using WheelWizard.DolphinInstaller;
@@ -15,6 +16,7 @@ using WheelWizard.Settings;
 using WheelWizard.Shared.Desktop.Storage;
 using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Processes;
+using WheelWizard.Views.Components;
 using WheelWizard.Views.Dialogs;
 using WheelWizard.Views.Shell;
 using WheelWizard.Views.Shell.Navigation;
@@ -55,6 +57,8 @@ public partial class OnboardingPage : UserControl, IBlockingPage
     private readonly IDiscImageService _discImages;
     private readonly INavigationService _navigation;
     private readonly ISettingsManager _settings;
+    private readonly ICrashReportCollector _crashReports;
+    private readonly ICrashReportDialog _crashDialog;
     private readonly ILogger<OnboardingPage> _logger;
 
     private readonly Stack<Step> _history = new();
@@ -64,6 +68,9 @@ public partial class OnboardingPage : UserControl, IBlockingPage
     private DetectedDolphinData? _detectedData;
     private string? _gameFile;
     private bool _busy;
+
+    // The install failure the step's error shows, which Report this problem sends.
+    private (OnboardingFailure Failure, OperationError Error)? _stepFailure;
 
     // What the frontend choice looked like, so backing out to it undoes the path taken from there.
     private FrontendSettingsSnapshot? _choiceSettings;
@@ -84,10 +91,14 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         IDiscImageService discImages,
         INavigationService navigation,
         ISettingsManager settings,
+        ICrashReportCollector crashReports,
+        ICrashReportDialog crashDialog,
         ILogger<OnboardingPage> logger
     )
     {
         _settings = settings;
+        _crashReports = crashReports;
+        _crashDialog = crashDialog;
         _onboarding = onboarding;
         _retroRewind = retroRewind;
         _managedDolphin = managedDolphin;
@@ -232,6 +243,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         StepRetryButton.IsVisible = false;
         SelectOwnInsteadButton.IsVisible = false;
         StepErrorText.IsVisible = false;
+        StepReportButton.IsVisible = false;
         SteamOsFlathubLink.IsVisible = false;
         try
         {
@@ -246,7 +258,8 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         catch (Exception exception) when (!cancellation.IsCancellationRequested)
         {
             _logger.LogError(exception, "An onboarding install failed");
-            ShowStepError(exception.Message, allowOwnDolphin: _step == Step.DolphinInstalling);
+            var failure = _step == Step.DolphinInstalling ? OnboardingFailure.Dolphin : OnboardingFailure.WiiCompiled;
+            ShowStepError(exception.Message, allowOwnDolphin: _step == Step.DolphinInstalling, (failure, exception));
         }
         finally
         {
@@ -383,7 +396,11 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         cancellationToken.ThrowIfCancellationRequested();
         if (result.IsFailure)
         {
-            ShowStepError($"{t("onboarding.dolphin_install_failed")} {result.Error.Message}", allowOwnDolphin: true);
+            ShowStepError(
+                $"{t("onboarding.dolphin_install_failed")} {result.Error.Message}",
+                allowOwnDolphin: true,
+                (OnboardingFailure.Dolphin, result.Error)
+            );
             return;
         }
 
@@ -612,7 +629,11 @@ public partial class OnboardingPage : UserControl, IBlockingPage
             var download = await _retroRewind.StartAsync().WaitAsync(cancellationToken);
             if (download.IsFailure)
             {
-                ShowStepError(_retroRewind.ErrorMessage ?? t("onboarding.rr_failed"), allowOwnDolphin: false);
+                ShowStepError(
+                    _retroRewind.ErrorMessage ?? t("onboarding.rr_failed"),
+                    allowOwnDolphin: false,
+                    (OnboardingFailure.RetroRewind, download.Error)
+                );
                 return;
             }
         }
@@ -637,10 +658,14 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         if (result.IsFailure)
         {
             var warning = result.Error.MessageTranslation;
-            var message = warning is MessageTranslation.Warning_RecompSteamOs or MessageTranslation.Warning_RecompUnsupportedDisc
-                ? MessageTranslationHelper.GetTranslationText(warning.Value).Item2
-                : result.Error.Message;
-            ShowStepError($"{t("onboarding.wiicompiled_failed")} {message}", allowOwnDolphin: false);
+            var known = warning is MessageTranslation.Warning_RecompSteamOs or MessageTranslation.Warning_RecompUnsupportedDisc;
+            var message = known ? MessageTranslationHelper.GetTranslationText(warning!.Value).Item2 : result.Error.Message;
+            // A known warning already tells the user what to do; there is nothing to report.
+            ShowStepError(
+                $"{t("onboarding.wiicompiled_failed")} {message}",
+                allowOwnDolphin: false,
+                known ? null : (OnboardingFailure.WiiCompiled, result.Error)
+            );
             SteamOsFlathubLink.IsVisible = warning == MessageTranslation.Warning_RecompSteamOs;
             return;
         }
@@ -663,12 +688,50 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         StepProgressText.Text = message;
     }
 
-    private void ShowStepError(string message, bool allowOwnDolphin)
+    private void ShowStepError(string message, bool allowOwnDolphin, (OnboardingFailure, OperationError)? failure)
     {
         StepErrorText.Text = message;
         StepErrorText.IsVisible = true;
         StepRetryButton.IsVisible = true;
         SelectOwnInsteadButton.IsVisible = allowOwnDolphin;
+        _stepFailure = failure;
+        StepReportButton.IsVisible = failure is not null;
+    }
+
+    private async void StepReport_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (_stepFailure is { } failure)
+            await ReportAsync(StepReportButton, failure.Failure, failure.Error);
+    }
+
+    private async void RetroRewindReport_OnClick(object? sender, RoutedEventArgs e) =>
+        await ReportAsync(
+            RetroRewindReportButton,
+            OnboardingFailure.RetroRewind,
+            OperationError.Fail(_retroRewind.ErrorMessage ?? t("onboarding.rr_failed"))
+        );
+
+    private async void ReportProblem_OnClick(object? sender, RoutedEventArgs e) => await _crashDialog.ShowProblemReportAsync();
+
+    private async Task ReportAsync(ActionButton button, OnboardingFailure failure, OperationError error)
+    {
+        if (button.IsLoading)
+            return;
+        button.IsLoading = true;
+        try
+        {
+            // Reading the logs and hashing the setup's files takes a moment.
+            var report = await Task.Run(() => _crashReports.CollectOnboardingFailure(failure, error));
+            _crashDialog.ShowSetupError(error, report);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Could not make a report for a failed onboarding install");
+        }
+        finally
+        {
+            button.IsLoading = false;
+        }
     }
 
     private void SteamOsFlathubLink_OnClick(object? sender, RoutedEventArgs e) => ViewUtils.OpenLink(ViewUtils.WheelWizardFlathubUrl);
@@ -720,6 +783,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         RetroRewindSpinner.IsVisible = state == BackgroundInstallState.Running;
         RetroRewindIcon.IsVisible = state != BackgroundInstallState.Running;
         RetroRewindRetryButton.IsVisible = state == BackgroundInstallState.Failed;
+        RetroRewindReportButton.IsVisible = state == BackgroundInstallState.Failed;
         var failed = state == BackgroundInstallState.Failed;
         RetroRewindIcon.Data = Resource<Geometry>(failed ? "WarningTip" : "SuccessTip");
         RetroRewindIcon.Foreground = new SolidColorBrush(Resource<Color>(failed ? "Warning400" : "Brand300"));

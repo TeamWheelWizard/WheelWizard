@@ -79,6 +79,27 @@ public class InAppModalTests
         Assert.Same(box, owner.Modals.TopModal);
     }
 
+    [AvaloniaTheory]
+    [InlineData("setup_failed", true)]
+    [InlineData("onboarding_wiicompiled", true)]
+    [InlineData("onboarding_dolphin", false)]
+    [InlineData("onboarding_retro_rewind", false)]
+    public void SetupError_OffersAnIssueOnlyForWiiCompiled(string reason, bool offersIssue)
+    {
+        using var owner = new ModalTestWindow();
+        owner.Resources[WindowAppearance.ControlAnimationDurationResourceKey] = TimeSpan.Zero;
+        owner.Show();
+        var report = new CrashReport(CrashReportSource.Setup, reason, "Setup failed", null, null, []);
+
+        CreateReportDialog(Substitute.For<ICrashReportUploader>(), AcceptedPrivacy())
+            .ShowSetupError(OperationError.Fail("Setup failed"), report);
+        Layout(owner);
+
+        var box = Assert.IsType<MessageBoxWindow>(owner.Modals.TopModal);
+        var buttons = box.FindControl<StackPanel>("ButtonRow")!.Children.OfType<ActionButton>().Select(button => button.Text);
+        Assert.Equal(offersIssue, buttons.Contains("Create issue"));
+    }
+
     [AvaloniaFact]
     public async Task CrashUpload_NeedsThePrivacyNoticeAcceptedOnce()
     {

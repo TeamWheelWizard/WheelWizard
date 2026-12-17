@@ -545,6 +545,8 @@ en:
     back: "Back"
     continue: "Continue"
     retry: "Retry"
+    report: "Report this problem"
+    report_short: "Report"
     dolphin_title: "Set up Dolphin"
     dolphin_body: "Wheel Wizard needs Dolphin to run Retro Rewind."
     dolphin_detected_title: "We found Dolphin"
