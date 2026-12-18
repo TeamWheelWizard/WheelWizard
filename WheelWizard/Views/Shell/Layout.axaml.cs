@@ -300,12 +300,23 @@ public partial class Layout : BaseWindow, IPollingListener
     private bool _closeConfirmed;
     private bool _closePromptOpen;
     private int _closeGuards;
+    private int _closeBlocks;
 
     /// <summary>While guarded, closing the window asks before abandoning the running work.</summary>
     public void SetCloseGuarded(bool guarded) => _closeGuards = Math.Max(0, _closeGuards + (guarded ? 1 : -1));
 
+    /// <summary>While blocked, the user cannot close the window at all, for work that must not be cut off halfway.</summary>
+    public void SetCloseBlocked(bool blocked) => _closeBlocks = Math.Max(0, _closeBlocks + (blocked ? 1 : -1));
+
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
+        if (_closeBlocks > 0 && !e.IsProgrammatic && e.CloseReason == WindowCloseReason.WindowClosing)
+        {
+            e.Cancel = true;
+            base.OnClosing(e);
+            return;
+        }
+
         var confirm = GetCloseConfirmation(e);
         if (confirm == null)
         {

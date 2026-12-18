@@ -1,4 +1,6 @@
 using System.IO.Abstractions;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using WheelWizard.ApplicationLifecycle.Logging;
 using WheelWizard.DolphinInstaller;
@@ -6,6 +8,7 @@ using WheelWizard.Recomp;
 using WheelWizard.Shared.Desktop.Storage;
 using WheelWizard.Shared.IO;
 using WheelWizard.Views.Dialogs;
+using WheelWizard.Views.Shell;
 
 namespace WheelWizard.ApplicationData.Presentation;
 
@@ -91,6 +94,9 @@ public sealed class ApplicationDataRelocation(
     private async Task<bool> MoveWheelWizardDataAsync(string targetPath, Action<bool>? setBusy)
     {
         setBusy?.Invoke(true);
+        // Closing mid-copy would leave a partial folder that the next attempt rejects as not empty.
+        var layout = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as Layout;
+        layout?.SetCloseBlocked(true);
         try
         {
             // Keep logs unchanged until the user has finished deciding whether to revert.
@@ -132,20 +138,20 @@ public sealed class ApplicationDataRelocation(
 
             var (success, errorMessage, details) = moveResult;
 
-            if (success)
-            {
-                await HandleSuccessfulAppdataMoveAsync(details, errorMessage);
-                FollowRelocatedDataFolder();
-            }
-            else
+            if (!success)
             {
                 await HandleFailedAppdataMoveAsync(details, errorMessage);
+                return false;
             }
 
-            return success;
+            await HandleSuccessfulAppdataMoveAsync(details, errorMessage);
+            FollowRelocatedDataFolder();
+            // A revert puts Wheel Wizard back on the old folder, even when the new copy could not be removed.
+            return !fileSystem.Path.PathsEqual(applicationData.DirectoryPath, details.SourcePath);
         }
         finally
         {
+            layout?.SetCloseBlocked(false);
             setBusy?.Invoke(false);
         }
     }

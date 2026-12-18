@@ -391,9 +391,17 @@ public sealed class ApplicationDataLocation : IApplicationDataLocation
             return false;
         }
 
-        if (_fileSystem.Directory.Exists(normalizedTarget) && !_fileSystem.IsDirectoryEmpty(normalizedTarget))
+        try
         {
-            errorMessage = "The selected folder must be empty. Please choose an empty folder.";
+            if (_fileSystem.Directory.Exists(normalizedTarget) && !_fileSystem.IsDirectoryEmpty(normalizedTarget))
+            {
+                errorMessage = "The selected folder must be empty. Please choose an empty folder.";
+                return false;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            errorMessage = $"Wheel Wizard can't read the selected folder: {ex.Message}";
             return false;
         }
 
