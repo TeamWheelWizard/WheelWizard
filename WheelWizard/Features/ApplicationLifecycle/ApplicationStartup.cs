@@ -14,6 +14,9 @@ namespace WheelWizard.ApplicationLifecycle;
 public interface IApplicationStartup
 {
     Task RunAsync(StartupOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>Handles a later launch's link, invite or <c>--launch</c> that was handed to this running instance.</summary>
+    Task HandleActivationAsync(StartupOptions options, CancellationToken cancellationToken = default);
 }
 
 public sealed class ApplicationStartup(
@@ -35,19 +38,7 @@ public sealed class ApplicationStartup(
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var openedProtocol = !string.IsNullOrWhiteSpace(options.ProtocolArgument);
-            if (openedProtocol)
-            {
-                var reload = await mods.ReloadAsync().WaitAsync(cancellationToken);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (reload.IsFailure)
-                    logger.LogError(
-                        reload.Error.Exception,
-                        "Failed to reload mods before opening protocol window: {Message}",
-                        reload.Error.Message
-                    );
-                await installRequests.HandleAsync(options.ProtocolArgument!).WaitAsync(cancellationToken);
-            }
+            var openedProtocol = await HandleProtocolAsync(options, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
             await updates.CheckForUpdatesAsync().WaitAsync(cancellationToken);
@@ -57,25 +48,66 @@ public sealed class ApplicationStartup(
             liveUpdates.Start();
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (options.AcceptDiscordInvite)
-            {
-                var result = await discordInvites.LaunchAsync().WaitAsync(cancellationToken);
-                if (result.IsFailure && !await ShowPatchWarningAsync(result.Error, cancellationToken))
-                    logger.LogWarning(
-                        result.Error.Exception,
-                        "Failed to launch Retro Rewind for a Discord invite: {Message}",
-                        result.Error.Message
-                    );
-            }
-            else if (options.LaunchRetroRewind || (!openedProtocol && settings.Get<bool>(settings.LAUNCH_RR_ON_STARTUP)))
-            {
-                await LaunchOnStartupAsync(cancellationToken);
-            }
+            await HandleLaunchRequestAsync(
+                options.LaunchRetroRewind || (!openedProtocol && settings.Get<bool>(settings.LAUNCH_RR_ON_STARTUP)),
+                options.AcceptDiscordInvite,
+                cancellationToken
+            );
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception exception)
         {
             logger.LogError(exception, "Failed to initialize application: {Message}", exception.Message);
+        }
+    }
+
+    public async Task HandleActivationAsync(StartupOptions options, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await HandleProtocolAsync(options, cancellationToken);
+            await HandleLaunchRequestAsync(options.LaunchRetroRewind, options.AcceptDiscordInvite, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Failed to handle a launch handed to this instance: {Message}", exception.Message);
+        }
+    }
+
+    private async Task<bool> HandleProtocolAsync(StartupOptions options, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(options.ProtocolArgument))
+            return false;
+
+        var reload = await mods.ReloadAsync().WaitAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (reload.IsFailure)
+            logger.LogError(
+                reload.Error.Exception,
+                "Failed to reload mods before opening protocol window: {Message}",
+                reload.Error.Message
+            );
+        await installRequests.HandleAsync(options.ProtocolArgument).WaitAsync(cancellationToken);
+        return true;
+    }
+
+    private async Task HandleLaunchRequestAsync(bool launch, bool acceptDiscordInvite, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (acceptDiscordInvite)
+        {
+            var result = await discordInvites.LaunchAsync().WaitAsync(cancellationToken);
+            if (result.IsFailure && !await ShowPatchWarningAsync(result.Error, cancellationToken))
+                logger.LogWarning(
+                    result.Error.Exception,
+                    "Failed to launch Retro Rewind for a Discord invite: {Message}",
+                    result.Error.Message
+                );
+        }
+        else if (launch)
+        {
+            await LaunchOnStartupAsync(cancellationToken);
         }
     }
 

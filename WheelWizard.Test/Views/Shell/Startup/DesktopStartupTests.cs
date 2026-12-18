@@ -54,11 +54,33 @@ public class DesktopStartupTests
         await fixture.Startup.DidNotReceiveWithAnyArgs().RunAsync(default!, default);
     }
 
+    [Fact]
+    public async Task HandedOverLaunches_AreListenedForOnceTheWindowIsShown()
+    {
+        var fixture = new Fixture();
+        var sequence = new List<string>();
+        fixture
+            .Windows.ShowAsync(fixture.Desktop, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                sequence.Add("window");
+                return Task.CompletedTask;
+            });
+        fixture
+            .Activations.When(activations => activations.Listen(Arg.Any<Action<IReadOnlyList<string>>>()))
+            .Do(_ => sequence.Add("listen"));
+
+        await fixture.Coordinator.StartAsync(fixture.Desktop, new StartupOptions(null, false), CancellationToken.None);
+
+        Assert.Equal(["window", "listen"], sequence);
+    }
+
     private sealed class Fixture
     {
         public IClassicDesktopStyleApplicationLifetime Desktop { get; } = Substitute.For<IClassicDesktopStyleApplicationLifetime>();
         public IMainWindowService Windows { get; } = Substitute.For<IMainWindowService>();
         public IApplicationStartup Startup { get; } = Substitute.For<IApplicationStartup>();
+        public IInstanceActivations Activations { get; } = Substitute.For<IInstanceActivations>();
         public DesktopStartup Coordinator { get; }
 
         public Fixture() =>
@@ -70,6 +92,7 @@ public class DesktopStartupTests
                 Substitute.For<IStartupMaintenance>(),
                 Substitute.For<IOnboardingService>(),
                 Substitute.For<IManagedDolphinUpdatePrompt>(),
+                Activations,
                 NullLogger<DesktopStartup>.Instance
             );
     }

@@ -113,6 +113,7 @@ public class RetroRewind : IDistribution
             if (cleanupResult.IsFailure)
                 _logger.LogWarning("Failed to delete the previous {Title} install: {Error}", Title, cleanupResult.Error.Message);
 
+            DeleteArchive();
             return Ok();
         }
         finally
@@ -129,58 +130,123 @@ public class RetroRewind : IDistribution
 
     /// <summary>
     /// Downloads the full Retro Rewind archive and extracts it into the download folder.
-    /// Nothing outside the download folder is touched.
+    /// A complete archive from an earlier attempt is reused; nothing outside the download folders is touched.
     /// </summary>
     private async Task<OperationResult> DownloadAndExtractRetroRewind(DistributionOperation operation)
     {
         operation.Report(new(Message: t("progress.installing_rr_first_time")));
-        var downloadedZipPath = _paths.RetroRewindArchivePath;
+        var archivePath = _paths.RetroRewindArchivePath;
         // where we'll do the extraction
         var tempExtractionPath = _paths.DownloadFolderPath;
+        var stage = "preparing the download folder";
 
         try
         {
-            // 1) Download
             if (_fileSystem.Directory.Exists(tempExtractionPath))
                 _fileSystem.Directory.Delete(tempExtractionPath, recursive: true);
             _fileSystem.Directory.CreateDirectory(tempExtractionPath);
 
+            // 1) Download
+            stage = "getting the download URL";
             var installUrlResult = await _api.CallApiAsync(api => api.GetInstallUrl());
             if (installUrlResult.IsFailure || string.IsNullOrWhiteSpace(installUrlResult.Value))
                 return Fail("Failed to get Retro Rewind download URL.");
+            var installUrl = installUrlResult.Value.Trim();
 
-            //todo, service
-            var download = await downloads.DownloadDistributionAsync(installUrlResult.Value.Trim(), downloadedZipPath, operation);
-            if (download.IsFailure)
-                return download.Error;
-            if (!_fileSystem.File.Exists(download.Value))
-                return Fail("Failed to download Retro Rewind files.");
-            downloadedZipPath = download.Value;
+            stage = "downloading";
+            if (IsCompleteArchive(archivePath, installUrl))
+            {
+                _logger.LogInformation("Reusing the downloaded {Title} archive at {Path}", Title, archivePath);
+            }
+            else
+            {
+                DeleteArchive();
+                var download = await downloads.DownloadDistributionAsync(installUrl, archivePath, operation, useExactPath: true);
+                if (download.IsFailure)
+                    return download.Error;
+                if (!IsCompleteArchive(download.Value, installUrl: null))
+                {
+                    DeleteArchive();
+                    return Fail("The downloaded Retro Rewind archive is incomplete.");
+                }
+                _fileSystem.File.WriteAllText(ArchiveSourcePath, installUrl);
+            }
 
             // 2) Extract
+            stage = "extracting";
             operation.Report(new(Message: t("state.extracting")));
 
-            var extractResult = await Task.Run(() => ExtractZipFile(downloadedZipPath, tempExtractionPath, operation));
+            var extractResult = await Task.Run(() => ExtractZipFile(archivePath, tempExtractionPath, operation));
             if (extractResult.IsFailure)
+            {
+                _logger.LogError("Extracting {Title} failed: {Message}", Title, extractResult.Error.Message);
+                DeleteArchive();
                 return extractResult;
+            }
 
             // 3) Locate the extracted sub-folder
+            stage = "locating the extracted files";
             var sourceFolder = _fileSystem.Path.Combine(tempExtractionPath, FolderName);
             if (!_fileSystem.Directory.Exists(sourceFolder))
+            {
+                DeleteArchive();
                 return Fail($"Could not find a '{FolderName}' folder inside the downloaded Retro Rewind files.");
+            }
 
             return Ok();
         }
         catch (Exception e)
         {
-            _logger.LogError(e, e.Message);
+            _logger.LogError(e, "Installing {Title} failed while {Stage}: {Message}", Title, stage, e.Message);
+            // A corrupt archive is downloaded again next time; anything else (a full disk, a locked file) keeps it.
+            if (e is InvalidDataException)
+                DeleteArchive();
             return Fail(e);
         }
-        finally
+    }
+
+    private string ArchiveSourcePath => _paths.RetroRewindArchivePath + ".source";
+
+    /// <summary>
+    /// Whether <paramref name="archivePath"/> is a whole zip, and, when <paramref name="installUrl"/> is given,
+    /// was downloaded from that URL. The download only lands at its path once every byte arrived, and a
+    /// truncated zip has no central directory, so this is what tells an interrupted download from a usable one.
+    /// </summary>
+    private bool IsCompleteArchive(string archivePath, string? installUrl)
+    {
+        try
         {
-            if (_fileSystem.File.Exists(downloadedZipPath))
-                _fileSystem.File.Delete(downloadedZipPath);
+            if (!_fileSystem.File.Exists(archivePath))
+                return false;
+            if (
+                installUrl is not null
+                && (!_fileSystem.File.Exists(ArchiveSourcePath) || _fileSystem.File.ReadAllText(ArchiveSourcePath).Trim() != installUrl)
+            )
+                return false;
+
+            using var stream = _fileSystem.File.OpenRead(archivePath);
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+            return archive.Entries.Count > 0;
         }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(e, "The downloaded {Title} archive at {Path} cannot be used", Title, archivePath);
+            return false;
+        }
+    }
+
+    private void DeleteArchive()
+    {
+        var result = TryCatch(() =>
+        {
+            foreach (var path in new[] { ArchiveSourcePath, _paths.RetroRewindArchivePath })
+            {
+                if (_fileSystem.File.Exists(path))
+                    _fileSystem.File.Delete(path);
+            }
+        });
+        if (result.IsFailure)
+            _logger.LogWarning("Failed to delete the downloaded {Title} archive: {Error}", Title, result.Error.Message);
     }
 
     /// <summary>
@@ -219,7 +285,7 @@ public class RetroRewind : IDistribution
         }
         catch (Exception e)
         {
-            _logger.LogError(e, e.Message);
+            _logger.LogError(e, "Installing {Title} failed while moving the extracted files into place: {Message}", Title, e.Message);
             return Fail(e);
         }
 
@@ -230,7 +296,10 @@ public class RetroRewind : IDistribution
         // This does not go through UpdateAsync, since that can start another install while this one is not finished yet.
         var installedVersion = GetCurrentVersion();
         if (installedVersion == null)
+        {
+            DeleteArchive();
             return Fail("The downloaded Retro Rewind files do not contain a valid version.");
+        }
 
         var isUpToDate = await IsRRUpToDate(installedVersion);
         if (isUpToDate.IsFailure)
@@ -746,10 +815,16 @@ public class RetroRewind : IDistribution
         return !retroRewindUpToDate ? WheelWizardStatus.OutOfDate : WheelWizardStatus.Ready;
     }
 
+    /// <summary>
+    /// The installed version, or <see langword="null"/> when Retro Rewind is missing or incomplete, which the
+    /// normal install flow then reinstalls. An install cut short can leave version.txt without the game code.
+    /// </summary>
     public SemVersion? GetCurrentVersion()
     {
         var versionFilePath = _fileSystem.Path.Combine(_paths.RootFolderPath, FolderName, "version.txt");
         if (!_fileSystem.File.Exists(versionFilePath))
+            return null;
+        if (!_fileSystem.File.Exists(_fileSystem.Path.Combine(_paths.RootFolderPath, FolderName, "Binaries", "Code.pul")))
             return null;
 
         var versionText = _fileSystem.File.ReadAllText(versionFilePath).Trim();

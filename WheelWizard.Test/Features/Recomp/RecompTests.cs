@@ -32,6 +32,14 @@ public class RecompTests
         Assert.Equal(MessageTranslation.Warning_RecompUnsupportedDisc, result.ToError().MessageTranslation);
     }
 
+    [Fact]
+    public void DamagedDisc_ShowsAWarning()
+    {
+        var result = new RecompSetupResultEvent(false, null, null, "The disc image is damaged or incomplete.", "damaged-disc-image");
+
+        Assert.Equal(MessageTranslation.Warning_RecompDamagedDisc, result.ToError().MessageTranslation);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(" ")]

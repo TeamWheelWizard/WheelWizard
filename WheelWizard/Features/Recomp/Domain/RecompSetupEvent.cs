@@ -24,12 +24,17 @@ public sealed record RecompSetupResultEvent(bool Success, string? Version, strin
     /// <summary>The installed toolkit is missing or modified; only the release's setup repairs it.</summary>
     public const string ToolkitIntegrityCode = "toolkit-integrity";
 
+    /// <summary>The selected disc image could not be read; retrying with the same file fails the same way.</summary>
+    public const string DamagedDiscImageCode = "damaged-disc-image";
+
     public bool NeedsReleaseSetup => !Success && Code == ToolkitIntegrityCode;
 
     public OperationError ToError()
     {
         if (string.IsNullOrWhiteSpace(Error))
             return Fail("The recomp installer reported a failure.");
+        if (Code == DamagedDiscImageCode)
+            return Fail(Error, MessageTranslation.Warning_RecompDamagedDisc);
 
         // The setup host owns the list of supported releases.
         var unsupportedDisc =

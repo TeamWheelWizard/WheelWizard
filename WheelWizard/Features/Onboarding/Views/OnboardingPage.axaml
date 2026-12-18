@@ -70,6 +70,25 @@
                     <TextBlock x:Name="BodyText" Classes="BodyText Muted" TextWrapping="Wrap" />
                 </StackPanel>
 
+                <!-- Where Wheel Wizard keeps its files, before anything is downloaded -->
+                <StackPanel x:Name="DataLocationPanel" Spacing="12">
+                    <Border Classes="InfoBox">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <PathIcon Data="{StaticResource Folder}" Foreground="{StaticResource Brand300}"
+                                      Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <SelectableTextBlock x:Name="DataFolderText" Classes="BodyText" TextWrapping="Wrap" />
+                                <TextBlock x:Name="DataFreeSpaceText" Classes="TinyText" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <components:ActionButton x:Name="DataLocationContinueButton" Tone="Brand" HorizontalAlignment="Stretch"
+                                             Text="{loc:T onboarding.continue}" Click="DataLocationContinue_OnClick" />
+                    <components:ActionButton x:Name="DataLocationChangeButton" Variant="Link" Tone="Secondary"
+                                             HorizontalAlignment="Center"
+                                             Text="{loc:T onboarding.data_change}" Click="DataLocationChange_OnClick" />
+                </StackPanel>
+
                 <!-- Dolphin or WiiCompiled -->
                 <StackPanel x:Name="ChoicePanel" Spacing="8">
                     <Button Classes="Tile" Click="ChooseDolphin_OnClick">

@@ -1,9 +1,12 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Logging;
 using Serilog;
 using Testably.Abstractions;
 using WheelWizard.ApplicationData;
 using WheelWizard.ApplicationIntegration;
+using WheelWizard.ApplicationLifecycle;
 using WheelWizard.ApplicationLifecycle.Logging;
 using WheelWizard.MiiImages.Views;
 using WheelWizard.Settings;
@@ -18,9 +21,21 @@ namespace WheelWizard;
 // ReSharper disable once ClassNeverInstantiated.Global
 public class Program : IDesignerEntryPoint
 {
+    // Long enough for a copy that an update or an elevation restart replaces to finish exiting.
+    private static readonly TimeSpan InstanceWaitTimeout = TimeSpan.FromSeconds(10);
+
     [STAThread]
     public static void Main(string[] args)
     {
+        using var instance = SingleInstance.Acquire(args, InstanceWaitTimeout);
+        if (instance.Role != SingleInstanceRole.Primary)
+        {
+            // On a handover the running copy brings its window forward and handles the arguments.
+            if (instance.Role == SingleInstanceRole.Unresponsive)
+                ShowAlreadyRunning(args);
+            return;
+        }
+
         ServiceProvider? serviceProvider = null;
         try
         {
@@ -36,6 +51,7 @@ public class Program : IDesignerEntryPoint
                     ApplicationLogging.LogStartup(Log.Logger);
                     RegisterGlobalExceptionLogging();
                     var services = new ServiceCollection();
+                    services.AddSingleton<IInstanceActivations>(instance);
                     services.AddWheelWizardServices(applicationData);
                     services.AddSingleton(logFiles);
                     return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
@@ -60,6 +76,55 @@ public class Program : IDesignerEntryPoint
         {
             serviceProvider?.Dispose();
             Log.CloseAndFlush();
+        }
+    }
+
+    private static void ShowAlreadyRunning(string[] args)
+    {
+        try
+        {
+            BuildAvaloniaApp()
+                .Start(
+                    (app, _) =>
+                    {
+                        var close = new Button { Content = t("action.ok"), HorizontalAlignment = HorizontalAlignment.Right };
+                        var window = new Window
+                        {
+                            Title = t("message_warning.already_running.title"),
+                            SizeToContent = SizeToContent.WidthAndHeight,
+                            CanResize = false,
+                            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                            Content = new StackPanel
+                            {
+                                Margin = new(24),
+                                Spacing = 16,
+                                MaxWidth = 420,
+                                Children =
+                                {
+                                    new TextBlock
+                                    {
+                                        Text = t("message_warning.already_running.title"),
+                                        FontWeight = Avalonia.Media.FontWeight.SemiBold,
+                                    },
+                                    new TextBlock
+                                    {
+                                        Text = t("message_warning.already_running.extra"),
+                                        TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                                    },
+                                    close,
+                                },
+                            },
+                        };
+                        close.Click += (_, _) => window.Close();
+                        window.Show();
+                        app.Run(window);
+                    },
+                    args
+                );
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e);
         }
     }
 

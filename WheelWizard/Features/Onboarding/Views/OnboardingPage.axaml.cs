@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
+using WheelWizard.ApplicationData;
 using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.DiscImages;
@@ -14,6 +15,7 @@ using WheelWizard.Recomp;
 using WheelWizard.Recomp.Domain;
 using WheelWizard.Settings;
 using WheelWizard.Shared.Desktop.Storage;
+using WheelWizard.Shared.IO;
 using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Processes;
 using WheelWizard.Views.Components;
@@ -25,13 +27,14 @@ using WheelWizard.Views.Shell.Views;
 namespace WheelWizard.Onboarding.Views;
 
 /// <summary>
-/// The first-run setup. Retro Rewind starts downloading the moment this page opens, while the user picks a
-/// frontend, a Dolphin and the game. Until it finishes, the rest of the app stays out of reach.
+/// The first-run setup. Once the user has settled where Wheel Wizard keeps its files, Retro Rewind starts downloading
+/// while they pick a frontend, a Dolphin and the game. Until it finishes, the rest of the app stays out of reach.
 /// </summary>
 public partial class OnboardingPage : UserControl, IBlockingPage
 {
     private enum Step
     {
+        DataLocation,
         Choice,
         DolphinDetected,
         DolphinSource,
@@ -59,6 +62,8 @@ public partial class OnboardingPage : UserControl, IBlockingPage
     private readonly ISettingsManager _settings;
     private readonly ICrashReportCollector _crashReports;
     private readonly ICrashReportDialog _crashDialog;
+    private readonly IApplicationDataLocation _applicationData;
+    private readonly IApplicationDataRelocation _dataRelocation;
     private readonly ILogger<OnboardingPage> _logger;
 
     private readonly Stack<Step> _history = new();
@@ -93,10 +98,14 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         ISettingsManager settings,
         ICrashReportCollector crashReports,
         ICrashReportDialog crashDialog,
+        IApplicationDataLocation applicationData,
+        IApplicationDataRelocation dataRelocation,
         ILogger<OnboardingPage> logger
     )
     {
         _settings = settings;
+        _applicationData = applicationData;
+        _dataRelocation = dataRelocation;
         _crashReports = crashReports;
         _crashDialog = crashDialog;
         _onboarding = onboarding;
@@ -127,10 +136,11 @@ public partial class OnboardingPage : UserControl, IBlockingPage
             WiiCompiledDescriptionText.Text = t("helper_text.recomp_needs_newer_windows");
         }
 
-        if (_onboarding.IsWiiCompiledAvailable || RecompPlatform.IsWindowsTooOld)
-            Show(Step.Choice);
+        // Moving the data folder is only safe before anything is downloaded into it.
+        if (_retroRewind.State == BackgroundInstallState.Idle)
+            Show(Step.DataLocation);
         else
-            _ = EnterDolphinPathAsync(remember: false);
+            EnterFrontendChoice();
     }
 
     protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
@@ -139,7 +149,8 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         _retroRewind.Changed += RetroRewind_OnChanged;
         UpdateRetroRewindStatus();
         // Retro Rewind is needed whichever way the user plays, so it downloads while they decide.
-        _ = _retroRewind.StartAsync();
+        if (_step != Step.DataLocation)
+            _ = _retroRewind.StartAsync();
     }
 
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
@@ -159,6 +170,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
     private void Show(Step step)
     {
         _step = step;
+        DataLocationPanel.IsVisible = step == Step.DataLocation;
         ChoicePanel.IsVisible = step == Step.Choice;
         DetectedPanel.IsVisible = step == Step.DolphinDetected;
         SourcePanel.IsVisible = step == Step.DolphinSource;
@@ -173,6 +185,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
 
         (TitleText.Text, BodyText.Text) = step switch
         {
+            Step.DataLocation => (t("onboarding.data_title"), t("onboarding.data_body")),
             Step.Choice => (t("onboarding.choice_title"), t("onboarding.choice_body")),
             Step.DolphinDetected => (t("onboarding.dolphin_detected_title"), t("onboarding.dolphin_body")),
             Step.DolphinSource => (t("onboarding.dolphin_title"), t("onboarding.dolphin_body")),
@@ -189,6 +202,8 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         };
         BodyText.IsVisible = !string.IsNullOrEmpty(BodyText.Text);
 
+        if (step == Step.DataLocation)
+            ShowDataLocation();
         if (step == Step.GameFile)
             ShowGameFile(_gameFile ?? ExistingGameFile());
         UpdateBackButton();
@@ -284,7 +299,54 @@ public partial class OnboardingPage : UserControl, IBlockingPage
 
     #endregion
 
+    #region Data location
+
+    private void ShowDataLocation()
+    {
+        var folder = _applicationData.DirectoryPath;
+        DataFolderText.Text = folder;
+        try
+        {
+            var drive = _fileSystem.DriveContaining(folder);
+            var size = $"{drive.AvailableFreeSpace / (1024d * 1024 * 1024):0.#} GB";
+            DataFreeSpaceText.Text = t("onboarding.data_free_space", new { size, drive = drive.Name });
+            DataFreeSpaceText.IsVisible = true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            _logger.LogDebug(exception, "Could not read the free space for {Folder}", folder);
+            DataFreeSpaceText.IsVisible = false;
+        }
+    }
+
+    private async void DataLocationChange_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (_busy)
+            return;
+        await _dataRelocation.ChangeAsync(SetBusy);
+        ShowDataLocation();
+    }
+
+    // Once Retro Rewind is downloading there is no going back to here.
+    private void DataLocationContinue_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (_busy)
+            return;
+        _ = _retroRewind.StartAsync();
+        EnterFrontendChoice();
+    }
+
+    #endregion
+
     #region Choice
+
+    private void EnterFrontendChoice()
+    {
+        if (_onboarding.IsWiiCompiledAvailable || RecompPlatform.IsWindowsTooOld)
+            Show(Step.Choice);
+        else
+            _ = EnterDolphinPathAsync(remember: false);
+    }
 
     private void ChooseDolphin_OnClick(object? sender, RoutedEventArgs e)
     {
@@ -660,12 +722,18 @@ public partial class OnboardingPage : UserControl, IBlockingPage
                 ShowProgress(value.Percent, value.Message);
             });
         });
-        var result = await _onboarding.FinishWiiCompiledAsync(progress, cancellationToken);
+        var result = await RunCloseGuardedAsync(() => _onboarding.FinishWiiCompiledAsync(progress, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         if (result.IsFailure)
         {
             var warning = result.Error.MessageTranslation;
-            var known = warning is MessageTranslation.Warning_RecompSteamOs or MessageTranslation.Warning_RecompUnsupportedDisc;
+            var known =
+                warning
+                    is MessageTranslation.Warning_RecompSteamOs
+                        or MessageTranslation.Warning_RecompUnsupportedDisc
+                        or MessageTranslation.Warning_RecompDamagedDisc
+                        or MessageTranslation.Warning_RecompInstallationBusy
+                        or MessageTranslation.Warning_RecompBlockedByAppControl;
             var message = known ? MessageTranslationHelper.GetTranslationText(warning!.Value).Item2 : result.Error.Message;
             // A known warning already tells the user what to do; there is nothing to report.
             ShowStepError(
@@ -678,6 +746,30 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         }
 
         Finish(Ok());
+    }
+
+    /// <summary>
+    /// Asks before the window closes during the setup, and stops the setup if the user quits anyway, so it does not
+    /// keep the installation locked after Wheel Wizard is gone.
+    /// </summary>
+    private async Task<OperationResult> RunCloseGuardedAsync(Func<Task<OperationResult>> setup)
+    {
+        if (TopLevel.GetTopLevel(this) is not Layout layout)
+            return await setup();
+
+        void CancelInstall(object? sender, EventArgs e) => _installCancellation?.Cancel();
+
+        layout.SetCloseGuarded(true);
+        layout.Closed += CancelInstall;
+        try
+        {
+            return await setup();
+        }
+        finally
+        {
+            layout.Closed -= CancelInstall;
+            layout.SetCloseGuarded(false);
+        }
     }
 
     private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
