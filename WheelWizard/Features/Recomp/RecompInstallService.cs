@@ -416,7 +416,10 @@ public sealed class RecompInstallService : IRecompInstallService
         // it owns the installed toolkit/workspace and can bring changed compile inputs current offline.
         if (lookup.IsFailure)
         {
-            if (!hasInstalledHost || !await InstalledHostCanRepairAsync(installedVersion, cancellationToken))
+            var canRepair = hasInstalledHost ? await InstalledHostCanRepairAsync(installedVersion, cancellationToken) : false;
+            if (canRepair.IsFailure)
+                return canRepair.Error;
+            if (!canRepair.Value)
                 return lookup.Error;
 
             var repairResult = await RepairWhatTheCheckDemandsAsync(
@@ -432,7 +435,10 @@ public sealed class RecompInstallService : IRecompInstallService
         }
 
         var release = lookup.Value;
-        if (hasInstalledHost && await InstalledHostCanRepairAsync(release.TagName, cancellationToken))
+        var releaseCanRepair = hasInstalledHost ? await InstalledHostCanRepairAsync(release.TagName, cancellationToken) : false;
+        if (releaseCanRepair.IsFailure)
+            return releaseCanRepair.Error;
+        if (releaseCanRepair.Value)
             return await RepairWhatTheCheckDemandsAsync(
                 progress,
                 payloadMode,
@@ -490,7 +496,10 @@ public sealed class RecompInstallService : IRecompInstallService
         var state = ReadCurrentInstallState();
         if (state is null)
             return Fail("WiiCompiled requires a current install-state.json for its fixed installation path.");
-        if (!await SetupMatchesVersionAsync(environment.InstalledSetupFilePath, state.SetupVersion, cancellationToken))
+        var hostCheck = await hosts.CheckSetupVersionAsync(environment.InstalledSetupFilePath, state.SetupVersion, cancellationToken);
+        if (hostCheck.IsFailure && RecompProcessRunner.IsBlockedByApplicationControl(hostCheck.Error))
+            return hostCheck.Error;
+        if (hostCheck is not { IsSuccess: true, Value: true })
             return Fail("The installed WiiCompiled host does not match its current install state.");
 
         // A launch never asks about offline play and never forces the payload upgrade: the user pressed
@@ -607,7 +616,8 @@ public sealed class RecompInstallService : IRecompInstallService
             fileSystem.Directory.Delete(folderPath, recursive: true);
     }
 
-    private async Task<bool> InstalledHostCanRepairAsync(string? expectedVersion, CancellationToken cancellationToken)
+    /// <summary>Whether the installed host can repair; fails only when Windows blocks it from starting.</summary>
+    private async Task<OperationResult<bool>> InstalledHostCanRepairAsync(string? expectedVersion, CancellationToken cancellationToken)
     {
         if (!fileSystem.File.Exists(environment.InstalledSetupFilePath))
             return false;
@@ -621,7 +631,10 @@ public sealed class RecompInstallService : IRecompInstallService
 
         // The state was already confirmed equal to the expected release, so this one version
         // invocation proves the installed host matches both authoritative version values.
-        return await SetupMatchesVersionAsync(environment.InstalledSetupFilePath, state.SetupVersion, cancellationToken);
+        var check = await hosts.CheckSetupVersionAsync(environment.InstalledSetupFilePath, state.SetupVersion, cancellationToken);
+        if (check.IsFailure && RecompProcessRunner.IsBlockedByApplicationControl(check.Error))
+            return check.Error;
+        return check is { IsSuccess: true, Value: true };
     }
 
     private Task<bool> SetupMatchesVersionAsync(string setupFilePath, string? expectedVersion, CancellationToken cancellationToken) =>

@@ -1,3 +1,5 @@
+using WheelWizard.ApplicationData;
+using WheelWizard.ApplicationData.Presentation;
 using WheelWizard.ApplicationIntegration;
 using WheelWizard.ApplicationIntegration.Presentation;
 using WheelWizard.AutoUpdating;
@@ -43,6 +45,7 @@ public static class PresentationExtensions
         services.AddSingleton<IDiscordInvitePresentation, DiscordInvitePresentation>();
         services.AddSingleton<IStorageProviderAccessor, DesktopStorageProviderAccessor>();
         services.AddSingleton<IFilePickerService, FilePickerService>();
+        services.AddSingleton<IApplicationDataRelocation, ApplicationDataRelocation>();
         services.AddSingleton<IDistributionPrompts, DistributionPrompts>();
         services.AddSingleton<IDolphinLaunchPresentation, DolphinLaunchPresentation>();
         services.AddSingleton<IUpdatePresentation, UpdatePresentation>();

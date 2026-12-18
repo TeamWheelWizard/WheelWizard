@@ -412,6 +412,9 @@ en:
     settings_saved:
       title: Settings saved successfully!
   message_warning:
+    already_running:
+      title: Wheel Wizard is already running
+      extra: Another Wheel Wizard is open but not responding. Close it or wait for it to finish, then open Wheel Wizard again.
     award_archive:
       title: Launch blocked by Award.szs
       mods: |-
@@ -490,6 +493,9 @@ en:
     recomp_unsupported_disc:
       title: Unsupported game image
       extra: WiiCompiled needs an original, unmodified Mario Kart Wii disc image from a supported region. Select a different game file and try again.
+    recomp_damaged_disc:
+      title: Damaged game image
+      extra: The disc image is damaged or incomplete. Verify it in Dolphin (right-click the game, then Properties, then Verify), or dump or convert it again, then select it and try again.
     recomp_download_timeout:
       title: WiiCompiled download timed out
       extra: Check your internet connection and try the download again.
@@ -500,6 +506,9 @@ en:
       title: WiiCompiled needs build tools on SteamOS
       extra: SteamOS is missing files needed to build WiiCompiled. Install the Wheel Wizard Flatpak from Flathub, then open it and run WiiCompiled setup again.
       link: Open Wheel Wizard on Flathub
+    recomp_app_control:
+      title: Windows blocked WiiCompiled
+      extra: Smart App Control or an App Control policy on this PC stopped WiiCompiled from starting. Turn off Smart App Control in Windows Security under App & browser control, or ask whoever manages this PC to allow WiiCompiled, then try again. You can also play with Dolphin instead.
     unable_download_mod:
       extra: Files could not be found.
       title: Unable to download the mod
@@ -537,6 +546,10 @@ en:
     priority: Load priority
     reorder: Drag to reorder
   onboarding:
+    data_title: "Where should Wheel Wizard keep its files?"
+    data_body: "Retro Rewind and WiiCompiled are downloaded into this folder and need about 20 GB of free space together. You can change this later in Settings too."
+    data_free_space: "%{size} free on %{drive}"
+    data_change: "Choose another folder"
     choice_title: "Welcome to Wheel Wizard"
     choice_body: "Let's get Retro Rewind ready. How do you want to play?"
     choice_dolphin: "Dolphin"

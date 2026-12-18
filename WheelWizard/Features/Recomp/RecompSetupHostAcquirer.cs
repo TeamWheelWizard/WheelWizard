@@ -107,10 +107,17 @@ public sealed class RecompSetupHostAcquirer(
     )
     {
         var cachedSetupPath = fileSystem.Path.Combine(cacheFolderPath, RecompPlatform.CachedSetupFileName(release.TagName));
-        if (IsUsableFile(cachedSetupPath) && await SetupMatchesVersionAsync(cachedSetupPath, release.TagName, cancellationToken))
+        if (IsUsableFile(cachedSetupPath))
         {
-            PruneCachedSetupsExcept(cacheFolderPath, cachedSetupPath);
-            return Ok(cachedSetupPath);
+            var cachedCheck = await CheckSetupVersionAsync(cachedSetupPath, release.TagName, cancellationToken);
+            // A blocked setup is not broken, and a new download would be blocked just the same.
+            if (cachedCheck.IsFailure && RecompProcessRunner.IsBlockedByApplicationControl(cachedCheck.Error))
+                return cachedCheck.Error;
+            if (cachedCheck is { IsSuccess: true, Value: true })
+            {
+                PruneCachedSetupsExcept(cacheFolderPath, cachedSetupPath);
+                return Ok(cachedSetupPath);
+            }
         }
 
         var downloadMessage = t("progress.recomp_downloading_setup");
@@ -128,12 +135,18 @@ public sealed class RecompSetupHostAcquirer(
             return Fail("The downloaded WiiCompiled setup is missing or empty.");
 
         MakeExecutable(cachedSetupPath);
-        if (!await SetupMatchesVersionAsync(cachedSetupPath, release.TagName, cancellationToken))
+        var check = await CheckSetupVersionAsync(cachedSetupPath, release.TagName, cancellationToken);
+        if (check.IsFailure && RecompProcessRunner.IsBlockedByApplicationControl(check.Error))
+            return check.Error;
+        if (check is not { IsSuccess: true, Value: true })
         {
             var removed = DeleteInvalidSetup(cachedSetupPath);
-            return removed
-                ? Fail($"The downloaded WiiCompiled setup did not report release {release.TagName}.")
-                : Fail($"The downloaded WiiCompiled setup did not report release {release.TagName} and could not be removed.");
+            var message = removed
+                ? $"The downloaded WiiCompiled setup did not report release {release.TagName}."
+                : $"The downloaded WiiCompiled setup did not report release {release.TagName} and could not be removed.";
+            return check.IsFailure
+                ? new OperationError { Message = $"{message} {check.Error.Message}", Exception = check.Error.Exception }
+                : Fail(message);
         }
 
         PruneCachedSetupsExcept(cacheFolderPath, cachedSetupPath);
@@ -145,6 +158,20 @@ public sealed class RecompSetupHostAcquirer(
     /// Both setups answer <c>--version</c> with a bare semantic version on stdout.
     /// </summary>
     public async Task<bool> SetupMatchesVersionAsync(string setupFilePath, string? expectedVersion, CancellationToken cancellationToken)
+    {
+        var check = await CheckSetupVersionAsync(setupFilePath, expectedVersion, cancellationToken);
+        return check is { IsSuccess: true, Value: true };
+    }
+
+    /// <summary>
+    /// Like <see cref="SetupMatchesVersionAsync"/>, but a setup that could not be started at all fails with the
+    /// reason instead of only reporting a mismatch.
+    /// </summary>
+    public async Task<OperationResult<bool>> CheckSetupVersionAsync(
+        string setupFilePath,
+        string? expectedVersion,
+        CancellationToken cancellationToken
+    )
     {
         if (!RecompVersion.TryParse(expectedVersion, out var expected))
             return false;
@@ -162,8 +189,10 @@ public sealed class RecompSetupHostAcquirer(
             cancellationToken
         );
 
-        return runResult.IsSuccess
-            && runResult.Value == 0
+        if (runResult.IsFailure)
+            return runResult.Error;
+
+        return runResult.Value == 0
             && RecompVersion.TryParse(versionText, out var cachedVersion)
             && cachedVersion.ComparePrecedenceTo(expected) == 0;
     }

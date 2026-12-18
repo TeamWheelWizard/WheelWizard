@@ -22,6 +22,7 @@ public sealed class DesktopStartup(
     IStartupMaintenance maintenance,
     IOnboardingService onboarding,
     IManagedDolphinUpdatePrompt dolphinUpdates,
+    IInstanceActivations activations,
     ILogger<DesktopStartup> logger
 ) : IDesktopStartup
 {
@@ -40,6 +41,7 @@ public sealed class DesktopStartup(
             await maintenance.RunAsync(status => Dispatcher.UIThread.Post(() => splash?.SetStatus(status)), cancellationToken);
             await windows.ShowAsync(desktop, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            activations.Listen(arguments => Dispatcher.UIThread.Post(() => Activate(desktop, arguments, cancellationToken)));
             licenses.LoadLicense();
             await startup.RunAsync(options, cancellationToken);
             if (!onboarding.IsRequired)
@@ -51,5 +53,25 @@ public sealed class DesktopStartup(
             logger.LogError(exception, "Failed to initialize desktop application: {Message}", exception.Message);
             desktop.Shutdown();
         }
+    }
+
+    private void Activate(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken
+    )
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return;
+
+        logger.LogInformation("Another launch of Wheel Wizard was handed to this instance");
+        if (desktop.MainWindow is { } window)
+        {
+            if (window.WindowState == WindowState.Minimized)
+                window.WindowState = WindowState.Normal;
+            window.Activate();
+        }
+
+        _ = startup.HandleActivationAsync(StartupOptions.Parse(arguments), cancellationToken);
     }
 }

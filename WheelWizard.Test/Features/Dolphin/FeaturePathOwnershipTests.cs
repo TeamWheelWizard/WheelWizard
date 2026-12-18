@@ -99,7 +99,7 @@ public class FeaturePathOwnershipTests
 
         Assert.Equal("/custom-load/Riivolution/WheelWizard", paths.RootFolderPath);
         Assert.Equal("/custom-load/Riivolution/WheelWizard/RRBeta/Patches", paths.BetaPatchesFolderPath);
-        Assert.Equal("/relocated/Mods/Temp/RetroRewind.zip", paths.RetroRewindArchivePath);
+        Assert.Equal("/relocated/RetroRewindDownload/RetroRewind.zip", paths.RetroRewindArchivePath);
 
         // Once moved, a leftover that could not be deleted is never picked again.
         fs.Directory.CreateDirectory("/relocated/RetroRewind");

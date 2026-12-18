@@ -21,6 +21,7 @@ public class DistributionInstallTests
         var fixture = new Fixture();
         fixture.Archive = Zip(
             ("RetroRewind6/version.txt", "6.0.0"),
+            ("RetroRewind6/Binaries/Code.pul", "code"),
             ("RetroRewind6/data.bin", "payload"),
             ("riivolution/RetroRewind6.xml", "xml")
         );
@@ -199,6 +200,87 @@ public class DistributionInstallTests
         Assert.True(result.IsFailure);
         fixture.AssertExistingInstallIsIntact();
         Assert.False(fixture.Fs.Directory.Exists(fixture.Paths.DownloadFolderPath));
+        Assert.False(fixture.Fs.File.Exists(fixture.Paths.RetroRewindArchivePath));
+    }
+
+    [Fact]
+    public void StableVersion_IsMissing_WhenTheCodeFileIsMissing()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        Assert.Equal("5.0.0", fixture.Stable.GetCurrentVersion()!.ToString());
+
+        fixture.Fs.File.Delete(fixture.CodeFilePath);
+
+        Assert.Null(fixture.Stable.GetCurrentVersion());
+    }
+
+    [Fact]
+    public async Task StableInstall_ReusesACompleteArchive_AfterExtractionFailed()
+    {
+        var fixture = new Fixture();
+        fixture.Archive = Zip(
+            ("RetroRewind6/version.txt", "6.0.0"),
+            ("RetroRewind6/Binaries/Code.pul", "code"),
+            ("RetroRewind6/data.bin", "payload")
+        );
+        var extractedPayload = fixture.Fs.Path.Combine(fixture.Paths.DownloadFolderPath, "RetroRewind6", "data.bin");
+        using (
+            fixture.Fs.Intercept.Event(
+                _ => throw new IOException("There is not enough space on the disk."),
+                change => change.Path == extractedPayload
+            )
+        )
+        {
+            Assert.True((await fixture.Stable.InstallAsync(new())).IsFailure);
+        }
+        Assert.True(fixture.Fs.File.Exists(fixture.Paths.RetroRewindArchivePath));
+
+        var result = await fixture.Stable.InstallAsync(new());
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : "");
+        await fixture
+            .Downloads.Received(1)
+            .DownloadAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<bool>(),
+                Arg.Any<IProgress<DownloadProgress>>(),
+                Arg.Any<CancellationToken>()
+            );
+        Assert.Equal("6.0.0", fixture.Stable.GetCurrentVersion()!.ToString());
+        Assert.False(fixture.Fs.File.Exists(fixture.Paths.RetroRewindArchivePath));
+    }
+
+    [Fact]
+    public async Task StableInstall_DownloadsAgain_WhenTheKeptArchiveIsTruncatedOrFromAnotherUrl()
+    {
+        var fixture = new Fixture();
+        var complete = Zip(
+            ("RetroRewind6/version.txt", "6.0.0"),
+            ("RetroRewind6/Binaries/Code.pul", "code"),
+            ("RetroRewind6/data.bin", "payload")
+        );
+        fixture.Archive = complete;
+        fixture.Fs.Directory.CreateDirectory(fixture.Fs.Path.GetDirectoryName(fixture.Paths.RetroRewindArchivePath)!);
+        fixture.Fs.File.WriteAllBytes(fixture.Paths.RetroRewindArchivePath, complete[..(complete.Length / 2)]);
+        fixture.Fs.File.WriteAllText(fixture.Paths.RetroRewindArchivePath + ".source", "https://example.com/archive.zip");
+
+        Assert.True((await fixture.Stable.InstallAsync(new())).IsSuccess);
+
+        fixture.Fs.File.WriteAllBytes(fixture.Paths.RetroRewindArchivePath, complete);
+        fixture.Fs.File.WriteAllText(fixture.Paths.RetroRewindArchivePath + ".source", "https://example.com/older.zip");
+
+        Assert.True((await fixture.Stable.ReinstallAsync(new())).IsSuccess);
+        await fixture
+            .Downloads.Received(2)
+            .DownloadAsync(
+                "https://example.com/archive.zip",
+                fixture.Paths.RetroRewindArchivePath,
+                true,
+                Arg.Any<IProgress<DownloadProgress>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -228,6 +310,7 @@ public class DistributionInstallTests
         fixture.CreateExistingInstall();
         fixture.Archive = Zip(
             ("RetroRewind6/version.txt", "6.0.0"),
+            ("RetroRewind6/Binaries/Code.pul", "new code"),
             ("RetroRewind6/data.bin", "new payload"),
             ("riivolution/RetroRewind6.xml", "new xml")
         );
@@ -314,12 +397,15 @@ public class DistributionInstallTests
         public string OldOnlyFilePath => Fs.Path.Combine(Paths.RetroRewindFolderPath, "old-only.bin");
         public string PatchFilePath => Fs.Path.Combine(Paths.PatchesFolderPath, "MyPatch.szs");
         public string SaveFilePath => Fs.Path.Combine(Paths.SaveFolderPath, "RMCP", "rksys.dat");
+        public string CodeFilePath => Fs.Path.Combine(Paths.RetroRewindFolderPath, "Binaries", "Code.pul");
 
         public void CreateExistingInstall()
         {
             Fs.Directory.CreateDirectory(Paths.PatchesFolderPath);
             Fs.Directory.CreateDirectory(Fs.Path.GetDirectoryName(SaveFilePath)!);
             Fs.File.WriteAllText(Fs.Path.Combine(Paths.RetroRewindFolderPath, "version.txt"), "5.0.0");
+            Fs.Directory.CreateDirectory(Fs.Path.Combine(Paths.RetroRewindFolderPath, "Binaries"));
+            Fs.File.WriteAllText(CodeFilePath, "old code");
             Fs.File.WriteAllText(OldOnlyFilePath, "old");
             Fs.File.WriteAllText(PatchFilePath, "patch");
             Fs.File.WriteAllText(Paths.XmlFilePath, "old xml");

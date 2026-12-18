@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using WheelWizard.ApplicationData;
-using WheelWizard.ApplicationLifecycle.Logging;
 using WheelWizard.DiscImages;
 using WheelWizard.Dolphin.Discovery;
 using WheelWizard.Dolphin.Paths;
@@ -15,7 +14,6 @@ using WheelWizard.Recomp;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
 using WheelWizard.Shared.Desktop.Storage;
-using WheelWizard.Shared.IO;
 using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Processes;
 using WheelWizard.Views.Components;
@@ -30,8 +28,7 @@ public partial class WhWzSettings : UserControl
 {
     private readonly IFileSystem fileSystem;
 
-    // #todo: move settings state and location-change workflows into a view model so this page mostly handles the controls.
-    private readonly IApplicationLogFiles _logFiles;
+    // #todo: move settings state into a view model so this page mostly handles the controls.
 
     private bool _isMovingAppData;
 
@@ -53,9 +50,11 @@ public partial class WhWzSettings : UserControl
 
     private IServiceProvider Services { get; }
 
+    private IApplicationDataRelocation DataRelocation { get; }
+
     public WhWzSettings(
         IFileSystem fileSystem,
-        IApplicationLogFiles logFiles,
+        IApplicationDataRelocation dataRelocation,
         IFilePickerService filePicker,
         IDolphinPaths dolphinPaths,
         ISettingsManager settingsService,
@@ -77,7 +76,7 @@ public partial class WhWzSettings : UserControl
         DolphinSettingsService = dolphinSettingsService;
         DolphinDiscovery = dolphinDiscovery;
         ApplicationData = applicationData;
-        _logFiles = logFiles;
+        DataRelocation = dataRelocation;
         InitializeComponent();
         ConfigureLocationFieldsForActiveFrontend();
         UpdateLocationRows();
@@ -518,16 +517,6 @@ public partial class WhWzSettings : UserControl
         layout.UpdateFriendCount();
     }
 
-    /// <summary>Everything Wheel Wizard derives from its data folder has to follow it to the new place.</summary>
-    private void FollowRelocatedDataFolder()
-    {
-        ManagedDolphin.SyncSettings();
-        var result = Services.GetService<IRecompDolphinDataService>()?.ApplyPathsToRecompConfig();
-        if (result is { IsFailure: true })
-            Serilog.Log.Warning("Could not update WiiCompiled after moving the data folder: {Message}", result.Error.Message);
-        UpdateLocationRows();
-    }
-
     private static void SetLocationRowState(PathIcon completeIcon, PathIcon warningIcon, SettingsButton changeButton, bool isValid)
     {
         completeIcon.IsVisible = isValid;
@@ -580,233 +569,14 @@ public partial class WhWzSettings : UserControl
         }
     }
 
-    private async Task<bool> ConfirmAndMoveAppDataAsync(string targetPath)
-    {
-        if (string.IsNullOrWhiteSpace(targetPath))
-            return false;
-
-        var trimmedTarget = targetPath.Trim();
-
-        var validationSuccessful = ApplicationData.TryValidateTarget(
-            trimmedTarget,
-            out var normalizedTarget,
-            out _,
-            out var validationError,
-            out var requiresMove
-        );
-
-        if (!validationSuccessful)
-        {
-            await new MessageBoxWindow()
-                .SetMessageType(MessageBoxWindow.MessageType.Error)
-                .SetTitleText(t("message_error.data_folder_move.title"))
-                .SetInfoText(validationError)
-                .ShowDialog();
-            return false;
-        }
-
-        if (!requiresMove)
-            return false;
-
-        var extraText =
-            t("question.move_data.extra", new { path = normalizedTarget })
-            ?? $"Wheel Wizard will move its files to:\n{normalizedTarget}\nThis may take a while depending on the amount of data.";
-
-        var confirmed = await new YesNoWindow()
-            .SetMainText(t("question.move_data.title"))
-            .SetExtraText(extraText)
-            .SetButtonText(t("action.yes"), t("action.no"))
-            .AwaitAnswer();
-
-        if (!confirmed)
-            return false;
-
-        await MoveWheelWizardDataAsync(normalizedTarget);
-        return true;
-    }
-
-    private async Task MoveWheelWizardDataAsync(string targetPath)
-    {
-        SetAppDataLocationBusyState(true);
-        try
-        {
-            // Keep logs unchanged until the user has finished deciding whether to revert.
-            using var loggingPause = _logFiles.Pause();
-
-            var progressWindow = new ProgressWindow(t("status.data_folder.moving"))
-                .SetExtraText(t("helper_text.wheel_wizard_data_folder"))
-                .SetGoal(t("status.data_folder.moving"));
-            progressWindow.Show();
-
-            var progress = new Progress<double>(value =>
-            {
-                var percentage = (int)Math.Clamp(Math.Round(value * 100), 0, 100);
-                progressWindow.UpdateProgress(percentage);
-            });
-
-            (bool success, string errorMessage, DirectoryMoveContentsResult details) moveResult;
-            try
-            {
-                moveResult = await Task.Run(() =>
-                {
-                    var moveSuccessful = ApplicationData.TryMove(targetPath, out var error, out var moveDetails, progress);
-                    return (moveSuccessful, error, moveDetails);
-                });
-            }
-            catch (Exception ex)
-            {
-                progressWindow.Close();
-
-                await new MessageBoxWindow()
-                    .SetMessageType(MessageBoxWindow.MessageType.Error)
-                    .SetTitleText(t("message_error.data_folder_move.title"))
-                    .SetInfoText(ex.Message)
-                    .ShowDialog();
-                return;
-            }
-
-            progressWindow.Close();
-
-            var (success, errorMessage, details) = moveResult;
-
-            if (success)
-            {
-                await HandleSuccessfulAppdataMoveAsync(details, errorMessage);
-                FollowRelocatedDataFolder();
-            }
-            else
-            {
-                await HandleFailedAppdataMoveAsync(details, errorMessage);
-            }
-        }
-        finally
-        {
-            SetAppDataLocationBusyState(false);
-            UpdateAppDataLocationUi();
-        }
-    }
-
-    private async Task HandleSuccessfulAppdataMoveAsync(DirectoryMoveContentsResult moveDetails, string warningMessage)
-    {
-        if (moveDetails.Outcome == DirectoryMoveOutcome.SourceDeletionFailed)
-        {
-            var prompt = new YesNoWindow()
-                .SetMainText("Unable to delete old data folder")
-                .SetExtraText(
-                    "The previous Wheel Wizard data folder could not be removed."
-                        + $"\n\nOld location:\n{moveDetails.SourcePath}\n\n"
-                        + $"New location:\n{moveDetails.DestinationPath}\n\n"
-                        + "Select Revert to undo the move or Continue to keep using the new folder and leave the old files."
-                )
-                .SetButtonText("Revert", "Continue");
-
-            var revert = await prompt.AwaitAnswer();
-            if (revert)
-            {
-                var (revertSucceeded, revertError) = await Task.Run(() =>
-                {
-                    var success = ApplicationData.TryRevertMove(moveDetails.SourcePath, moveDetails.DestinationPath, out var error);
-                    return (success, error);
-                });
-
-                if (!revertSucceeded)
-                {
-                    await new MessageBoxWindow()
-                        .SetMessageType(MessageBoxWindow.MessageType.Error)
-                        .SetTitleText(t("message_error.data_folder_move.title"))
-                        .SetInfoText(revertError)
-                        .ShowDialog();
-                }
-                else
-                {
-                    await new MessageBoxWindow()
-                        .SetMessageType(MessageBoxWindow.MessageType.Message)
-                        .SetTitleText("Data folder move reverted")
-                        .SetInfoText($"Wheel Wizard will continue using:\n{moveDetails.SourcePath}")
-                        .ShowDialog();
-                }
-
-                return;
-            }
-        }
-
-        var infoText =
-            t("message_success.data_folder_moved.extra", new { path = ApplicationData.DirectoryPath })
-            ?? $"Wheel Wizard data is now stored in:\n{ApplicationData.DirectoryPath}";
-
-        if (!string.IsNullOrWhiteSpace(warningMessage))
-            infoText += $"\n\n{warningMessage}";
-
-        await new MessageBoxWindow()
-            .SetMessageType(MessageBoxWindow.MessageType.Message)
-            .SetTitleText(t("message_success.data_folder_moved.title"))
-            .SetInfoText(infoText)
-            .ShowDialog();
-    }
-
-    private async Task HandleFailedAppdataMoveAsync(DirectoryMoveContentsResult moveDetails, string errorMessage)
-    {
-        var infoText = string.IsNullOrWhiteSpace(errorMessage) ? "Failed to move the Wheel Wizard data folder." : errorMessage;
-
-        await new MessageBoxWindow()
-            .SetMessageType(MessageBoxWindow.MessageType.Error)
-            .SetTitleText(t("message_error.data_folder_move.title"))
-            .SetInfoText(infoText)
-            .ShowDialog();
-
-        if (moveDetails.Outcome is DirectoryMoveOutcome.CopyFailed or DirectoryMoveOutcome.VerificationFailed)
-        {
-            var prompt = new YesNoWindow()
-                .SetMainText("Revert changes?")
-                .SetExtraText(
-                    $"Wheel Wizard left a partial copy in:\n{moveDetails.DestinationPath}\n\n"
-                        + "Choose Revert to delete it now, or Continue to leave the files in place."
-                )
-                .SetButtonText("Revert", "Continue");
-
-            var revert = await prompt.AwaitAnswer();
-            if (revert)
-            {
-                var cleaned = ApplicationData.TryCleanupPartialMove(moveDetails.DestinationPath, out var cleanupError);
-                if (!cleaned)
-                {
-                    await new MessageBoxWindow()
-                        .SetMessageType(MessageBoxWindow.MessageType.Error)
-                        .SetTitleText("Unable to remove partial files")
-                        .SetInfoText(cleanupError)
-                        .ShowDialog();
-                }
-                else
-                {
-                    await new MessageBoxWindow()
-                        .SetMessageType(MessageBoxWindow.MessageType.Message)
-                        .SetTitleText("Partial files removed")
-                        .SetInfoText($"Removed folder:\n{moveDetails.DestinationPath}")
-                        .ShowDialog();
-                }
-            }
-        }
-    }
-
     private async void AppDataLocationChange_OnClick(object sender, RoutedEventArgs e)
     {
         if (_isMovingAppData)
             return;
 
-        var topLevel = TopLevel.GetTopLevel(this);
-        IStorageFolder? suggestedStart = null;
-
-        var currentPath = ApplicationData.DirectoryPath;
-        if (!string.IsNullOrWhiteSpace(currentPath) && fileSystem.Directory.Exists(currentPath))
-            suggestedStart = await topLevel!.StorageProvider.TryGetFolderFromPathAsync(currentPath);
-
-        var folders = await FilePicker.SelectFolderAsync("Select Wheel Wizard data folder", suggestedStart);
-        if (folders == null || folders.Count == 0)
-            return;
-
-        var resolvedPath = await ResolveSelectedFolderPathAsync(folders[0]);
-        if (!string.IsNullOrWhiteSpace(resolvedPath))
-            await ConfirmAndMoveAppDataAsync(resolvedPath);
+        if (await DataRelocation.ChangeAsync(SetAppDataLocationBusyState))
+            UpdateLocationRows();
+        UpdateAppDataLocationUi();
     }
 
     private async void AppDataLocationReset_OnClick(object sender, RoutedEventArgs e)
@@ -814,7 +584,9 @@ public partial class WhWzSettings : UserControl
         if (_isMovingAppData || !ApplicationData.IsCustom)
             return;
 
-        await ConfirmAndMoveAppDataAsync(ApplicationData.DefaultDirectoryPath);
+        if (await DataRelocation.MoveAsync(ApplicationData.DefaultDirectoryPath, SetAppDataLocationBusyState))
+            UpdateLocationRows();
+        UpdateAppDataLocationUi();
     }
 
     private async Task<string?> ResolveSelectedFolderPathAsync(IStorageFolder? folder)

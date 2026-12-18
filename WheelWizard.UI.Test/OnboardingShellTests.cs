@@ -67,6 +67,8 @@ public class OnboardingShellTests
             settings,
             crashReports,
             crashDialog,
+            Substitute.For<IApplicationDataLocation>(),
+            Substitute.For<IApplicationDataRelocation>(),
             NullLogger<OnboardingPage>.Instance
         );
 
@@ -98,6 +100,53 @@ public class OnboardingShellTests
 
         page.FindControl<ActionButton>("ReportProblemButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await crashDialog.Received(1).ShowProblemReportAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task DataLocation_ComesFirst_AndRetroRewindOnlyDownloadsAfterContinue()
+    {
+        var onboarding = Substitute.For<IOnboardingService>();
+        onboarding.IsWiiCompiledAvailable.Returns(true);
+        var download = Substitute.For<IRetroRewindBackgroundInstall>();
+        download.State.Returns(BackgroundInstallState.Idle);
+        var fileSystem = new MockFileSystem();
+        var folder = fileSystem.Path.Combine(fileSystem.Path.GetTempPath(), "wheelwizard-data");
+        fileSystem.Directory.CreateDirectory(folder);
+        var location = Substitute.For<IApplicationDataLocation>();
+        location.DirectoryPath.Returns(folder);
+        var relocation = Substitute.For<IApplicationDataRelocation>();
+        var page = new OnboardingPage(
+            onboarding,
+            download,
+            Substitute.For<IManagedDolphinService>(),
+            Substitute.For<IFilePickerService>(),
+            fileSystem,
+            Substitute.For<IDiscImageService>(),
+            Substitute.For<INavigationService>(),
+            Substitute.For<ISettingsManager>(),
+            Substitute.For<ICrashReportCollector>(),
+            Substitute.For<ICrashReportDialog>(),
+            location,
+            relocation,
+            NullLogger<OnboardingPage>.Instance
+        );
+
+        using var window = new UiTestWindow { Content = page };
+        window.Show();
+        Assert.True(page.FindControl<StackPanel>("DataLocationPanel")!.IsVisible);
+        Assert.Equal(folder, page.FindControl<SelectableTextBlock>("DataFolderText")!.Text);
+        Assert.False(page.FindControl<ActionButton>("BackButton")!.IsVisible);
+        await download.DidNotReceive().StartAsync();
+
+        page.FindControl<ActionButton>("DataLocationChangeButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await relocation.Received(1).ChangeAsync(Arg.Any<Action<bool>>());
+        await download.DidNotReceive().StartAsync();
+
+        page.FindControl<ActionButton>("DataLocationContinueButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await download.Received(1).StartAsync();
+        Assert.False(page.FindControl<StackPanel>("DataLocationPanel")!.IsVisible);
+        Assert.True(page.FindControl<StackPanel>("ChoicePanel")!.IsVisible);
+        Assert.False(page.FindControl<ActionButton>("BackButton")!.IsVisible);
     }
 
     [AvaloniaFact]

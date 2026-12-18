@@ -118,6 +118,7 @@ public class HomeViewModelTests
     [InlineData(MessageTranslation.Warning_RecompInstallationBusy)]
     [InlineData(MessageTranslation.Warning_RecompDownloadTimeout)]
     [InlineData(MessageTranslation.Warning_RecompUnsupportedDisc)]
+    [InlineData(MessageTranslation.Warning_RecompBlockedByAppControl)]
     public async Task RecompSetupWarning_DoesNotOfferAReport(MessageTranslation warning)
     {
         using var fixture = new Fixture();

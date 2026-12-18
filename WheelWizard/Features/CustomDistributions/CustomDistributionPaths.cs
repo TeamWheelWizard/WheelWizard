@@ -44,6 +44,8 @@ public interface ICustomDistributionPaths
     string BetaXmlFilePath { get; }
     string LaunchJsonFilePath { get; }
     string DownloadFolderPath { get; }
+
+    /// <summary>Kept outside <see cref="DownloadFolderPath"/> so a complete download survives a failed install.</summary>
     string RetroRewindArchivePath { get; }
     string BetaDownloadFolderPath { get; }
     string BetaArchivePath { get; }
@@ -145,7 +147,8 @@ public sealed class CustomDistributionPaths(IApplicationDataLocation application
     public string BetaXmlFilePath => fileSystem.Path.Combine(XmlFolderPath, "RRBeta.xml");
     public string LaunchJsonFilePath => fileSystem.Path.Combine(applicationData.DirectoryPath, "RR.json");
     public string DownloadFolderPath => fileSystem.Path.Combine(applicationData.DirectoryPath, "Mods", "Temp");
-    public string RetroRewindArchivePath => fileSystem.Path.Combine(DownloadFolderPath, "RetroRewind.zip");
+    public string RetroRewindArchivePath =>
+        fileSystem.Path.Combine(applicationData.DirectoryPath, "RetroRewindDownload", "RetroRewind.zip");
     public string BetaDownloadFolderPath => fileSystem.Path.Combine(DownloadFolderPath, "RRBetaTemp");
     public string BetaArchivePath => fileSystem.Path.Combine(BetaDownloadFolderPath, "Testers.zip");
     public string BetaManifestFilePath => fileSystem.Path.Combine(applicationData.DirectoryPath, "RRBeta.manifest.json");

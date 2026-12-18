@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -62,6 +63,11 @@ public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> log
                 OperatingSystem.IsWindows() && cancellationToken.CanBeCanceled
                     ? new EventWaitHandle(initialState: false, EventResetMode.ManualReset, cancellationEventName)
                     : null;
+            // Signalled as soon as the token is cancelled, so the request still reaches the setup when Wheel Wizard is
+            // exiting and will not wait for it.
+            using var cancellationSignal = cancellationEvent is not null
+                ? cancellationToken.Register(static state => TrySignal((EventWaitHandle)state!), cancellationEvent)
+                : default;
             var startInfo = CreateStartInfo(fileName, arguments, workingDirectory);
             if (cancellationEvent is not null)
                 startInfo.Environment[CancellationEventEnvironmentVariable] = cancellationEventName;
@@ -127,12 +133,29 @@ public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> log
         {
             throw;
         }
+        catch (Win32Exception exception) when (IsBlockedByApplicationControl(exception))
+        {
+            logger.LogWarning(exception, "Windows application control blocked '{FileName}' from starting", fileName);
+            return new OperationError
+            {
+                Message = $"Windows Smart App Control or an App Control policy blocked WiiCompiled from starting: {exception.Message}",
+                Exception = exception,
+                MessageTranslation = MessageTranslation.Warning_RecompBlockedByAppControl,
+            };
+        }
         catch (Exception exception)
         {
             logger.LogError(exception, "Failed to run '{FileName}'", fileName);
             return Fail(exception);
         }
     }
+
+    // ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION (Smart App Control, App Control for Business) and
+    // ERROR_ACCESS_DISABLED_BY_POLICY (AppLocker, software restriction policies).
+    public static bool IsBlockedByApplicationControl(Win32Exception exception) => exception.NativeErrorCode is 4551 or 1260;
+
+    public static bool IsBlockedByApplicationControl(OperationError error) =>
+        error.MessageTranslation == MessageTranslation.Warning_RecompBlockedByAppControl;
 
     // Setup wraps every lock-file I/O failure in the same message. Only a sharing violation confirms contention.
     public static bool IsSetupLockConflict(IReadOnlyList<string> arguments, string diagnostic) =>
@@ -172,6 +195,15 @@ public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> log
             startInfo.ArgumentList.Add(argument);
 
         return startInfo;
+    }
+
+    private static void TrySignal(EventWaitHandle cancellationEvent)
+    {
+        try
+        {
+            cancellationEvent.Set();
+        }
+        catch (ObjectDisposedException) { }
     }
 
     private async Task<bool> CancelAndWaitForExitAsync(Process process, EventWaitHandle cancellationEvent)

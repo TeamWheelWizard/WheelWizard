@@ -52,6 +52,8 @@ public enum MessageTranslation
     Warning_RecompUnsupportedDisc = 1018,
     Warning_AwardArchiveInMod = 1019,
     Warning_AwardArchiveInPatches = 1020,
+    Warning_RecompBlockedByAppControl = 1021,
+    Warning_RecompDamagedDisc = 1022,
 
     #endregion
 
@@ -171,6 +173,10 @@ public static class MessageTranslationHelper
                 t("message_warning.recomp_unsupported_disc.title"),
                 t("message_warning.recomp_unsupported_disc.extra")
             ),
+            MessageTranslation.Warning_RecompDamagedDisc => (
+                t("message_warning.recomp_damaged_disc.title"),
+                t("message_warning.recomp_damaged_disc.extra")
+            ),
             MessageTranslation.Warning_RecompDownloadTimeout => (
                 t("message_warning.recomp_download_timeout.title"),
                 t("message_warning.recomp_download_timeout.extra")
@@ -182,6 +188,10 @@ public static class MessageTranslationHelper
             MessageTranslation.Warning_RecompSteamOs => (
                 t("message_warning.recomp_steam_os.title"),
                 t("message_warning.recomp_steam_os.extra")
+            ),
+            MessageTranslation.Warning_RecompBlockedByAppControl => (
+                t("message_warning.recomp_app_control.title"),
+                t("message_warning.recomp_app_control.extra")
             ),
             MessageTranslation.Warning_DiscordInviteNeedsWiiCompiled => (
                 t("message_warning.discord_invite_needs_wiicompiled.title"),
