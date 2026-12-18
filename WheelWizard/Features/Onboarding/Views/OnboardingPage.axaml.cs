@@ -323,8 +323,17 @@ public partial class OnboardingPage : UserControl, IBlockingPage
     {
         if (_busy)
             return;
-        await _dataRelocation.ChangeAsync(SetBusy);
-        ShowDataLocation();
+        // Busy from the folder picker on, so Continue cannot start the download into a folder being moved.
+        SetBusy(true);
+        try
+        {
+            await _dataRelocation.ChangeAsync(_ => { });
+        }
+        finally
+        {
+            SetBusy(false);
+            ShowDataLocation();
+        }
     }
 
     // Once Retro Rewind is downloading there is no going back to here.
