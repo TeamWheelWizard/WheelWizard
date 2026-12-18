@@ -9,7 +9,9 @@ public sealed class SingleInstanceTests : IDisposable
     private readonly RealFileSystem _fileSystem = new();
     private readonly string _folder;
     private readonly string _lockFile;
-    private readonly string _pipe = $"WheelWizardTest-{Guid.NewGuid():N}";
+
+    // Short enough for a macOS socket path in its long temp folder.
+    private readonly string _pipe = $"wwt-{Guid.NewGuid():N}"[..12];
 
     public SingleInstanceTests()
     {

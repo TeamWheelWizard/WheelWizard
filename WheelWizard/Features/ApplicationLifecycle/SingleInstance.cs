@@ -64,7 +64,8 @@ public sealed class SingleInstance : IInstanceActivations, IDisposable
         var fileSystem = new RealFileSystem();
         var directory = InstanceDirectory();
         fileSystem.Directory.CreateDirectory(directory);
-        var name = $"WheelWizard-{UserTag()}";
+        // Short, since a socket path is limited to about 100 characters and macOS temp folders are long.
+        var name = $"ww-{UserTag()}";
         var lockFilePath = fileSystem.Path.Combine(directory, name + ".lock");
         // Pipe names on Windows are machine wide; elsewhere a rooted name is the socket's path.
         var pipeName = OperatingSystem.IsWindows() ? name : fileSystem.Path.Combine(directory, name + ".sock");
@@ -125,14 +126,9 @@ public sealed class SingleInstance : IInstanceActivations, IDisposable
         _lock?.Dispose();
     }
 
-    // The hash keeps names that differ only in replaced characters apart in a shared /tmp.
-    private static string UserTag()
-    {
-        var user = Environment.UserName;
-        var name = new string(user.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').Take(32).ToArray());
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user)))[..8];
-        return $"{(string.IsNullOrEmpty(name) ? "user" : name)}-{hash}";
-    }
+    // A hash of the user name, so two users never share a name in a shared /tmp.
+    private static string UserTag() =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Environment.UserName)))[..16].ToLowerInvariant();
 
     private static FileSystemStream? TryLock(IFileSystem fileSystem, string path)
     {
@@ -176,7 +172,8 @@ public sealed class SingleInstance : IInstanceActivations, IDisposable
             var read = client.ReadAsync(answer, timeout.Token).AsTask().GetAwaiter().GetResult();
             return read == 1 && answer[0] == Acknowledged;
         }
-        catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException or OperationCanceledException)
+        catch (Exception e)
+            when (e is IOException or TimeoutException or UnauthorizedAccessException or OperationCanceledException or ArgumentException)
         {
             return false;
         }
