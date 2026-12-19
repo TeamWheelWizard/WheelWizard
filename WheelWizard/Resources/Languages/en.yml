@@ -356,6 +356,7 @@ en:
       title: Aborting RR Update
     data_folder_move:
       title: Failed to move data
+      busy: Wait for the current Retro Rewind operation or data folder move to finish, then try again.
     failed_change_mii:
       title: Failed to Change Mii
     failed_change_name:
@@ -951,7 +952,7 @@ en:
     custom: Custom
     error: Error
     extracting: Extracting files...
-    waiting_for_retro_rewind: Waiting for the current Retro Rewind operation to finish...
+    waiting_for_retro_rewind: Waiting for Retro Rewind or a data folder move to finish...
     installed: Installed
     installing: Installing...
     loading: Loading...

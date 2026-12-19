@@ -482,6 +482,26 @@ public class DistributionInstallTests
     }
 
     [Fact]
+    public async Task UpdateWaitsForDataRelocationBeforeCheckingTheInstallation()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("5.0.0");
+        Task<OperationResult> update;
+        using (var move = fixture.Gate.TryEnter())
+        {
+            Assert.NotNull(move);
+            update = fixture.Stable.UpdateAsync(new());
+            Assert.False(update.IsCompleted);
+            await fixture.Api.DidNotReceive().GetVersionFile();
+        }
+
+        Assert.True((await update.WaitAsync(TimeSpan.FromSeconds(5))).IsSuccess);
+        using var nextMove = fixture.Gate.TryEnter();
+        Assert.NotNull(nextMove);
+    }
+
+    [Fact]
     public async Task ReinstallWaitsForAnUpdateAndQueuedRemovalCanBeCancelled()
     {
         var fixture = new Fixture();
@@ -505,6 +525,7 @@ public class DistributionInstallTests
         try
         {
             Assert.False(update.IsCompleted);
+            Assert.Null(fixture.Gate.TryEnter());
             Assert.False(reinstall.IsCompleted);
             Assert.True(Assert.Single(progress.Values).CanCancel);
             Assert.True((await removal.WaitAsync(TimeSpan.FromSeconds(5))).IsFailure);
@@ -653,6 +674,7 @@ public class DistributionInstallTests
         public OperationError? DownloadError { get; set; }
         public string? FailUrl { get; set; }
         public byte[] Archive { get; set; } = [];
+        public ApplicationDataOperationGate Gate { get; } = new();
         public RetroRewind Stable { get; }
         public RetroRewindBeta Beta { get; }
 
@@ -726,7 +748,7 @@ public class DistributionInstallTests
                 .Returns(async call => Ok(await call.Arg<Expression<Func<IRetroRewindApi, Task<string>>>>().Compile()(api)));
             Prompts.RequestBetaPasswordAsync().Returns("password");
             var settings = Substitute.For<ISettingsManager>();
-            Stable = new(Fs, caller, NullLogger<IDistribution>.Instance, settings, downloads, Paths, dolphin, Prompts);
+            Stable = new(Fs, caller, NullLogger<IDistribution>.Instance, settings, downloads, Paths, dolphin, Prompts, Gate);
             Beta = new(Fs, NullLogger<IDistribution>.Instance, settings, downloads, Paths, Prompts);
         }
     }

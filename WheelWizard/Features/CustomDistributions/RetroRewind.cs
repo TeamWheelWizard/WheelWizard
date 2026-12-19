@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Semver;
+using WheelWizard.ApplicationData;
 using WheelWizard.CustomDistributions.Domain;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.Models.Enums;
@@ -16,7 +17,7 @@ namespace WheelWizard.CustomDistributions;
 
 public class RetroRewind : IDistribution
 {
-    private readonly SemaphoreSlim _operationGate = new(1, 1);
+    private readonly ApplicationDataOperationGate _operationGate;
     private readonly IDownloadService downloads;
     private readonly IDistributionPrompts _prompts;
     private readonly IFileSystem _fileSystem;
@@ -34,9 +35,11 @@ public class RetroRewind : IDistribution
         IDownloadService downloads,
         ICustomDistributionPaths paths,
         IDolphinPaths dolphinPaths,
-        IDistributionPrompts prompts
+        IDistributionPrompts prompts,
+        ApplicationDataOperationGate operationGate
     )
     {
+        _operationGate = operationGate;
         _api = api;
         this.downloads = downloads;
         _prompts = prompts;
@@ -78,13 +81,14 @@ public class RetroRewind : IDistribution
         Func<DistributionOperation, Task<OperationResult>> run
     )
     {
-        var queued = !_operationGate.Wait(0);
-        if (queued)
+        var lease = _operationGate.TryEnter();
+        var queued = lease is null;
+        if (lease is null)
         {
             operation.Report(new(Message: t("state.waiting_for_retro_rewind"), CanCancel: true));
             try
             {
-                await _operationGate.WaitAsync(operation.CancellationToken);
+                lease = await _operationGate.EnterAsync(operation.CancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -92,17 +96,13 @@ public class RetroRewind : IDistribution
             }
         }
 
-        try
+        using (lease)
         {
             if (operation.CancellationToken.IsCancellationRequested)
                 return Fail("Retro Rewind operation was cancelled.");
             if (queued)
                 operation.Report(new(Message: t("state.loading"), CanCancel: false));
             return await run(operation);
-        }
-        finally
-        {
-            _operationGate.Release();
         }
     }
 
