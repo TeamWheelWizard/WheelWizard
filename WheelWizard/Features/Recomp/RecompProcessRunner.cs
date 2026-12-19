@@ -114,13 +114,9 @@ public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> log
                     : await TerminateAndWaitForExitAsync(process);
                 if (!exited)
                     throw;
-
-                // Cooperative cancellation is a request, not proof that the backend abandoned its
-                // transaction. Once it exits, the drained terminal output and actual exit code say
-                // whether cancellation won before commit (failure) or commit won the race (success).
-                return Ok(process.ExitCode);
             }
 
+            // Setup can finish its transaction during cancellation. Classify the drained output in either case.
             if (process.ExitCode == 1 && setupLockConflict)
                 return Fail("The WiiCompiled installation is busy.", MessageTranslation.Warning_RecompInstallationBusy);
 

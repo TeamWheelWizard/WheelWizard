@@ -1,16 +1,25 @@
 using System.IO.Abstractions;
+using System.Runtime.InteropServices;
+using Testably.Abstractions;
 using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Shared.IO;
 
 public static class DriveExtensions
 {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetDiskFreeSpaceEx(string directory, out ulong available, IntPtr total, IntPtr free);
+
     public static bool LacksSpace(this IFileSystem files, string path, long? needed)
     {
         if (needed is not > 0)
             return false;
         try
         {
+            // Windows can mount a volume in a folder without assigning it a drive letter.
+            if (OperatingSystem.IsWindows() && files is RealFileSystem)
+                return GetDiskFreeSpaceEx(path, out var available, IntPtr.Zero, IntPtr.Zero) && available < (ulong)needed.Value;
+
             return files.DriveContaining(path).AvailableFreeSpace < needed.Value;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

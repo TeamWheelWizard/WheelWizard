@@ -7,30 +7,36 @@ public static class DirectoryLinks
     // A symlink or junction, on the folder itself or a parent, can make two different paths name the same folder.
     public static string ResolveLinkedFolder(this IFileSystem fileSystem, string folderPath)
     {
-        try
+        var remainingLinks = 40;
+        char[] separators = [fileSystem.Path.DirectorySeparatorChar, fileSystem.Path.AltDirectorySeparatorChar];
+        return Resolve(fileSystem.Path.GetFullPath(folderPath));
+
+        string Resolve(string fullPath)
         {
-            var fullPath = fileSystem.Path.GetFullPath(folderPath);
             var resolved = fileSystem.Path.GetPathRoot(fullPath) ?? "";
-            char[] separators = [fileSystem.Path.DirectorySeparatorChar, fileSystem.Path.AltDirectorySeparatorChar];
             foreach (var part in fullPath[resolved.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
             {
                 resolved = fileSystem.Path.Combine(resolved, part);
+                IFileSystemInfo? target;
                 try
                 {
-                    if (fileSystem.DirectoryInfo.New(resolved).ResolveLinkTarget(returnFinalTarget: true) is { } target)
-                        resolved = target.FullName;
+                    target = fileSystem.DirectoryInfo.New(resolved).ResolveLinkTarget(returnFinalTarget: false);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    // A folder that does not exist yet is not a link; keep the resolved parent.
+                    // A new folder can be missing while its parent is already a link.
+                    continue;
                 }
-            }
 
+                if (target is null)
+                    continue;
+                if (--remainingLinks < 0)
+                    throw new IOException("Too many links in the folder path.");
+
+                // The target itself can pass through a linked parent.
+                resolved = Resolve(target.FullName);
+            }
             return resolved;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return folderPath;
         }
     }
 

@@ -113,7 +113,7 @@ public sealed class RecompSetupDownloader(
                         FileAccess.Write,
                         FileShare.None
                     );
-                    if (fileSystem.LacksSpace(partialFilePath, size - offset))
+                    if (fileSystem.LacksSpace(string.IsNullOrEmpty(directory) ? "." : directory, size - offset))
                         return DriveExtensions.DiskFull();
 
                     await using var source = await response.Content.ReadAsStreamAsync(token);

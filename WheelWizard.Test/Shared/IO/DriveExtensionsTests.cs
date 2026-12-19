@@ -5,6 +5,36 @@ namespace WheelWizard.Test.Shared.IO;
 
 public class DriveExtensionsTests
 {
+    [Fact]
+    public void ResolvesLinkedParentsInsideTheTarget()
+    {
+        var files = new MockFileSystem(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
+        files.Directory.CreateDirectory("/mnt/disk/store");
+        files.Directory.CreateSymbolicLink("/alias", "/mnt/disk");
+        files.Directory.CreateSymbolicLink("/link", "/alias/store");
+
+        Assert.Equal("/mnt/disk/store/new", files.ResolveLinkedFolder("/link/new"));
+    }
+
+    [Fact]
+    public void CyclicTargetsStopAtTheLinkLimit()
+    {
+        var files = new MockFileSystem(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
+        files.Directory.CreateSymbolicLink("/loop", "/loop/child");
+
+        Assert.Throws<IOException>(() => files.ResolveLinkedFolder("/loop"));
+        Assert.False(files.LacksSpace("/loop", long.MaxValue));
+    }
+
+    [Fact]
+    public void ChecksAvailableSpaceInAnExistingFolder()
+    {
+        var files = new Testably.Abstractions.RealFileSystem();
+        var directory = files.Path.GetTempPath();
+        Assert.True(files.LacksSpace(directory, long.MaxValue));
+        Assert.False(files.LacksSpace(directory, 1));
+    }
+
     [Theory]
     [InlineData(@"C:\data\linked")]
     [InlineData(@"C:\data\linked\new\download.part")]

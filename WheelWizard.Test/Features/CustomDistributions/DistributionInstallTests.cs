@@ -9,6 +9,8 @@ using WheelWizard.Dolphin.Paths;
 using WheelWizard.Settings;
 using WheelWizard.Shared;
 using WheelWizard.Shared.Downloads;
+using WheelWizard.Shared.IO;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Services;
 
 namespace WheelWizard.Test.Features.CustomDistributions;
@@ -382,12 +384,157 @@ public class DistributionInstallTests
         Assert.Equal("save", fixture.Fs.File.ReadAllText(fixture.SaveFilePath));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateKeepsLiveFilesUntilTheReplacementIsReady(bool downloadFails)
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update");
+        fixture.Api.GetDeletionFile().Returns("6.0.0 /RetroRewind6/old-only.bin");
+        if (downloadFails)
+            fixture.DownloadError = DriveExtensions.DiskFull();
+        else
+            fixture.Archive = Zip(("RetroRewind6/new.bin", "new"), ("../invalid", "invalid"));
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(result.IsFailure);
+        fixture.AssertExistingInstallIsIntact();
+        Assert.False(fixture.Fs.File.Exists(fixture.Fs.Path.Combine(fixture.Paths.RetroRewindFolderPath, "new.bin")));
+    }
+
+    [Fact]
+    public async Task DiskFullWhileExtractingAnUpdatePreservesTheLiveInstall()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update");
+        fixture.Api.GetDeletionFile().Returns("6.0.0 /RetroRewind6/old-only.bin");
+        fixture.Archive = Zip(("RetroRewind6/new.bin", "new"));
+        using var failure = fixture.Fs.Intercept.Event(
+            _ => throw new IOException("Disk full", unchecked((int)0x80070070)),
+            change => change.Path.EndsWith("new.bin", StringComparison.Ordinal)
+        );
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(MessageTranslation.Warning_NotEnoughDiskSpace, result.Error.MessageTranslation);
+        fixture.AssertExistingInstallIsIntact();
+        Assert.Empty(fixture.Fs.Directory.GetFiles(fixture.Paths.RootFolderPath, "new.bin", SearchOption.AllDirectories));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LockedTemporaryFilesDoNotChangeTheUpdateResult(bool lockStage)
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update");
+        fixture.Api.GetDeletionFile().Returns("6.0.0 /RetroRewind6/old-only.bin");
+        fixture.Archive = Zip(("RetroRewind6/new.bin", "new"));
+        var parent = lockStage ? fixture.Paths.RootFolderPath : fixture.Fs.Path.GetTempPath();
+        var cleanupAttempted = false;
+        using var locked = fixture.Fs.Intercept.Event(
+            _ =>
+            {
+                cleanupAttempted = true;
+                throw new IOException("File in use");
+            },
+            change =>
+                change.ChangeType == WatcherChangeTypes.Deleted
+                && fixture.Fs.Path.PathsEqual(fixture.Fs.Path.GetDirectoryName(change.Path)!, parent)
+        );
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(cleanupAttempted);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : "");
+        Assert.Equal("6.0.0", fixture.Stable.GetCurrentVersion()!.ToString());
+    }
+
+    [Fact]
+    public async Task FailedPublishRestoresRemovedAndOverwrittenFiles()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update");
+        fixture.Api.GetDeletionFile().Returns("6.0.0 /RetroRewind6/Binaries");
+        fixture.Archive = Zip(("RetroRewind6/Binaries/Code.pul", "replacement"), ("RetroRewind6/old-only.bin", "new"));
+        var version = fixture.Fs.Path.Combine(fixture.Paths.RetroRewindFolderPath, "version.txt");
+        using var locked = fixture.Fs.Intercept.Event(_ => throw new IOException("File in use"), change => change.Path == version);
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(result.IsFailure);
+        fixture.AssertExistingInstallIsIntact();
+        Assert.Equal("old code", fixture.Fs.File.ReadAllText(fixture.CodeFilePath));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("5.1.0 https://example.com/one.zip / first")]
+    [InlineData("5.1.0 https://example.com/one.zip / first\n6.0.0 incomplete")]
+    public async Task IncompleteManifestCannotMarkAnOutdatedInstallReady(string manifest)
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update", manifest);
+        fixture.Api.GetDeletionFile().Returns("");
+        fixture.Archive = Zip(("RetroRewind6/Binaries/Code.pul", "new code"));
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(result.IsFailure);
+        fixture.AssertExistingInstallIsIntact();
+    }
+
+    [Fact]
+    public async Task InvalidDeletionPathDoesNotApplyEarlierDeletions()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update");
+        fixture.Api.GetDeletionFile().Returns("5.1.0 /RetroRewind6/old-only.bin\n6.0.0 ../invalid");
+        fixture.Archive = Zip(("RetroRewind6/new.bin", "new"));
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(result.IsFailure);
+        fixture.AssertExistingInstallIsIntact();
+    }
+
+    [Fact]
+    public async Task UpdateDeletesOnlyFilesForTheDownloadedVersionBeforePublishingReplacements()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("5.1.0 https://example.com/one.zip / first\n6.0.0 https://example.com/two.zip / second");
+        fixture.Api.GetDeletionFile().Returns("5.1.0 /RetroRewind6/Binaries\n6.0.0 /RetroRewind6/old-only.bin");
+        fixture.Archive = Zip(("RetroRewind6/Binaries/Code.pul", "new code"));
+        fixture.DownloadError = DriveExtensions.DiskFull();
+        fixture.FailUrl = "https://example.com/two.zip";
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("5.1.0", fixture.Stable.GetCurrentVersion()!.ToString());
+        Assert.Equal("new code", fixture.Fs.File.ReadAllText(fixture.CodeFilePath));
+        Assert.Equal("old", fixture.Fs.File.ReadAllText(fixture.OldOnlyFilePath));
+    }
+
     private sealed class Fixture
     {
         public MockFileSystem Fs { get; } = new();
         public CustomDistributionPaths Paths { get; }
         public IDistributionPrompts Prompts { get; } = Substitute.For<IDistributionPrompts>();
         public IDownloadService Downloads { get; } = Substitute.For<IDownloadService>();
+        public IRetroRewindApi Api { get; } = Substitute.For<IRetroRewindApi>();
+        public OperationError? DownloadError { get; set; }
+        public string? FailUrl { get; set; }
         public byte[] Archive { get; set; } = [];
         public RetroRewind Stable { get; }
         public RetroRewindBeta Beta { get; }
@@ -445,12 +592,14 @@ public class DistributionInstallTests
                 )
                 .Returns(call =>
                 {
+                    if (DownloadError is { } error && (FailUrl == null || call.ArgAt<string>(0) == FailUrl))
+                        return (OperationResult<string>)error;
                     var path = call.ArgAt<string>(1);
                     Fs.Directory.CreateDirectory(Fs.Path.GetDirectoryName(path)!);
                     Fs.File.WriteAllBytes(path, Archive);
                     return Ok(path);
                 });
-            var api = Substitute.For<IRetroRewindApi>();
+            var api = Api;
             api.Ping().Returns("online");
             api.GetInstallUrl().Returns("https://example.com/archive.zip");
             api.GetVersionFile().Returns("6.0.0");

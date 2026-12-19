@@ -165,15 +165,14 @@ public sealed class RecompDolphinDataService(
             return Fail("No Dolphin Wii data folder was found to copy.");
 
         var destination = paths.NandCopyFolderPath;
-        // Copying a folder into itself never ends, and moving the earlier copy aside would move the source with it.
-        if (Overlaps(source, destination))
-            return Fail(
-                "Wheel Wizard could not copy the Dolphin Wii data folder because it overlaps the folder WiiCompiled keeps its copy in."
-            );
-
         string? backup;
         try
         {
+            if (Overlaps(source, destination))
+                return Fail(
+                    "Wheel Wizard could not copy the Dolphin Wii data folder because it overlaps the folder WiiCompiled keeps its copy in."
+                );
+
             backup = SetAsideExistingCopy(destination);
         }
         catch (Exception exception)

@@ -12,6 +12,34 @@ namespace WheelWizard.Test.Features.Recomp;
 
 public class RecompAppControlTests
 {
+    [Fact]
+    public async Task CooperativeExitPreservesTheSetupWarning()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var script = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.AppImage");
+        try
+        {
+            await File.WriteAllTextAsync(
+                script,
+                "#!/bin/sh\ntrap 'exit 1' TERM\necho 'local-build.sh: error: The C compiler cannot link a test program.' >&2\necho ready\nsleep 3\nexit 1\n"
+            );
+            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            using var cancel = new CancellationTokenSource();
+            var runner = new RecompProcessRunner(NullLogger<RecompProcessRunner>.Instance);
+            var result = await runner.RunAsync(script, ["install"], null, _ => cancel.Cancel(), cancel.Token);
+
+            Assert.True(cancel.IsCancellationRequested);
+            Assert.True(result.IsFailure);
+            Assert.Equal(MessageTranslation.Warning_RecompLinuxTools, result.Error.MessageTranslation);
+        }
+        finally
+        {
+            File.Delete(script);
+        }
+    }
+
     [Theory]
     [InlineData("--silent", "System.ComponentModel.Win32Exception (4551): blocked", true)]
     [InlineData("--repair-products", "System.ComponentModel.Win32Exception (1260): blocked", true)]

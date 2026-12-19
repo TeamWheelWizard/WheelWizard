@@ -820,7 +820,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
     private async void RetroRewindReport_OnClick(object? sender, RoutedEventArgs e)
     {
         if (_retroRewind.Error is { } error && !IsKnownWarning(error))
-            await ReportAsync(RetroRewindReportButton, OnboardingFailure.RetroRewind, error);
+            await ReportAsync(RetroRewindReportButton, OnboardingFailure.RetroRewind, OperationError.Fail(error.Message));
     }
 
     private async void ReportProblem_OnClick(object? sender, RoutedEventArgs e) => await _crashDialog.ShowProblemReportAsync();
