@@ -1,6 +1,8 @@
 using System.IO.Abstractions;
+using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 using WheelWizard.Shared.IO;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Shared.Downloads;
 
@@ -13,6 +15,17 @@ public sealed class DownloadService(
 ) : IDownloadService
 {
     public const string ClientName = "Downloads";
+
+    internal static bool IsInterrupted(Exception error) =>
+        error
+            is HttpIOException { HttpRequestError: HttpRequestError.ResponseEnded or HttpRequestError.ConnectionError }
+                or HttpRequestException
+                {
+                    HttpRequestError: HttpRequestError.ConnectionError
+                        or HttpRequestError.NameResolutionError
+                        or HttpRequestError.ResponseEnded
+                }
+                or IOException { InnerException: SocketException };
 
     public async Task<OperationResult<string>> DownloadAsync(
         string url,
@@ -48,6 +61,8 @@ public sealed class DownloadService(
                     await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
                     await using (var target = files.FileStream.New(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None))
                     {
+                        if (files.LacksSpace(directory, totalBytes))
+                            return DriveExtensions.DiskFull();
                         var buffer = new byte[8192];
                         long received = 0;
                         int count;
@@ -57,6 +72,8 @@ public sealed class DownloadService(
                             received += count;
                             progress?.Report(new(received, totalBytes, attempt));
                         }
+                        if (totalBytes.HasValue && received != totalBytes)
+                            throw new HttpIOException(HttpRequestError.ResponseEnded, "Incomplete download.");
                         await target.FlushAsync(cancellationToken);
                     }
 
@@ -67,7 +84,7 @@ public sealed class DownloadService(
                 catch (Exception exception)
                     when (attempt < options.MaxAttempts
                         && !cancellationToken.IsCancellationRequested
-                        && exception is HttpRequestException or OperationCanceledException
+                        && (exception is HttpRequestException or OperationCanceledException || IsInterrupted(exception))
                     )
                 {
                     logger.LogWarning(exception, "Download attempt {Attempt} failed", attempt);
@@ -81,6 +98,16 @@ public sealed class DownloadService(
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
+        }
+        catch (Exception exception)
+            when (IsInterrupted(exception) || exception is OperationCanceledException { InnerException: TimeoutException })
+        {
+            logger.LogWarning(exception, "Download interrupted");
+            return OperationError.Fail("Download interrupted.", MessageTranslation.Warning_DownloadInterrupted);
         }
         catch (Exception exception)
         {

@@ -33,6 +33,16 @@ public sealed record RecompSetupResultEvent(bool Success, string? Version, strin
     {
         if (string.IsNullOrWhiteSpace(Error))
             return Fail("The recomp installer reported a failure.");
+        if (
+            Error.StartsWith("Mario Kart Wii is still running (", StringComparison.Ordinal)
+            || Error.StartsWith("Disc assets are still in use.", StringComparison.Ordinal)
+        )
+            return Fail(Error, MessageTranslation.Warning_RecompInstallationBusy);
+        if (Code == "app-control-blocked")
+            return Fail(Error, MessageTranslation.Warning_RecompBlockedByAppControl);
+        // Keep the setup's exact drive and GiB totals when its preflight already explains the shortage.
+        if (Code == "disk-full" && !RecompSetupHostAcquirer.IsSetupSpaceWarning(Error))
+            return Fail(Error, MessageTranslation.Warning_NotEnoughDiskSpace);
         if (Code == DamagedDiscImageCode)
             return Fail(Error, MessageTranslation.Warning_RecompDamagedDisc);
 

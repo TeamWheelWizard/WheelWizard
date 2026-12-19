@@ -1,9 +1,29 @@
 using System.IO.Abstractions;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Shared.IO;
 
 public static class DriveExtensions
 {
+    public static bool LacksSpace(this IFileSystem files, string path, long? needed)
+    {
+        if (needed is not > 0)
+            return false;
+        try
+        {
+            return files.DriveContaining(path).AvailableFreeSpace < needed.Value;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    public static bool IsDiskFull(IOException error) =>
+        error.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027) || (!OperatingSystem.IsWindows() && error.HResult == 28);
+
+    public static OperationError DiskFull() => OperationError.Fail("Not enough disk space.", MessageTranslation.Warning_NotEnoughDiskSpace);
+
     /// <summary>
     /// The drive a folder is on. On Linux and macOS every path's root is "/", but /home or /Volumes/X is often its
     /// own disk, so the deepest mount point that contains the folder is the one that counts.

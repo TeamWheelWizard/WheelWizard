@@ -82,7 +82,7 @@ public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> log
                 if (eventArgs.Data is not null)
                     onStandardOutputLine?.Invoke(eventArgs.Data);
             };
-            var steamOsLinkFailure = false;
+            MessageTranslation? setupWarning = null;
             var setupLockConflict = false;
             process.ErrorDataReceived += (_, eventArgs) =>
             {
@@ -90,7 +90,7 @@ public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> log
                     return;
                 logger.LogDebug("Recomp setup stderr: {Line}", eventArgs.Data);
                 setupLockConflict |= IsSetupLockConflict(arguments, eventArgs.Data);
-                steamOsLinkFailure |= IsSteamOsLinkFailure(RuntimeInformation.OSDescription, fileName, arguments, eventArgs.Data);
+                setupWarning ??= SetupWarning(RuntimeInformation.OSDescription, fileName, arguments, eventArgs.Data);
             };
 
             if (!process.Start())
@@ -124,8 +124,8 @@ public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> log
             if (process.ExitCode == 1 && setupLockConflict)
                 return Fail("The WiiCompiled installation is busy.", MessageTranslation.Warning_RecompInstallationBusy);
 
-            if (process.ExitCode != 0 && steamOsLinkFailure)
-                return Fail("WiiCompiled could not link a test program on SteamOS.", MessageTranslation.Warning_RecompSteamOs);
+            if (process.ExitCode != 0 && setupWarning is { } warning)
+                return Fail(MessageTranslationHelper.GetTranslationText(warning).Item2 ?? "WiiCompiled setup failed.", warning);
 
             return Ok(process.ExitCode);
         }
@@ -166,14 +166,53 @@ public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> log
     [GeneratedRegex(@"\\\.mkwc-operation-[0-9a-f]{16}\.lock' because it is being used by another process\.$")]
     private static partial Regex OperationLockConflict();
 
+    public static MessageTranslation? SetupWarning(string os, string file, IReadOnlyList<string> arguments, string diagnostic)
+    {
+        if (arguments is ["--silent" or "--repair-products" or "--check-products" or "--verify-inputs", ..])
+        {
+            var line = diagnostic.TrimStart();
+            if (
+                line.StartsWith("System.ComponentModel.Win32Exception (4551):", StringComparison.Ordinal)
+                || line.StartsWith("System.ComponentModel.Win32Exception (1260):", StringComparison.Ordinal)
+                || line.StartsWith("WiiCompiled.Setup.Windows.AppControlBlockedException:", StringComparison.Ordinal)
+                || line.StartsWith("WiiCompiled.Setup.Common.AppControlBlockedException:", StringComparison.Ordinal)
+            )
+                return MessageTranslation.Warning_RecompBlockedByAppControl;
+        }
+
+        if (arguments is not ["install", ..])
+            return null;
+
+        if (
+            file.EndsWith(".run", StringComparison.OrdinalIgnoreCase)
+            && (
+                diagnostic.Contains("Xcode Command Line Tools are required to compile WiiCompiled.", StringComparison.Ordinal)
+                || diagnostic.Contains("could not resolve the macOS SDK", StringComparison.Ordinal)
+                || diagnostic.Contains("Apple clang not found", StringComparison.Ordinal)
+                || diagnostic.Contains("Apple clang++ not found", StringComparison.Ordinal)
+                || diagnostic.Contains("the macOS SDK cannot compile Objective-C code", StringComparison.Ordinal)
+                || diagnostic.Contains("cannot compile Objective-C code. Reinstall Xcode", StringComparison.Ordinal)
+                || diagnostic.Contains("fatal error: 'Foundation/NSCoder.h' file not found", StringComparison.Ordinal)
+            )
+        )
+            return MessageTranslation.Warning_RecompMacTools;
+
+        if (!file.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase) || !IsLinkFailure(diagnostic))
+            return null;
+        return IsSteamOsLinkFailure(os, file, arguments, diagnostic)
+            ? MessageTranslation.Warning_RecompSteamOs
+            : MessageTranslation.Warning_RecompLinuxTools;
+    }
+
     public static bool IsSteamOsLinkFailure(string osDescription, string fileName, IReadOnlyList<string> arguments, string diagnostic) =>
         arguments is ["install", ..]
         && fileName.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase)
         && (osDescription == "SteamOS" || osDescription.StartsWith("SteamOS ", StringComparison.Ordinal))
-        && (
-            diagnostic.StartsWith("local-build.sh: error: The C compiler cannot link a test program.", StringComparison.Ordinal)
-            || diagnostic.StartsWith("local-build.sh: error: The C++ compiler cannot link a test program.", StringComparison.Ordinal)
-        );
+        && IsLinkFailure(diagnostic);
+
+    private static bool IsLinkFailure(string diagnostic) =>
+        diagnostic.StartsWith("local-build.sh: error: The C compiler cannot link a test program.", StringComparison.Ordinal)
+        || diagnostic.StartsWith("local-build.sh: error: The C++ compiler cannot link a test program.", StringComparison.Ordinal);
 
     private static ProcessStartInfo CreateStartInfo(string fileName, IReadOnlyList<string> arguments, string? workingDirectory)
     {

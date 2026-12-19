@@ -736,19 +736,16 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         if (result.IsFailure)
         {
             var warning = result.Error.MessageTranslation;
-            var known =
-                warning
-                    is MessageTranslation.Warning_RecompSteamOs
-                        or MessageTranslation.Warning_RecompUnsupportedDisc
-                        or MessageTranslation.Warning_RecompDamagedDisc
-                        or MessageTranslation.Warning_RecompInstallationBusy
-                        or MessageTranslation.Warning_RecompBlockedByAppControl;
-            var message = known ? MessageTranslationHelper.GetTranslationText(warning!.Value).Item2 : result.Error.Message;
-            // A known warning already tells the user what to do; there is nothing to report.
+            var known = IsKnownWarning(result.Error);
+            var message = known
+                ? MessageTranslationHelper.GetTranslationText(warning!.Value).Item2 ?? result.Error.Message
+                : result.Error.Message;
             ShowStepError(
                 $"{t("onboarding.wiicompiled_failed")} {message}",
                 allowOwnDolphin: false,
-                known ? null : (OnboardingFailure.WiiCompiled, result.Error)
+                known || RecompSetupHostAcquirer.IsSetupSpaceWarning(result.Error.Message)
+                    ? null
+                    : (OnboardingFailure.WiiCompiled, result.Error)
             );
             SteamOsFlathubLink.IsVisible = warning == MessageTranslation.Warning_RecompSteamOs;
             return;
@@ -796,8 +793,16 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         StepProgressText.Text = message;
     }
 
+    private static bool IsKnownWarning(OperationError? error) =>
+        error?.MessageTranslation is >= (MessageTranslation)1000 and < MessageTranslation.Error_StanderdError;
+
     private void ShowStepError(string message, bool allowOwnDolphin, (OnboardingFailure, OperationError)? failure)
     {
+        if (failure is { } failed && IsKnownWarning(failed.Item2))
+        {
+            message = MessageTranslationHelper.GetTranslationText(failed.Item2.MessageTranslation!.Value).Item2 ?? message;
+            failure = null;
+        }
         StepErrorText.Text = message;
         StepErrorText.IsVisible = true;
         StepRetryButton.IsVisible = true;
@@ -812,12 +817,11 @@ public partial class OnboardingPage : UserControl, IBlockingPage
             await ReportAsync(StepReportButton, failure.Failure, failure.Error);
     }
 
-    private async void RetroRewindReport_OnClick(object? sender, RoutedEventArgs e) =>
-        await ReportAsync(
-            RetroRewindReportButton,
-            OnboardingFailure.RetroRewind,
-            OperationError.Fail(_retroRewind.ErrorMessage ?? t("onboarding.rr_failed"))
-        );
+    private async void RetroRewindReport_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (_retroRewind.Error is { } error && !IsKnownWarning(error))
+            await ReportAsync(RetroRewindReportButton, OnboardingFailure.RetroRewind, error);
+    }
 
     private async void ReportProblem_OnClick(object? sender, RoutedEventArgs e) => await _crashDialog.ShowProblemReportAsync();
 
@@ -887,11 +891,12 @@ public partial class OnboardingPage : UserControl, IBlockingPage
             return;
 
         var state = _retroRewind.State;
+        var error = _retroRewind.Error;
         RetroRewindStatus.IsVisible = state != BackgroundInstallState.Idle;
         RetroRewindSpinner.IsVisible = state == BackgroundInstallState.Running;
         RetroRewindIcon.IsVisible = state != BackgroundInstallState.Running;
         RetroRewindRetryButton.IsVisible = state == BackgroundInstallState.Failed;
-        RetroRewindReportButton.IsVisible = state == BackgroundInstallState.Failed;
+        RetroRewindReportButton.IsVisible = state == BackgroundInstallState.Failed && !IsKnownWarning(error);
         var failed = state == BackgroundInstallState.Failed;
         RetroRewindIcon.Data = Resource<Geometry>(failed ? "WarningTip" : "SuccessTip");
         RetroRewindIcon.Foreground = new SolidColorBrush(Resource<Color>(failed ? "Warning400" : "Brand300"));
@@ -902,6 +907,9 @@ public partial class OnboardingPage : UserControl, IBlockingPage
                 new { percent = _retroRewind.Percent }
             ),
             BackgroundInstallState.Running => t("onboarding.rr_downloading", new { percent = _retroRewind.Percent }),
+            BackgroundInstallState.Failed when IsKnownWarning(error) => MessageTranslationHelper
+                .GetTranslationText(error!.MessageTranslation!.Value)
+                .Item2,
             BackgroundInstallState.Failed => t("onboarding.rr_failed"),
             BackgroundInstallState.Completed => t("onboarding.rr_ready"),
             _ => string.Empty,

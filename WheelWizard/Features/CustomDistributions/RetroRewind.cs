@@ -9,6 +9,7 @@ using WheelWizard.Models.Enums;
 using WheelWizard.Settings;
 using WheelWizard.Shared.Downloads;
 using WheelWizard.Shared.IO;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Services;
 
 namespace WheelWizard.CustomDistributions;
@@ -180,7 +181,8 @@ public class RetroRewind : IDistribution
             if (extractResult.IsFailure)
             {
                 _logger.LogError("Extracting {Title} failed: {Message}", Title, extractResult.Error.Message);
-                DeleteArchive();
+                if (extractResult.Error.MessageTranslation != MessageTranslation.Warning_NotEnoughDiskSpace)
+                    DeleteArchive();
                 return extractResult;
             }
 
@@ -194,6 +196,10 @@ public class RetroRewind : IDistribution
             }
 
             return Ok();
+        }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
         }
         catch (Exception e)
         {
@@ -283,6 +289,10 @@ public class RetroRewind : IDistribution
                 publishedFiles.Add(destinationPath);
             }
         }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
+        }
         catch (Exception e)
         {
             _logger.LogError(e, "Installing {Title} failed while moving the extracted files into place: {Message}", Title, e.Message);
@@ -310,6 +320,10 @@ public class RetroRewind : IDistribution
         try
         {
             return await ApplyUpdates(installedVersion, operation);
+        }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
         }
         catch (Exception e)
         {
@@ -414,6 +428,10 @@ public class RetroRewind : IDistribution
             }
             return await ApplyUpdates(currentVersion, operation);
         }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
+        }
         catch (Exception e)
         {
             return e;
@@ -441,7 +459,7 @@ public class RetroRewind : IDistribution
 
             var success = await DownloadAndApplyUpdate(update, updatesToApply.Count, i + 1, operation);
             if (success.IsFailure)
-                return Fail(t("message_error.abort_rr.extra.failed_update_apply"));
+                return success.Error;
 
             // Update the version file after each successful update
             UpdateVersionFile(update.Version);
@@ -466,29 +484,20 @@ public class RetroRewind : IDistribution
         try
         {
             operation.Report(new(Message: $"{t("action.update")} {currentUpdateIndex}/{totalUpdates}: {update.Description}"));
-            var download = await downloads.DownloadDistributionAsync(update.Url, tempZipPath, operation);
+            var download = await downloads.DownloadDistributionAsync(update.Url, tempZipPath, operation, useExactPath: true);
             if (download.IsFailure)
                 return download.Error;
-            var finalFile = download.Value;
-
             operation.Report(new(Percent: 100));
             operation.Report(new(Message: t("state.extracting")));
             var destinationDirectoryPath = _paths.RootFolderPath;
             _fileSystem.Directory.CreateDirectory(destinationDirectoryPath);
-            var extractResult = ExtractZipFile(finalFile, destinationDirectoryPath, operation);
-            if (extractResult.IsFailure)
-                return extractResult;
-
-            if (_fileSystem.File.Exists(finalFile))
-                _fileSystem.File.Delete(finalFile);
+            return ExtractZipFile(tempZipPath, destinationDirectoryPath, operation);
         }
         finally
         {
             if (_fileSystem.File.Exists(tempZipPath))
                 _fileSystem.File.Delete(tempZipPath);
         }
-
-        return Ok();
     }
 
     private OperationResult ExtractZipFile(string path, string destinationDirectory, DistributionOperation operation)
@@ -498,6 +507,19 @@ public class RetroRewind : IDistribution
 
         // 1) Compute total work units (weâ€™ll treat each entry as one â€œunitâ€)
         var entries = archive.Entries.Where(e => !e.FullName.EndsWith("desktop.ini", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (_fileSystem.LacksSpace(destinationDirectory, entries.Sum(entry => entry.Length)))
+        {
+            long required = 0;
+            foreach (var entry in entries)
+            {
+                if (!PathSafety.TryGetPathWithinDirectory(destinationDirectory, entry.FullName, out var target))
+                    return Fail("The file path is outside the destination directory.");
+                var existing = _fileSystem.FileInfo.New(target);
+                required += Math.Max(0, entry.Length - (existing.Exists ? existing.Length : 0));
+            }
+            if (_fileSystem.LacksSpace(destinationDirectory, required))
+                return DriveExtensions.DiskFull();
+        }
         var total = entries.Count;
         if (total == 0)
             return Ok();
