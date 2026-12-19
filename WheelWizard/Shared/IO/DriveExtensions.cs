@@ -30,7 +30,7 @@ public static class DriveExtensions
     /// </summary>
     public static IDriveInfo DriveContaining(this IFileSystem fileSystem, string path)
     {
-        var fullPath = fileSystem.Path.GetFullPath(path);
+        var fullPath = fileSystem.ResolveLinkedFolder(path);
         var root = fileSystem.Path.GetPathRoot(fullPath)!;
         if (fileSystem.Path.DirectorySeparatorChar == '\\')
             return fileSystem.DriveInfo.New(root);

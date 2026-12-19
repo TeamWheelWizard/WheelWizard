@@ -360,41 +360,11 @@ public sealed class RecompDolphinDataService(
 
     private bool Overlaps(string first, string second)
     {
-        first = ResolveLinkedFolder(first);
-        second = ResolveLinkedFolder(second);
+        first = fileSystem.ResolveLinkedFolder(first);
+        second = fileSystem.ResolveLinkedFolder(second);
         return fileSystem.Path.PathsEqual(first, second)
             || fileSystem.Path.IsDescendantPath(first, second)
             || fileSystem.Path.IsDescendantPath(second, first);
-    }
-
-    // A symlink or junction, on the folder itself or a parent, can make two different paths name the same folder.
-    private string ResolveLinkedFolder(string folderPath)
-    {
-        try
-        {
-            var fullPath = fileSystem.Path.GetFullPath(folderPath);
-            var resolved = fileSystem.Path.GetPathRoot(fullPath) ?? "";
-            char[] separators = [fileSystem.Path.DirectorySeparatorChar, fileSystem.Path.AltDirectorySeparatorChar];
-            foreach (var part in fullPath[resolved.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
-            {
-                resolved = fileSystem.Path.Combine(resolved, part);
-                try
-                {
-                    if (fileSystem.DirectoryInfo.New(resolved).ResolveLinkTarget(returnFinalTarget: true) is { } target)
-                        resolved = target.FullName;
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    // A folder that does not exist yet is not a link; keep the resolved parent.
-                }
-            }
-
-            return resolved;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return folderPath;
-        }
     }
 
     private void CopyDirectory(string sourceFolder, string destinationFolder)

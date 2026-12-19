@@ -4,6 +4,36 @@ namespace WheelWizard.Shared.IO;
 
 public static class DirectoryLinks
 {
+    // A symlink or junction, on the folder itself or a parent, can make two different paths name the same folder.
+    public static string ResolveLinkedFolder(this IFileSystem fileSystem, string folderPath)
+    {
+        try
+        {
+            var fullPath = fileSystem.Path.GetFullPath(folderPath);
+            var resolved = fileSystem.Path.GetPathRoot(fullPath) ?? "";
+            char[] separators = [fileSystem.Path.DirectorySeparatorChar, fileSystem.Path.AltDirectorySeparatorChar];
+            foreach (var part in fullPath[resolved.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
+            {
+                resolved = fileSystem.Path.Combine(resolved, part);
+                try
+                {
+                    if (fileSystem.DirectoryInfo.New(resolved).ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                        resolved = target.FullName;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // A folder that does not exist yet is not a link; keep the resolved parent.
+                }
+            }
+
+            return resolved;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return folderPath;
+        }
+    }
+
     public static bool IsSymlink(this IFileSystem fileSystem, string path)
     {
         var file = fileSystem.FileInfo.New(path);

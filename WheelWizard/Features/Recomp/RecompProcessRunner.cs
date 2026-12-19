@@ -171,6 +171,8 @@ public sealed partial class RecompProcessRunner(ILogger<RecompProcessRunner> log
         if (arguments is ["--silent" or "--repair-products" or "--check-products" or "--verify-inputs", ..])
         {
             var line = diagnostic.TrimStart();
+            if (line.StartsWith("---> ", StringComparison.Ordinal))
+                line = line[5..];
             if (
                 line.StartsWith("System.ComponentModel.Win32Exception (4551):", StringComparison.Ordinal)
                 || line.StartsWith("System.ComponentModel.Win32Exception (1260):", StringComparison.Ordinal)

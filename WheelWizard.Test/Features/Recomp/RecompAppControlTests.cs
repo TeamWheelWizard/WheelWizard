@@ -15,6 +15,9 @@ public class RecompAppControlTests
     [Theory]
     [InlineData("--silent", "System.ComponentModel.Win32Exception (4551): blocked", true)]
     [InlineData("--repair-products", "System.ComponentModel.Win32Exception (1260): blocked", true)]
+    [InlineData("--silent", " ---> System.ComponentModel.Win32Exception (4551): blocked", true)]
+    [InlineData("--verify-inputs", " ---> System.ComponentModel.Win32Exception (1260): blocked", true)]
+    [InlineData("--silent", " ---> System.ComponentModel.Win32Exception (4552): blocked", false)]
     [InlineData("--silent", "System.ComponentModel.Win32Exception (4552): blocked", false)]
     [InlineData("--launch", "System.ComponentModel.Win32Exception (4551): blocked", false)]
     public void OnlySetupPolicyBlocksAreWarnings(string command, string line, bool expected)
