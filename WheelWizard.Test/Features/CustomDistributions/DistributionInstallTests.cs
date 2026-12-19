@@ -483,6 +483,24 @@ public class DistributionInstallTests
     }
 
     [Fact]
+    public async Task CancellingStatusWhilePublishingLeavesThePublisherInControl()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        using var cancel = new CancellationTokenSource();
+        using var publish = fixture.Gate.TryEnter();
+        Assert.NotNull(publish);
+
+        var status = fixture.Stable.GetCurrentStatusAsync(cancel.Token);
+        Assert.False(status.IsCompleted);
+        cancel.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => status.WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.Null(fixture.Gate.TryEnter());
+        await fixture.Api.DidNotReceive().GetVersionFile();
+    }
+
+    [Fact]
     public async Task StatusDoesNotReportMissingGameWhilePublishingCode()
     {
         var fixture = new Fixture();

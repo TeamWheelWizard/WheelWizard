@@ -907,8 +907,9 @@ public class RetroRewind : IDistribution
             _fileSystem.File.Delete(BackupDiscXmlPath);
     }
 
-    public async Task<OperationResult<WheelWizardStatus>> GetCurrentStatusAsync()
+    public async Task<OperationResult<WheelWizardStatus>> GetCurrentStatusAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         switch (_settingsManager.CheckExtensionConfiguration())
         {
             case ExtensionConfigurationInfo.MissingDolphin:
@@ -922,10 +923,10 @@ public class RetroRewind : IDistribution
         if (!_settingsManager.PathsSetupCorrectly())
             return WheelWizardStatus.ConfigNotFinished;
 
-        var serverEnabled = await _api.CallApiAsync(api => api.Ping());
+        var serverEnabled = await _api.CallApiAsync(api => api.Ping()).WaitAsync(cancellationToken);
         // Publication can temporarily move the game code into the backup.
         SemVersion? currentVersion;
-        using (await _operationGate.EnterAsync(CancellationToken.None))
+        using (await _operationGate.EnterAsync(cancellationToken))
             currentVersion = GetCurrentVersion();
 
         if (serverEnabled.IsFailure)
@@ -934,7 +935,7 @@ public class RetroRewind : IDistribution
         if (currentVersion == null)
             return WheelWizardStatus.NotInstalled;
 
-        var manifest = await GetReleaseManifest();
+        var manifest = await GetReleaseManifest().WaitAsync(cancellationToken);
         if (manifest.IsFailure)
             return manifest.Error;
 

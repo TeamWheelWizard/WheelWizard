@@ -214,7 +214,8 @@ public class RecompLauncher(
     private async Task<OperationResult<bool>> EnsureRetroRewindCurrentAsync(DistributionOperation operation)
     {
         operation.CancellationToken.ThrowIfCancellationRequested();
-        var status = await customDistributions.RetroRewind.GetCurrentStatusAsync();
+        var status = await customDistributions.RetroRewind.GetCurrentStatusAsync(operation.CancellationToken);
+        operation.CancellationToken.ThrowIfCancellationRequested();
         if (status.IsFailure)
             return status.Error;
 
