@@ -509,7 +509,7 @@ en:
       link: Open Wheel Wizard on Flathub
     disk_full:
       title: Not enough disk space
-      extra: Free up space on the download drive and in the Wheel Wizard data folder, then try again. Updates need temporary space to unpack files before replacing the installed version. You can also move the data folder to another drive in Wheel Wizard.
+      extra: Free up space on the drive used for downloads and the drive containing your Wheel Wizard data folder, then try again. Updates need temporary space to unpack files before replacing the installed version.
     recomp_linux_tools:
       title: Missing Linux build tools
       extra: Install the C and C++ development tools for your distribution (base-devel on Arch, build-essential on Ubuntu or Debian), then retry in Wheel Wizard. You can also play with Dolphin.

@@ -359,15 +359,15 @@ public class RetroRewind : IDistribution
             return Fail("The downloaded Retro Rewind files do not contain a valid version.");
         }
 
-        var latest = await LatestServerVersion();
-        if (latest.IsFailure)
-            return latest.Error;
-        if (installedVersion.ComparePrecedenceTo(latest.Value) >= 0)
+        var manifest = await GetReleaseManifest();
+        if (manifest.IsFailure)
+            return manifest.Error;
+        if (installedVersion.ComparePrecedenceTo(manifest.Value.Latest) >= 0)
             return Ok();
 
         try
         {
-            return await ApplyUpdates(installedVersion, latest.Value, operation);
+            return await ApplyUpdates(installedVersion, manifest.Value, operation);
         }
         catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
         {
@@ -430,14 +430,19 @@ public class RetroRewind : IDistribution
         return string.Empty;
     }
 
-    private async Task<OperationResult<SemVersion>> LatestServerVersion()
+    private sealed record ReleaseManifest(SemVersion Latest, string[] Lines);
+
+    private async Task<OperationResult<ReleaseManifest>> GetReleaseManifest()
     {
         var response = await _api.CallApiAsync(api => api.GetVersionFile());
-        if (!response.IsSuccess || String.IsNullOrWhiteSpace(response.Value))
+        if (response.IsFailure || string.IsNullOrWhiteSpace(response.Value))
             return Fail("Failed to check for updates");
 
-        var result = response.Value.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last().Split(' ')[0];
-        return SemVersion.Parse(result);
+        var lines = response.Value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (!SemVersion.TryParse(lines[^1].Split(' ')[0], out var latest))
+            return Fail("Invalid Retro Rewind release version.");
+
+        return new ReleaseManifest(latest, lines);
     }
 
     private async Task<OperationResult> UpdateCoreAsync(DistributionOperation operation)
@@ -448,17 +453,17 @@ public class RetroRewind : IDistribution
             if (currentVersion == null)
                 return await InstallCoreAsync(operation);
 
-            var latest = await LatestServerVersion();
-            if (latest.IsFailure)
-                return latest.Error;
+            var manifest = await GetReleaseManifest();
+            if (manifest.IsFailure)
+                return manifest.Error;
 
-            if (currentVersion.ComparePrecedenceTo(latest.Value) >= 0)
+            if (currentVersion.ComparePrecedenceTo(manifest.Value.Latest) >= 0)
                 return Ok();
 
             //if current version is below 3.2.6 we need to do a full reinstall
             if (currentVersion.ComparePrecedenceTo(new SemVersion(3, 2, 6)) < 0)
                 return await InstallCoreAsync(operation);
-            return await ApplyUpdates(currentVersion, latest.Value, operation);
+            return await ApplyUpdates(currentVersion, manifest.Value, operation);
         }
         catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
         {
@@ -470,13 +475,10 @@ public class RetroRewind : IDistribution
         }
     }
 
-    private async Task<OperationResult> ApplyUpdates(SemVersion currentVersion, SemVersion targetVersion, DistributionOperation operation)
+    private async Task<OperationResult> ApplyUpdates(SemVersion currentVersion, ReleaseManifest manifest, DistributionOperation operation)
     {
-        var allVersions = await GetAllVersionData();
-        if (allVersions.IsFailure)
-            return allVersions.Error;
-        var updatesToApply = GetUpdatesToApply(currentVersion, allVersions.Value);
-        if (updatesToApply.Count == 0 || updatesToApply[^1].Version.ComparePrecedenceTo(targetVersion) != 0)
+        var updatesToApply = GetUpdatesToApply(currentVersion, manifest.Lines);
+        if (updatesToApply.Count == 0 || updatesToApply[^1].Version.ComparePrecedenceTo(manifest.Latest) != 0)
             return Fail("The update list does not match the advertised Retro Rewind version.");
 
         var deletions = await GetFileDeletionList();
@@ -761,15 +763,9 @@ public class RetroRewind : IDistribution
         public string Description;
     }
 
-    private async Task<OperationResult<List<UpdateData>>> GetAllVersionData()
+    private static List<UpdateData> GetUpdatesToApply(SemVersion currentVersion, string[] lines)
     {
         var versions = new List<UpdateData>();
-
-        var allVersionsResult = await _api.CallApiAsync(api => api.GetVersionFile());
-        if (allVersionsResult.IsFailure)
-            return allVersionsResult.Error;
-        var lines = allVersionsResult.Value.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-
         foreach (var line in lines)
         {
             var parts = line.Split(' ', 4);
@@ -783,9 +779,8 @@ public class RetroRewind : IDistribution
                 continue;
             // Fix old URLs using HTTP to the new endpoint
             var fixedUrl = url.Replace(RetroRewindEndpoints.LegacyBaseUrl, RetroRewindEndpoints.BaseUrl);
-            if (!SemVersion.TryParse(version, out var _))
+            if (!SemVersion.TryParse(version, out var parsedVersion) || parsedVersion.ComparePrecedenceTo(currentVersion) <= 0)
                 continue;
-            var parsedVersion = SemVersion.Parse(version);
             var updateData = new UpdateData
             {
                 Version = parsedVersion,
@@ -795,18 +790,6 @@ public class RetroRewind : IDistribution
             versions.Add(updateData);
         }
         return versions;
-    }
-
-    //todo: see if we can make this generic to the point we dont have to split up deletions and updates
-    private static List<UpdateData> GetUpdatesToApply(SemVersion currentVersion, List<UpdateData> allVersions)
-    {
-        var updatesToApply = new List<UpdateData>();
-        foreach (var update in allVersions)
-        {
-            if (update.Version.ComparePrecedenceTo(currentVersion) > 0)
-                updatesToApply.Add(update);
-        }
-        return updatesToApply;
     }
 
     private static List<DeletionData> GetDeletionsToApply(
@@ -940,23 +923,22 @@ public class RetroRewind : IDistribution
             return WheelWizardStatus.ConfigNotFinished;
 
         var serverEnabled = await _api.CallApiAsync(api => api.Ping());
-        var rrInstalled = GetCurrentVersion() != null;
+        // Publication can temporarily move the game code into the backup.
+        SemVersion? currentVersion;
+        using (await _operationGate.EnterAsync(CancellationToken.None))
+            currentVersion = GetCurrentVersion();
 
         if (serverEnabled.IsFailure)
-            return rrInstalled ? WheelWizardStatus.NoServerButInstalled : WheelWizardStatus.NoServer;
+            return currentVersion != null ? WheelWizardStatus.NoServerButInstalled : WheelWizardStatus.NoServer;
 
-        if (!rrInstalled)
-            return WheelWizardStatus.NotInstalled;
-
-        var currentVersion = GetCurrentVersion();
         if (currentVersion == null)
             return WheelWizardStatus.NotInstalled;
 
-        var latest = await LatestServerVersion();
-        if (latest.IsFailure)
-            return latest.Error;
+        var manifest = await GetReleaseManifest();
+        if (manifest.IsFailure)
+            return manifest.Error;
 
-        return currentVersion.ComparePrecedenceTo(latest.Value) < 0 ? WheelWizardStatus.OutOfDate : WheelWizardStatus.Ready;
+        return currentVersion.ComparePrecedenceTo(manifest.Value.Latest) < 0 ? WheelWizardStatus.OutOfDate : WheelWizardStatus.Ready;
     }
 
     /// <summary>

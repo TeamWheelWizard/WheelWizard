@@ -6,6 +6,7 @@ using WheelWizard.ApplicationData;
 using WheelWizard.CustomDistributions;
 using WheelWizard.CustomDistributions.Domain;
 using WheelWizard.Dolphin.Paths;
+using WheelWizard.Models.Enums;
 using WheelWizard.Settings;
 using WheelWizard.Shared;
 using WheelWizard.Shared.Downloads;
@@ -482,6 +483,25 @@ public class DistributionInstallTests
     }
 
     [Fact]
+    public async Task StatusDoesNotReportMissingGameWhilePublishingCode()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("5.0.0");
+        Task<OperationResult<WheelWizardStatus>> status;
+        using (var publish = fixture.Gate.TryEnter())
+        {
+            Assert.NotNull(publish);
+            fixture.Fs.File.Move(fixture.CodeFilePath, fixture.CodeFilePath + ".old");
+            status = fixture.Stable.GetCurrentStatusAsync();
+            Assert.False(status.IsCompleted);
+            fixture.Fs.File.WriteAllText(fixture.CodeFilePath, "replacement");
+        }
+
+        Assert.Equal(WheelWizardStatus.Ready, (await status.WaitAsync(TimeSpan.FromSeconds(5))).Value);
+    }
+
+    [Fact]
     public async Task UpdateWaitsForDataRelocationBeforeCheckingTheInstallation()
     {
         var fixture = new Fixture();
@@ -612,15 +632,31 @@ public class DistributionInstallTests
         Assert.Equal("old code", fixture.Fs.File.ReadAllText(fixture.CodeFilePath));
     }
 
+    [Fact]
+    public async Task UpdateUsesOneReleaseManifestEvenIfANewVersionAppears()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update", "6.1.0 https://example.com/next.zip / next");
+        fixture.Api.GetDeletionFile().Returns("");
+        fixture.Archive = Zip(("RetroRewind6/Binaries/Code.pul", "replacement"));
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : "");
+        Assert.Equal("6.0.0", fixture.Stable.GetCurrentVersion()!.ToString());
+        await fixture.Api.Received(1).GetVersionFile();
+    }
+
     [Theory]
     [InlineData("")]
-    [InlineData("5.1.0 https://example.com/one.zip / first")]
+    [InlineData("6.0.0 incomplete")]
     [InlineData("5.1.0 https://example.com/one.zip / first\n6.0.0 incomplete")]
     public async Task IncompleteManifestCannotMarkAnOutdatedInstallReady(string manifest)
     {
         var fixture = new Fixture();
         fixture.CreateExistingInstall();
-        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update", manifest);
+        fixture.Api.GetVersionFile().Returns(manifest);
         fixture.Api.GetDeletionFile().Returns("");
         fixture.Archive = Zip(("RetroRewind6/Binaries/Code.pul", "new code"));
 
@@ -748,6 +784,7 @@ public class DistributionInstallTests
                 .Returns(async call => Ok(await call.Arg<Expression<Func<IRetroRewindApi, Task<string>>>>().Compile()(api)));
             Prompts.RequestBetaPasswordAsync().Returns("password");
             var settings = Substitute.For<ISettingsManager>();
+            settings.PathsSetupCorrectly().Returns(true);
             Stable = new(Fs, caller, NullLogger<IDistribution>.Instance, settings, downloads, Paths, dolphin, Prompts, Gate);
             Beta = new(Fs, NullLogger<IDistribution>.Instance, settings, downloads, Paths, Prompts);
         }
