@@ -16,7 +16,7 @@ public class RecompLauncherTests
     public async Task CompletedDistributionUpdate_FinishesPairedRecompEvenWhenCancelRacesCompletion()
     {
         using var fixture = new Fixture();
-        fixture.Distribution.GetCurrentStatusAsync().Returns(Ok(WheelWizardStatus.OutOfDate));
+        fixture.Distribution.GetCurrentStatusAsync(Arg.Any<CancellationToken>()).Returns(Ok(WheelWizardStatus.OutOfDate));
         fixture
             .Distribution.UpdateAsync(Arg.Any<DistributionOperation>())
             .Returns(_ =>
@@ -35,10 +35,34 @@ public class RecompLauncherTests
     }
 
     [Fact]
+    public async Task CancelledDistributionStatusStopsBeforeSetup()
+    {
+        using var fixture = new Fixture();
+        fixture
+            .Distribution.GetCurrentStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                fixture.Cancellation.Cancel();
+                call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+                return Ok(WheelWizardStatus.OutOfDate);
+            });
+
+        var result = await fixture.Launcher.Update();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(MessageTranslation.Warning_RecompOperationCancelled, result.Error.MessageTranslation);
+        await fixture.Distribution.Received(1).GetCurrentStatusAsync(fixture.Cancellation.Token);
+        await fixture.Distribution.DidNotReceive().UpdateAsync(Arg.Any<DistributionOperation>());
+        await fixture
+            .Install.DidNotReceive()
+            .InstallAsync(Arg.Any<IProgress<RecompInstallProgress>>(), Arg.Any<Func<Task<bool>>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CancelledDistributionUpdate_DoesNotStartRecompOrApplyConfiguration()
     {
         using var fixture = new Fixture();
-        fixture.Distribution.GetCurrentStatusAsync().Returns(Ok(WheelWizardStatus.OutOfDate));
+        fixture.Distribution.GetCurrentStatusAsync(Arg.Any<CancellationToken>()).Returns(Ok(WheelWizardStatus.OutOfDate));
         fixture
             .Distribution.UpdateAsync(Arg.Any<DistributionOperation>())
             .Returns(_ =>
@@ -235,7 +259,7 @@ public class RecompLauncherTests
         {
             var distributions = Substitute.For<ICustomDistributionSingletonService>();
             distributions.RetroRewind.Returns(Distribution);
-            Distribution.GetCurrentStatusAsync().Returns(Ok(WheelWizardStatus.Ready));
+            Distribution.GetCurrentStatusAsync(Arg.Any<CancellationToken>()).Returns(Ok(WheelWizardStatus.Ready));
             Install
                 .InstallAsync(Arg.Any<IProgress<RecompInstallProgress>>(), Arg.Any<Func<Task<bool>>>(), Arg.Any<CancellationToken>())
                 .Returns(Ok());

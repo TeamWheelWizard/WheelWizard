@@ -54,6 +54,10 @@ public enum MessageTranslation
     Warning_AwardArchiveInPatches = 1020,
     Warning_RecompBlockedByAppControl = 1021,
     Warning_RecompDamagedDisc = 1022,
+    Warning_NotEnoughDiskSpace = 1023,
+    Warning_RecompLinuxTools = 1024,
+    Warning_DownloadInterrupted = 1025,
+    Warning_RecompMacTools = 1026,
 
     #endregion
 
@@ -188,6 +192,19 @@ public static class MessageTranslationHelper
             MessageTranslation.Warning_RecompSteamOs => (
                 t("message_warning.recomp_steam_os.title"),
                 t("message_warning.recomp_steam_os.extra")
+            ),
+            MessageTranslation.Warning_NotEnoughDiskSpace => (t("message_warning.disk_full.title"), t("message_warning.disk_full.extra")),
+            MessageTranslation.Warning_RecompLinuxTools => (
+                t("message_warning.recomp_linux_tools.title"),
+                t("message_warning.recomp_linux_tools.extra")
+            ),
+            MessageTranslation.Warning_RecompMacTools => (
+                t("message_warning.recomp_mac_tools.title"),
+                t("message_warning.recomp_mac_tools.extra")
+            ),
+            MessageTranslation.Warning_DownloadInterrupted => (
+                t("message_warning.download_interrupted.title"),
+                t("message_warning.download_interrupted.extra")
             ),
             MessageTranslation.Warning_RecompBlockedByAppControl => (
                 t("message_warning.recomp_app_control.title"),

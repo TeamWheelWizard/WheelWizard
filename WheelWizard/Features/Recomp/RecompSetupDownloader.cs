@@ -1,5 +1,9 @@
 using System.IO.Abstractions;
+using System.Net;
+using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
+using WheelWizard.Shared.Downloads;
+using WheelWizard.Shared.IO;
 using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Recomp;
@@ -55,55 +59,117 @@ public sealed class RecompSetupDownloader(
             if (!string.IsNullOrWhiteSpace(directory))
                 fileSystem.Directory.CreateDirectory(directory);
 
-            //todo: we still need a DI downloader that can handle stuff like this
             timeoutSource.CancelAfter(DownloadTimeout);
-            var linkedToken = timeoutSource.Token;
-
-            var client = httpClientFactory.CreateClient(HttpClientName);
-            using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, linkedToken);
-            response.EnsureSuccessStatusCode();
-
-            var totalBytes = response.Content.Headers.ContentLength;
-            await using (var source = await response.Content.ReadAsStreamAsync(linkedToken))
-            await using (var destination = fileSystem.File.Create(partialFilePath))
+            var token = timeoutSource.Token;
+            using var client = httpClientFactory.CreateClient(HttpClientName);
+            EntityTagHeaderValue? validator = null;
+            long offset = 0;
+            long? size = null;
+            for (var attempt = 0; ; attempt++)
             {
-                var buffer = new byte[BufferSize];
-                long copiedBytes = 0;
-                int read;
-                while ((read = await source.ReadAsync(buffer, linkedToken)) > 0)
+                try
                 {
-                    await destination.WriteAsync(buffer.AsMemory(0, read), linkedToken);
-                    copiedBytes += read;
+                    using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                    if (offset > 0 && validator is not null)
+                    {
+                        request.Headers.Range = new RangeHeaderValue(offset, null);
+                        request.Headers.IfRange = new RangeConditionHeaderValue(validator);
+                    }
 
-                    if (totalBytes is > 0)
-                        progress?.Report((int)Math.Clamp(copiedBytes * 100 / totalBytes.Value, 0, 100));
+                    using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+                    if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && request.Headers.Range != null)
+                    {
+                        validator = null;
+                        throw new HttpIOException(HttpRequestError.ResponseEnded, "The download changed. Restarting it.");
+                    }
+                    response.EnsureSuccessStatusCode();
+                    var append = response.StatusCode == HttpStatusCode.PartialContent;
+                    if (append)
+                    {
+                        var range = response.Content.Headers.ContentRange;
+                        if (
+                            request.Headers.Range is null
+                            || range?.Unit != "bytes"
+                            || range.From != offset
+                            || range.Length != size
+                            || range.To != size - 1
+                            || !Equals(response.Headers.ETag, validator)
+                        )
+                        {
+                            validator = null;
+                            throw new HttpIOException(HttpRequestError.ResponseEnded, "Unexpected setup download range.");
+                        }
+                    }
+                    else
+                    {
+                        offset = 0;
+                        size = response.Content.Headers.ContentLength;
+                        validator = size > 0 && response.Headers.ETag is { IsWeak: false } tag ? tag : null;
+                    }
+
+                    await using var destination = fileSystem.FileStream.New(
+                        partialFilePath,
+                        append ? FileMode.Append : FileMode.Create,
+                        FileAccess.Write,
+                        FileShare.None
+                    );
+                    if (fileSystem.LacksSpace(string.IsNullOrEmpty(directory) ? "." : directory, size - offset))
+                        return DriveExtensions.DiskFull();
+
+                    await using var source = await response.Content.ReadAsStreamAsync(token);
+                    var buffer = new byte[BufferSize];
+                    int read;
+                    while ((read = await source.ReadAsync(buffer, token)) > 0)
+                    {
+                        await destination.WriteAsync(buffer.AsMemory(0, read), token);
+                        offset += read;
+                        if (size is > 0)
+                            progress?.Report((int)Math.Min(offset * 100 / size.Value, 99));
+                    }
+                    if (offset == 0 || (size.HasValue && offset != size))
+                        throw new HttpIOException(HttpRequestError.ResponseEnded, "Incomplete setup download.");
+                    break;
+                }
+                catch (Exception e) when (attempt < 2 && DownloadService.IsInterrupted(e))
+                {
+                    logger.LogWarning(e, "WiiCompiled download interrupted, retrying");
+                    await Task.Delay(TimeSpan.FromSeconds(attempt + 1), token);
                 }
             }
 
-            if (fileSystem.File.Exists(destinationFilePath))
-                fileSystem.File.Delete(destinationFilePath);
-            fileSystem.File.Move(partialFilePath, destinationFilePath);
+            token.ThrowIfCancellationRequested();
+            fileSystem.File.Move(partialFilePath, destinationFilePath, overwrite: true);
 
             progress?.Report(100);
             return Ok();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            DeletePartialFile(partialFilePath);
             throw;
         }
         catch (OperationCanceledException exception)
             when (timeoutSource.IsCancellationRequested || exception.InnerException is TimeoutException)
         {
-            DeletePartialFile(partialFilePath);
             logger.LogWarning("Downloading the recomp setup from {Url} timed out", url);
             return Fail("The WiiCompiled setup download timed out.", MessageTranslation.Warning_RecompDownloadTimeout);
         }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
+        }
+        catch (Exception exception) when (DownloadService.IsInterrupted(exception))
+        {
+            logger.LogWarning(exception, "WiiCompiled setup download interrupted");
+            return Fail("WiiCompiled setup download interrupted.", MessageTranslation.Warning_DownloadInterrupted);
+        }
         catch (Exception exception)
         {
-            DeletePartialFile(partialFilePath);
             logger.LogError(exception, "Failed to download the recomp setup from {Url}", url);
             return Fail(exception);
+        }
+        finally
+        {
+            DeletePartialFile(partialFilePath);
         }
     }
 

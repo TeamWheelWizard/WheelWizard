@@ -41,7 +41,7 @@ public interface IDistribution
 
     Task<OperationResult> ReinstallAsync(DistributionOperation operation);
 
-    Task<OperationResult<WheelWizardStatus>> GetCurrentStatusAsync();
+    Task<OperationResult<WheelWizardStatus>> GetCurrentStatusAsync(CancellationToken cancellationToken = default);
 
     SemVersion? GetCurrentVersion();
 }

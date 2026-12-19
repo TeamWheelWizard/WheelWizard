@@ -356,6 +356,7 @@ en:
       title: Aborting RR Update
     data_folder_move:
       title: Failed to move data
+      busy: Wait for the current Retro Rewind operation or data folder move to finish, then try again.
     failed_change_mii:
       title: Failed to Change Mii
     failed_change_name:
@@ -506,9 +507,21 @@ en:
       title: WiiCompiled needs build tools on SteamOS
       extra: SteamOS is missing files needed to build WiiCompiled. Install the Wheel Wizard Flatpak from Flathub, then open it and run WiiCompiled setup again.
       link: Open Wheel Wizard on Flathub
+    disk_full:
+      title: Not enough disk space
+      extra: Free up space on the drives used for downloads, Wheel Wizard data and WiiCompiled, then retry. Updates need room to unpack. On Linux, check your local app data folder (usually ~/.local/share or ~/.var/app for Flatpak).
+    recomp_linux_tools:
+      title: Missing Linux build tools
+      extra: Install the C and C++ development tools for your distribution (base-devel on Arch, build-essential on Ubuntu or Debian), then retry in Wheel Wizard. You can also play with Dolphin.
+    recomp_mac_tools:
+      title: Missing macOS development files
+      extra: Install or update Xcode Command Line Tools, then retry in Wheel Wizard. If they are already installed, reinstall them.
+    download_interrupted:
+      title: Download interrupted
+      extra: Check your internet connection and retry the download in Wheel Wizard.
     recomp_app_control:
       title: Windows blocked WiiCompiled
-      extra: Smart App Control or an App Control policy on this PC stopped WiiCompiled from starting. Turn off Smart App Control in Windows Security under App & browser control, or ask whoever manages this PC to allow WiiCompiled, then try again. You can also play with Dolphin instead.
+      extra: Windows blocked WiiCompiled or one of its tools. Check Windows Security under App & browser control for Smart App Control, or ask your administrator to allow the blocked program. You can also choose Dolphin in Wheel Wizard.
     unable_download_mod:
       extra: Files could not be found.
       title: Unable to download the mod
@@ -939,6 +952,7 @@ en:
     custom: Custom
     error: Error
     extracting: Extracting files...
+    waiting_for_retro_rewind: Waiting for Retro Rewind or a data folder move to finish...
     installed: Installed
     installing: Installing...
     loading: Loading...

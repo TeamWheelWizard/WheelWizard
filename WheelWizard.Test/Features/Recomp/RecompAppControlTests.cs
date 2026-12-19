@@ -12,6 +12,92 @@ namespace WheelWizard.Test.Features.Recomp;
 
 public class RecompAppControlTests
 {
+    [Fact]
+    public async Task CooperativeExitPreservesTheSetupWarning()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var script = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.AppImage");
+        try
+        {
+            await File.WriteAllTextAsync(
+                script,
+                "#!/bin/sh\ntrap 'exit 1' TERM\necho 'local-build.sh: error: The C compiler cannot link a test program.' >&2\necho ready\nsleep 3\nexit 1\n"
+            );
+            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            using var cancel = new CancellationTokenSource();
+            var runner = new RecompProcessRunner(NullLogger<RecompProcessRunner>.Instance);
+            var result = await runner.RunAsync(script, ["install"], null, _ => cancel.Cancel(), cancel.Token);
+
+            Assert.True(cancel.IsCancellationRequested);
+            Assert.True(result.IsFailure);
+            Assert.Equal(MessageTranslation.Warning_RecompLinuxTools, result.Error.MessageTranslation);
+        }
+        finally
+        {
+            File.Delete(script);
+        }
+    }
+
+    [Theory]
+    [InlineData("--silent", "System.ComponentModel.Win32Exception (4551): blocked", true)]
+    [InlineData("--repair-products", "System.ComponentModel.Win32Exception (1260): blocked", true)]
+    [InlineData("--silent", " ---> System.ComponentModel.Win32Exception (4551): blocked", true)]
+    [InlineData("--verify-inputs", " ---> System.ComponentModel.Win32Exception (1260): blocked", true)]
+    [InlineData("--silent", " ---> System.ComponentModel.Win32Exception (4552): blocked", false)]
+    [InlineData("--silent", "System.ComponentModel.Win32Exception (4552): blocked", false)]
+    [InlineData("--launch", "System.ComponentModel.Win32Exception (4551): blocked", false)]
+    public void OnlySetupPolicyBlocksAreWarnings(string command, string line, bool expected)
+    {
+        var warning = RecompProcessRunner.SetupWarning("Windows", "setup.exe", [command], line);
+        Assert.Equal(expected, warning == MessageTranslation.Warning_RecompBlockedByAppControl);
+    }
+
+    [Theory]
+    [InlineData("app-control-blocked", MessageTranslation.Warning_RecompBlockedByAppControl)]
+    [InlineData("disk-full", MessageTranslation.Warning_NotEnoughDiskSpace)]
+    public void SetupFailureCodesPreserveWarning(string code, MessageTranslation warning)
+    {
+        var failure = new RecompSetupResultEvent(false, null, null, "failed", code);
+        Assert.Equal(warning, failure.ToError().MessageTranslation);
+    }
+
+    [Fact]
+    public void MissingBuildToolsGivePlatformSpecificGuidance()
+    {
+        const string line = "local-build.sh: error: The C compiler cannot link a test program.";
+        Assert.Equal(
+            MessageTranslation.Warning_RecompLinuxTools,
+            RecompProcessRunner.SetupWarning("Arch", "setup.AppImage", ["install"], line)
+        );
+        Assert.Equal(
+            MessageTranslation.Warning_RecompSteamOs,
+            RecompProcessRunner.SetupWarning("SteamOS", "setup.AppImage", ["install"], line)
+        );
+        Assert.Null(RecompProcessRunner.SetupWarning("Arch", "setup.AppImage", ["launch"], line));
+        Assert.Equal(
+            MessageTranslation.Warning_RecompMacTools,
+            RecompProcessRunner.SetupWarning("macOS", "setup.run", ["install"], "fatal error: 'Foundation/NSCoder.h' file not found")
+        );
+    }
+
+    [Theory]
+    [InlineData("wiicompiled-setup: Xcode Command Line Tools are required to compile WiiCompiled.")]
+    [InlineData("local-build-macos.command: could not resolve the macOS SDK")]
+    [InlineData("local-build-macos.command: Apple clang++ not found")]
+    public void MacBuildPrerequisitesAreNotReportable(string line) =>
+        Assert.Equal(MessageTranslation.Warning_RecompMacTools, RecompProcessRunner.SetupWarning("macOS", "setup.run", ["install"], line));
+
+    [Theory]
+    [InlineData("Disc assets are still in use. Close the game or wait for setup to finish, then retry.")]
+    [InlineData("Mario Kart Wii is still running (RetroRewind.exe). Close the game, then retry the update.")]
+    public void RunningGameReturnsBusyWarning(string message) =>
+        Assert.Equal(
+            MessageTranslation.Warning_RecompInstallationBusy,
+            new RecompSetupResultEvent(false, null, null, message, null).ToError().MessageTranslation
+        );
+
     private const string CacheFolder = "/ww/Recomp/Cache";
 
     [Theory]

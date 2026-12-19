@@ -191,7 +191,17 @@ public class OnboardingShellTests
             var page = Assert.IsType<OnboardingPage>(navigation.CurrentPage);
             Assert.False(window.FindControl<Grid>("SidebarGrid")!.IsEnabled);
             await download.Received(1).StartAsync();
-            Assert.Contains("42%", page.FindControl<TextBlock>("RetroRewindText")!.Text);
+            var status = page.FindControl<TextBlock>("RetroRewindText")!;
+            Assert.Contains("42%", status.Text);
+
+            download.State.Returns(BackgroundInstallState.Failed);
+            download.Error.Returns(OperationError.Fail("full", MessageTranslation.Warning_NotEnoughDiskSpace));
+            download.Changed += Raise.Event<EventHandler>(download, EventArgs.Empty);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            window.UpdateLayout();
+            Assert.Equal(Avalonia.Media.TextWrapping.Wrap, status.TextWrapping);
+            Assert.False(page.FindControl<ActionButton>("RetroRewindReportButton")!.IsVisible);
+            Assert.True(page.FindControl<ActionButton>("RetroRewindRetryButton")!.IsVisible);
 
             navigation.NavigateTo<HomePage>();
             Assert.IsType<OnboardingPage>(navigation.CurrentPage);

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WheelWizard.Models.Enums;
 using WheelWizard.Recomp.Domain;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Platform;
 
 namespace WheelWizard.Recomp;
@@ -181,7 +182,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     public async Task<OperationResult<RecompProductsEvent>> CheckProductsAsync(CancellationToken cancellationToken = default)
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
         try
         {
             return CheckProductsCore();
@@ -218,7 +219,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     )
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
 
         try
         {
@@ -424,7 +425,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     )
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
 
         try
         {
@@ -476,7 +477,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     public async Task<OperationResult> LaunchAsync(CancellationToken cancellationToken = default)
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
 
         try
         {
@@ -518,7 +519,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     public async Task<OperationResult> UninstallAsync(CancellationToken cancellationToken = default)
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
 
         try
         {

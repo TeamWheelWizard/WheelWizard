@@ -251,7 +251,7 @@
             <Grid x:Name="RetroRewindStatus" ColumnDefinitions="Auto,*,Auto,Auto" Margin="2,4,2,0">
                 <components:Spinner x:Name="RetroRewindSpinner" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
                 <PathIcon x:Name="RetroRewindIcon" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
-                <TextBlock x:Name="RetroRewindText" Grid.Column="1" Classes="TinyText" VerticalAlignment="Center" />
+                <TextBlock x:Name="RetroRewindText" Grid.Column="1" Classes="TinyText" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <components:ActionButton x:Name="RetroRewindReportButton" Grid.Column="2"
                                          Variant="Link" Tone="Secondary" Padding="0" MinHeight="0" Margin="0,0,12,0"
                                          Text="{loc:T onboarding.report_short}" Click="RetroRewindReport_OnClick" />

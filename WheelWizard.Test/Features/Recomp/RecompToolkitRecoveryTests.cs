@@ -8,6 +8,7 @@ using WheelWizard.GitHub.Domain;
 using WheelWizard.Recomp;
 using WheelWizard.Recomp.Domain;
 using WheelWizard.Shared;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Test.Features.Recomp;
 
@@ -82,8 +83,10 @@ public class RecompToolkitRecoveryTests
         const string warning =
             "Not enough free space on D:\\. Local recompilation needs approximately 16.0 GiB free, but only 5.2 GiB is available.";
 
+        var error = new RecompSetupResultEvent(false, null, null, warning, "disk-full").ToError();
+        Assert.Null(error.MessageTranslation);
         var explained = RecompSetupHostAcquirer.ExplainInstalledHostFailure(
-            new OperationError { Message = warning },
+            error,
             new OperationError { Message = "Could not verify a current WiiCompiled setup release or installed repair host." },
             "0.9.10"
         );
@@ -171,6 +174,16 @@ public class RecompToolkitRecoveryTests
             RecompSetupOutputParser.Parse("""{"type":"result","success":false,"error":"e"}""")
         );
         Assert.False(plain.NeedsReleaseSetup);
+    }
+
+    [Fact]
+    public async Task ProductCheckPreservesDiskWarning()
+    {
+        var fixture = new Fixture(code: null);
+        fixture.Runner.CheckDiskFull = true;
+        var result = await fixture.Service.CheckProductsAsync();
+        Assert.True(result.IsFailure);
+        Assert.Equal(MessageTranslation.Warning_NotEnoughDiskSpace, result.Error.MessageTranslation);
     }
 
     private sealed class Fixture
@@ -279,6 +292,8 @@ public class RecompToolkitRecoveryTests
 
         public string? SilentSetup { get; private set; }
 
+        public bool CheckDiskFull { get; set; }
+
         public int Count(string argument) => _calls.Count(arguments => arguments.Contains(argument));
 
         public Task<OperationResult<int>> RunAsync(
@@ -300,6 +315,19 @@ public class RecompToolkitRecoveryTests
 
             if (arguments.Contains("--check-products"))
             {
+                if (CheckDiskFull)
+                {
+                    Emit(
+                        new
+                        {
+                            type = "result",
+                            success = false,
+                            error = "full",
+                            code = "disk-full",
+                        }
+                    );
+                    return Exit(1);
+                }
                 Emit(
                     new
                     {
