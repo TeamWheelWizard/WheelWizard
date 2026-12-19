@@ -406,6 +406,121 @@ public class DistributionInstallTests
     }
 
     [Fact]
+    public async Task UpdateWithoutDeletionsWritesTheVersionEvenWhenTheArchiveOmitsIt()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update");
+        fixture.Api.GetDeletionFile().Returns("");
+        fixture.Archive = Zip(("RetroRewind6/Binaries/Code.pul", "replacement"));
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : "");
+        Assert.Equal("6.0.0", fixture.Stable.GetCurrentVersion()!.ToString());
+        Assert.Equal("replacement", fixture.Fs.File.ReadAllText(fixture.CodeFilePath));
+    }
+
+    [Fact]
+    public async Task InvalidUpdateWithoutDeletionsLeavesTheInstalledBinaryIntact()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update");
+        fixture.Api.GetDeletionFile().Returns("");
+        fixture.Archive = Zip(("RetroRewind6/Binaries/Code.pul", "replacement"), ("../invalid", "invalid"));
+
+        var result = await fixture.Stable.UpdateAsync(new());
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("old code", fixture.Fs.File.ReadAllText(fixture.CodeFilePath));
+        fixture.AssertExistingInstallIsIntact();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateCanInstallWithoutWaitingForItself(bool legacyInstall)
+    {
+        var fixture = new Fixture();
+        if (legacyInstall)
+        {
+            fixture.CreateExistingInstall();
+            fixture.Fs.File.WriteAllText(fixture.Fs.Path.Combine(fixture.Paths.RetroRewindFolderPath, "version.txt"), "3.2.5");
+        }
+        fixture.Archive = Zip(
+            ("RetroRewind6/version.txt", "6.0.0"),
+            ("RetroRewind6/Binaries/Code.pul", "replacement"),
+            ("riivolution/RetroRewind6.xml", "new xml")
+        );
+
+        var result = await fixture.Stable.UpdateAsync(new(Unattended: true)).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : "");
+        Assert.Equal("6.0.0", fixture.Stable.GetCurrentVersion()!.ToString());
+    }
+
+    [Fact]
+    public async Task CancellingDuringVersionLookupSkipsLegacyReinstall()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Fs.File.WriteAllText(fixture.Fs.Path.Combine(fixture.Paths.RetroRewindFolderPath, "version.txt"), "3.2.5");
+        var version = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Api.GetVersionFile().Returns(version.Task);
+        using var cancel = new CancellationTokenSource();
+
+        var update = fixture.Stable.UpdateAsync(new(CancellationToken: cancel.Token));
+        Assert.False(update.IsCompleted);
+        cancel.Cancel();
+        version.SetResult("6.0.0");
+
+        Assert.True((await update.WaitAsync(TimeSpan.FromSeconds(5))).IsFailure);
+        await fixture.Prompts.DidNotReceive().ConfirmOldSaveBackupAsync();
+        await fixture.Api.DidNotReceive().Ping();
+        Assert.Equal("3.2.5", fixture.Stable.GetCurrentVersion()!.ToString());
+    }
+
+    [Fact]
+    public async Task ReinstallWaitsForAnUpdateAndQueuedRemovalCanBeCancelled()
+    {
+        var fixture = new Fixture();
+        fixture.CreateExistingInstall();
+        fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update");
+        var deletions = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Api.GetDeletionFile().Returns(deletions.Task);
+        fixture.Archive = Zip(
+            ("RetroRewind6/version.txt", "6.0.0"),
+            ("RetroRewind6/Binaries/Code.pul", "replacement"),
+            ("RetroRewind6/old-only.bin", "reinstalled"),
+            ("riivolution/RetroRewind6.xml", "new xml")
+        );
+
+        var update = fixture.Stable.UpdateAsync(new(Unattended: true));
+        var progress = new Collector();
+        var reinstall = fixture.Stable.ReinstallAsync(new(progress, Unattended: true));
+        using var cancel = new CancellationTokenSource();
+        var removal = fixture.Stable.RemoveAsync(new(CancellationToken: cancel.Token));
+        cancel.Cancel();
+        try
+        {
+            Assert.False(update.IsCompleted);
+            Assert.False(reinstall.IsCompleted);
+            Assert.True(Assert.Single(progress.Values).CanCancel);
+            Assert.True((await removal.WaitAsync(TimeSpan.FromSeconds(5))).IsFailure);
+            fixture.AssertExistingInstallIsIntact();
+        }
+        finally
+        {
+            deletions.SetResult("6.0.0 /RetroRewind6/old-only.bin");
+        }
+
+        Assert.True((await update.WaitAsync(TimeSpan.FromSeconds(5))).IsSuccess);
+        Assert.True((await reinstall.WaitAsync(TimeSpan.FromSeconds(5))).IsSuccess);
+        Assert.Equal("reinstalled", fixture.Fs.File.ReadAllText(fixture.OldOnlyFilePath));
+    }
+
+    [Fact]
     public async Task DiskFullWhileExtractingAnUpdatePreservesTheLiveInstall()
     {
         var fixture = new Fixture();
@@ -456,13 +571,15 @@ public class DistributionInstallTests
         Assert.Equal("6.0.0", fixture.Stable.GetCurrentVersion()!.ToString());
     }
 
-    [Fact]
-    public async Task FailedPublishRestoresRemovedAndOverwrittenFiles()
+    [Theory]
+    [InlineData("")]
+    [InlineData("6.0.0 /RetroRewind6/Binaries")]
+    public async Task FailedPublishRestoresRemovedAndOverwrittenFiles(string deletions)
     {
         var fixture = new Fixture();
         fixture.CreateExistingInstall();
         fixture.Api.GetVersionFile().Returns("6.0.0 https://example.com/update.zip / update");
-        fixture.Api.GetDeletionFile().Returns("6.0.0 /RetroRewind6/Binaries");
+        fixture.Api.GetDeletionFile().Returns(deletions);
         fixture.Archive = Zip(("RetroRewind6/Binaries/Code.pul", "replacement"), ("RetroRewind6/old-only.bin", "new"));
         var version = fixture.Fs.Path.Combine(fixture.Paths.RetroRewindFolderPath, "version.txt");
         using var locked = fixture.Fs.Intercept.Event(_ => throw new IOException("File in use"), change => change.Path == version);

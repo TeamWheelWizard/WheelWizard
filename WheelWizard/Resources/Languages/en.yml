@@ -508,7 +508,7 @@ en:
       link: Open Wheel Wizard on Flathub
     disk_full:
       title: Not enough disk space
-      extra: Free up space on the drive used for the download and the Wheel Wizard data folder, then try again. You can also move the data folder to another drive in Wheel Wizard.
+      extra: Free up space on the download drive and in the Wheel Wizard data folder, then try again. Updates need temporary space to unpack files before replacing the installed version. You can also move the data folder to another drive in Wheel Wizard.
     recomp_linux_tools:
       title: Missing Linux build tools
       extra: Install the C and C++ development tools for your distribution (base-devel on Arch, build-essential on Ubuntu or Debian), then retry in Wheel Wizard. You can also play with Dolphin.
@@ -951,6 +951,7 @@ en:
     custom: Custom
     error: Error
     extracting: Extracting files...
+    waiting_for_retro_rewind: Waiting for the current Retro Rewind operation to finish...
     installed: Installed
     installing: Installing...
     loading: Loading...

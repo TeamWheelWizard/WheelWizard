@@ -16,6 +16,7 @@ namespace WheelWizard.CustomDistributions;
 
 public class RetroRewind : IDistribution
 {
+    private readonly SemaphoreSlim _operationGate = new(1, 1);
     private readonly IDownloadService downloads;
     private readonly IDistributionPrompts _prompts;
     private readonly IFileSystem _fileSystem;
@@ -63,7 +64,49 @@ public class RetroRewind : IDistribution
     private string BackupDataPath => $"{DistributionDataPath}.old";
     private string BackupDiscXmlPath => $"{RiivolutionDiscXmlPath}.old";
 
-    public async Task<OperationResult> InstallAsync(DistributionOperation operation)
+    public Task<OperationResult> InstallAsync(DistributionOperation operation) => RunExclusiveAsync(operation, InstallCoreAsync);
+
+    public Task<OperationResult> UpdateAsync(DistributionOperation operation) => RunExclusiveAsync(operation, UpdateCoreAsync);
+
+    public Task<OperationResult> RemoveAsync(DistributionOperation operation) => RunExclusiveAsync(operation, RemoveCoreAsync);
+
+    public Task<OperationResult> ReinstallAsync(DistributionOperation operation) => InstallAsync(operation);
+
+    // Onboarding can still be downloading when Settings opens.
+    private async Task<OperationResult> RunExclusiveAsync(
+        DistributionOperation operation,
+        Func<DistributionOperation, Task<OperationResult>> run
+    )
+    {
+        var queued = !_operationGate.Wait(0);
+        if (queued)
+        {
+            operation.Report(new(Message: t("state.waiting_for_retro_rewind"), CanCancel: true));
+            try
+            {
+                await _operationGate.WaitAsync(operation.CancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return Fail("Retro Rewind operation was cancelled.");
+            }
+        }
+
+        try
+        {
+            if (operation.CancellationToken.IsCancellationRequested)
+                return Fail("Retro Rewind operation was cancelled.");
+            if (queued)
+                operation.Report(new(Message: t("state.loading"), CanCancel: false));
+            return await run(operation);
+        }
+        finally
+        {
+            _operationGate.Release();
+        }
+    }
+
+    private async Task<OperationResult> InstallCoreAsync(DistributionOperation operation)
     {
         if (operation.CancellationToken.IsCancellationRequested)
             return Fail("Distribution installation was cancelled.");
@@ -397,15 +440,13 @@ public class RetroRewind : IDistribution
         return SemVersion.Parse(result);
     }
 
-    public async Task<OperationResult> UpdateAsync(DistributionOperation operation)
+    private async Task<OperationResult> UpdateCoreAsync(DistributionOperation operation)
     {
-        if (operation.CancellationToken.IsCancellationRequested)
-            return Fail("Distribution update was cancelled.");
         try
         {
             var currentVersion = GetCurrentVersion();
             if (currentVersion == null)
-                return await InstallAsync(operation);
+                return await InstallCoreAsync(operation);
 
             var latest = await LatestServerVersion();
             if (latest.IsFailure)
@@ -416,10 +457,7 @@ public class RetroRewind : IDistribution
 
             //if current version is below 3.2.6 we need to do a full reinstall
             if (currentVersion.ComparePrecedenceTo(new SemVersion(3, 2, 6)) < 0)
-            {
-                var result = await ReinstallAsync(operation);
-                return result.IsSuccess ? Ok() : result;
-            }
+                return await InstallCoreAsync(operation);
             return await ApplyUpdates(currentVersion, latest.Value, operation);
         }
         catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
@@ -456,8 +494,6 @@ public class RetroRewind : IDistribution
             if (success.IsFailure)
                 return success.Error;
 
-            if (pending.Count == 0)
-                UpdateVersionFile(_paths.RootFolderPath, update.Version);
             currentVersion = update.Version;
         }
         return Ok();
@@ -491,9 +527,7 @@ public class RetroRewind : IDistribution
             operation.Report(new(Message: t("state.extracting")));
             var destinationDirectoryPath = _paths.RootFolderPath;
             _fileSystem.Directory.CreateDirectory(destinationDirectoryPath);
-            return deletions.Count == 0
-                ? ExtractZipFile(tempZipPath, destinationDirectoryPath, operation)
-                : StageAndApplyUpdate(tempZipPath, destinationDirectoryPath, operation, deletions, update.Version);
+            return StageAndApplyUpdate(tempZipPath, destinationDirectoryPath, operation, deletions, update.Version);
         }
         finally
         {
@@ -795,7 +829,7 @@ public class RetroRewind : IDistribution
         return deletionsToApply;
     }
 
-    public Task<OperationResult> RemoveAsync(DistributionOperation operation)
+    private Task<OperationResult> RemoveCoreAsync(DistributionOperation _)
     {
         var result = TryCatch(
             () =>
@@ -812,9 +846,6 @@ public class RetroRewind : IDistribution
 
         return Task.FromResult(result);
     }
-
-    // Installing already replaces the current install (and restores it when the install fails), so there is nothing extra to do here.
-    public Task<OperationResult> ReinstallAsync(DistributionOperation operation) => InstallAsync(operation);
 
     /// <summary>
     /// Moves the current install (and its wiiDisc xml file) aside so it can be restored when the install fails.
