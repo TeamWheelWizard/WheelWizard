@@ -14,6 +14,7 @@ namespace WheelWizard.ApplicationData.Presentation;
 
 public sealed class ApplicationDataRelocation(
     IApplicationDataLocation applicationData,
+    ApplicationDataOperationGate operationGate,
     IApplicationLogFiles logFiles,
     IFilePickerService filePicker,
     IStorageProviderAccessor storage,
@@ -87,6 +88,17 @@ public sealed class ApplicationDataRelocation(
 
         if (!confirmed)
             return false;
+
+        using var move = operationGate.TryEnter();
+        if (move is null)
+        {
+            await new MessageBoxWindow()
+                .SetMessageType(MessageBoxWindow.MessageType.Warning)
+                .SetTitleText(t("message_error.data_folder_move.title"))
+                .SetInfoText(t("message_error.data_folder_move.busy"))
+                .ShowDialog();
+            return false;
+        }
 
         return await MoveWheelWizardDataAsync(normalizedTarget, setBusy);
     }

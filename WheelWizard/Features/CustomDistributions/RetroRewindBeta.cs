@@ -171,8 +171,9 @@ public class RetroRewindBeta : IDistribution
         return await InstallAsync(operation);
     }
 
-    public Task<OperationResult<WheelWizardStatus>> GetCurrentStatusAsync()
+    public Task<OperationResult<WheelWizardStatus>> GetCurrentStatusAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         switch (_settingsManager.CheckExtensionConfiguration())
         {
             case ExtensionConfigurationInfo.MissingDolphin:

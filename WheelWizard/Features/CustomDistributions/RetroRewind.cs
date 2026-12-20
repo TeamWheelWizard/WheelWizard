@@ -3,18 +3,21 @@ using System.IO.Compression;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Semver;
+using WheelWizard.ApplicationData;
 using WheelWizard.CustomDistributions.Domain;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.Models.Enums;
 using WheelWizard.Settings;
 using WheelWizard.Shared.Downloads;
 using WheelWizard.Shared.IO;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Services;
 
 namespace WheelWizard.CustomDistributions;
 
 public class RetroRewind : IDistribution
 {
+    private readonly ApplicationDataOperationGate _operationGate;
     private readonly IDownloadService downloads;
     private readonly IDistributionPrompts _prompts;
     private readonly IFileSystem _fileSystem;
@@ -32,9 +35,11 @@ public class RetroRewind : IDistribution
         IDownloadService downloads,
         ICustomDistributionPaths paths,
         IDolphinPaths dolphinPaths,
-        IDistributionPrompts prompts
+        IDistributionPrompts prompts,
+        ApplicationDataOperationGate operationGate
     )
     {
+        _operationGate = operationGate;
         _api = api;
         this.downloads = downloads;
         _prompts = prompts;
@@ -62,7 +67,46 @@ public class RetroRewind : IDistribution
     private string BackupDataPath => $"{DistributionDataPath}.old";
     private string BackupDiscXmlPath => $"{RiivolutionDiscXmlPath}.old";
 
-    public async Task<OperationResult> InstallAsync(DistributionOperation operation)
+    public Task<OperationResult> InstallAsync(DistributionOperation operation) => RunExclusiveAsync(operation, InstallCoreAsync);
+
+    public Task<OperationResult> UpdateAsync(DistributionOperation operation) => RunExclusiveAsync(operation, UpdateCoreAsync);
+
+    public Task<OperationResult> RemoveAsync(DistributionOperation operation) => RunExclusiveAsync(operation, RemoveCoreAsync);
+
+    public Task<OperationResult> ReinstallAsync(DistributionOperation operation) => InstallAsync(operation);
+
+    // Onboarding can still be downloading when Settings opens.
+    private async Task<OperationResult> RunExclusiveAsync(
+        DistributionOperation operation,
+        Func<DistributionOperation, Task<OperationResult>> run
+    )
+    {
+        var lease = _operationGate.TryEnter();
+        var queued = lease is null;
+        if (lease is null)
+        {
+            operation.Report(new(Message: t("state.waiting_for_retro_rewind"), CanCancel: true));
+            try
+            {
+                lease = await _operationGate.EnterAsync(operation.CancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return Fail("Retro Rewind operation was cancelled.");
+            }
+        }
+
+        using (lease)
+        {
+            if (operation.CancellationToken.IsCancellationRequested)
+                return Fail("Retro Rewind operation was cancelled.");
+            if (queued)
+                operation.Report(new(Message: t("state.loading"), CanCancel: false));
+            return await run(operation);
+        }
+    }
+
+    private async Task<OperationResult> InstallCoreAsync(DistributionOperation operation)
     {
         if (operation.CancellationToken.IsCancellationRequested)
             return Fail("Distribution installation was cancelled.");
@@ -118,13 +162,7 @@ public class RetroRewind : IDistribution
         }
         finally
         {
-            var tempCleanupResult = TryCatch(() =>
-            {
-                if (_fileSystem.Directory.Exists(tempExtractionPath))
-                    _fileSystem.Directory.Delete(tempExtractionPath, recursive: true);
-            });
-            if (tempCleanupResult.IsFailure)
-                _logger.LogWarning("Failed to delete the {Title} download folder: {Error}", Title, tempCleanupResult.Error.Message);
+            DeleteExtractionFolder(tempExtractionPath);
         }
     }
 
@@ -180,7 +218,8 @@ public class RetroRewind : IDistribution
             if (extractResult.IsFailure)
             {
                 _logger.LogError("Extracting {Title} failed: {Message}", Title, extractResult.Error.Message);
-                DeleteArchive();
+                if (extractResult.Error.MessageTranslation != MessageTranslation.Warning_NotEnoughDiskSpace)
+                    DeleteArchive();
                 return extractResult;
             }
 
@@ -194,6 +233,10 @@ public class RetroRewind : IDistribution
             }
 
             return Ok();
+        }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
         }
         catch (Exception e)
         {
@@ -233,6 +276,17 @@ public class RetroRewind : IDistribution
             _logger.LogWarning(e, "The downloaded {Title} archive at {Path} cannot be used", Title, archivePath);
             return false;
         }
+    }
+
+    private void DeleteExtractionFolder(string path)
+    {
+        var result = TryCatch(() =>
+        {
+            if (_fileSystem.Directory.Exists(path))
+                _fileSystem.Directory.Delete(path, recursive: true);
+        });
+        if (result.IsFailure)
+            _logger.LogWarning("Failed to delete the {Title} extraction folder {Path}: {Error}", Title, path, result.Error.Message);
     }
 
     private void DeleteArchive()
@@ -283,6 +337,10 @@ public class RetroRewind : IDistribution
                 publishedFiles.Add(destinationPath);
             }
         }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
+        }
         catch (Exception e)
         {
             _logger.LogError(e, "Installing {Title} failed while moving the extracted files into place: {Message}", Title, e.Message);
@@ -301,15 +359,19 @@ public class RetroRewind : IDistribution
             return Fail("The downloaded Retro Rewind files do not contain a valid version.");
         }
 
-        var isUpToDate = await IsRRUpToDate(installedVersion);
-        if (isUpToDate.IsFailure)
-            return isUpToDate;
-        if (isUpToDate.Value)
+        var manifest = await GetReleaseManifest();
+        if (manifest.IsFailure)
+            return manifest.Error;
+        if (installedVersion.ComparePrecedenceTo(manifest.Value.Latest) >= 0)
             return Ok();
 
         try
         {
-            return await ApplyUpdates(installedVersion, operation);
+            return await ApplyUpdates(installedVersion, manifest.Value, operation);
+        }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
         }
         catch (Exception e)
         {
@@ -368,51 +430,44 @@ public class RetroRewind : IDistribution
         return string.Empty;
     }
 
-    private async Task<OperationResult<bool>> IsRRUpToDate(SemVersion currentVersion)
-    {
-        var latestVersionResult = await LatestServerVersion();
-        if (latestVersionResult.IsFailure)
-            return Fail("Failed to check for updates");
+    private sealed record ReleaseManifest(SemVersion Latest, string[] Lines);
 
-        var latestVersion = latestVersionResult.Value;
-        var isUpToDate = currentVersion.ComparePrecedenceTo(latestVersion) >= 0;
-        return isUpToDate;
-    }
-
-    private async Task<OperationResult<SemVersion>> LatestServerVersion()
+    private async Task<OperationResult<ReleaseManifest>> GetReleaseManifest()
     {
         var response = await _api.CallApiAsync(api => api.GetVersionFile());
-        if (!response.IsSuccess || String.IsNullOrWhiteSpace(response.Value))
+        if (response.IsFailure || string.IsNullOrWhiteSpace(response.Value))
             return Fail("Failed to check for updates");
 
-        var result = response.Value.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last().Split(' ')[0];
-        return SemVersion.Parse(result);
+        var lines = response.Value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (!SemVersion.TryParse(lines[^1].Split(' ')[0], out var latest))
+            return Fail("Invalid Retro Rewind release version.");
+
+        return new ReleaseManifest(latest, lines);
     }
 
-    public async Task<OperationResult> UpdateAsync(DistributionOperation operation)
+    private async Task<OperationResult> UpdateCoreAsync(DistributionOperation operation)
     {
-        if (operation.CancellationToken.IsCancellationRequested)
-            return Fail("Distribution update was cancelled.");
         try
         {
             var currentVersion = GetCurrentVersion();
             if (currentVersion == null)
-                return await InstallAsync(operation);
+                return await InstallCoreAsync(operation);
 
-            var isRRUpToDate = await IsRRUpToDate(currentVersion);
-            if (isRRUpToDate.IsFailure)
-                return isRRUpToDate;
+            var manifest = await GetReleaseManifest();
+            if (manifest.IsFailure)
+                return manifest.Error;
 
-            if (isRRUpToDate.Value)
+            if (currentVersion.ComparePrecedenceTo(manifest.Value.Latest) >= 0)
                 return Ok();
 
             //if current version is below 3.2.6 we need to do a full reinstall
             if (currentVersion.ComparePrecedenceTo(new SemVersion(3, 2, 6)) < 0)
-            {
-                var result = await ReinstallAsync(operation);
-                return result.IsSuccess ? Ok() : result;
-            }
-            return await ApplyUpdates(currentVersion, operation);
+                return await InstallCoreAsync(operation);
+            return await ApplyUpdates(currentVersion, manifest.Value, operation);
+        }
+        catch (IOException exception) when (DriveExtensions.IsDiskFull(exception))
+        {
+            return DriveExtensions.DiskFull();
         }
         catch (Exception e)
         {
@@ -420,75 +475,73 @@ public class RetroRewind : IDistribution
         }
     }
 
-    private async Task<OperationResult> ApplyUpdates(SemVersion currentVersion, DistributionOperation operation)
+    private async Task<OperationResult> ApplyUpdates(SemVersion currentVersion, ReleaseManifest manifest, DistributionOperation operation)
     {
-        var allVersions = await GetAllVersionData();
-        var updatesToApply = GetUpdatesToApply(currentVersion, allVersions);
-        // Step 1: Get the version we are updating to
-        var targetVersion = updatesToApply.Any() ? updatesToApply.Last().Version : currentVersion;
+        var updatesToApply = GetUpdatesToApply(currentVersion, manifest.Lines);
+        if (updatesToApply.Count == 0 || updatesToApply[^1].Version.ComparePrecedenceTo(manifest.Latest) != 0)
+            return Fail("The update list does not match the advertised Retro Rewind version.");
 
-        // Step 2: Apply file deletions for versions between current and targetVersion
-        var deleteSuccess = await ApplyFileDeletionsBetweenVersions(currentVersion, targetVersion);
-        if (deleteSuccess.IsFailure)
+        var deletions = await GetFileDeletionList();
+        if (deletions.IsFailure)
             return Fail(t("message_error.abort_rr.extra.failed_update_delete"));
 
-        // Step 3: Download and apply the updates (if any)
         for (var i = 0; i < updatesToApply.Count; i++)
         {
             if (operation.CancellationToken.IsCancellationRequested)
                 return Fail("Retro Rewind update was cancelled.");
             var update = updatesToApply[i];
 
-            var success = await DownloadAndApplyUpdate(update, updatesToApply.Count, i + 1, operation);
+            var pending = GetDeletionsToApply(currentVersion, update.Version, deletions.Value);
+            var success = await DownloadAndApplyUpdate(update, updatesToApply.Count, i + 1, operation, pending);
             if (success.IsFailure)
-                return Fail(t("message_error.abort_rr.extra.failed_update_apply"));
+                return success.Error;
 
-            // Update the version file after each successful update
-            UpdateVersionFile(update.Version);
+            currentVersion = update.Version;
         }
         return Ok();
     }
 
-    private void UpdateVersionFile(SemVersion newVersion)
+    private string UpdateVersionFile(string root, SemVersion newVersion)
     {
-        var versionFilePath = _fileSystem.Path.Combine(_paths.RootFolderPath, FolderName, "version.txt");
-        _fileSystem.File.WriteAllText(versionFilePath, newVersion.ToString());
+        var folder = _fileSystem.Path.Combine(root, FolderName);
+        _fileSystem.Directory.CreateDirectory(folder);
+        var path = _fileSystem.Path.Combine(folder, "version.txt");
+        _fileSystem.File.WriteAllText(path, newVersion.ToString());
+        return path;
     }
 
     private async Task<OperationResult> DownloadAndApplyUpdate(
         UpdateData update,
         int totalUpdates,
         int currentUpdateIndex,
-        DistributionOperation operation
+        DistributionOperation operation,
+        List<DeletionData> deletions
     )
     {
         var tempZipPath = _fileSystem.Path.Combine(_fileSystem.Path.GetTempPath(), _fileSystem.Path.GetRandomFileName());
         try
         {
             operation.Report(new(Message: $"{t("action.update")} {currentUpdateIndex}/{totalUpdates}: {update.Description}"));
-            var download = await downloads.DownloadDistributionAsync(update.Url, tempZipPath, operation);
+            var download = await downloads.DownloadDistributionAsync(update.Url, tempZipPath, operation, useExactPath: true);
             if (download.IsFailure)
                 return download.Error;
-            var finalFile = download.Value;
-
             operation.Report(new(Percent: 100));
             operation.Report(new(Message: t("state.extracting")));
             var destinationDirectoryPath = _paths.RootFolderPath;
             _fileSystem.Directory.CreateDirectory(destinationDirectoryPath);
-            var extractResult = ExtractZipFile(finalFile, destinationDirectoryPath, operation);
-            if (extractResult.IsFailure)
-                return extractResult;
-
-            if (_fileSystem.File.Exists(finalFile))
-                _fileSystem.File.Delete(finalFile);
+            return StageAndApplyUpdate(tempZipPath, destinationDirectoryPath, operation, deletions, update.Version);
         }
         finally
         {
-            if (_fileSystem.File.Exists(tempZipPath))
-                _fileSystem.File.Delete(tempZipPath);
+            var cleanup = TryCatch(() => _fileSystem.File.Delete(tempZipPath));
+            if (cleanup.IsFailure)
+                _logger.LogWarning(
+                    "Failed to delete the {Title} update archive {Path}: {Error}",
+                    Title,
+                    tempZipPath,
+                    cleanup.Error.Message
+                );
         }
-
-        return Ok();
     }
 
     private OperationResult ExtractZipFile(string path, string destinationDirectory, DistributionOperation operation)
@@ -498,6 +551,19 @@ public class RetroRewind : IDistribution
 
         // 1) Compute total work units (weâ€™ll treat each entry as one â€œunitâ€)
         var entries = archive.Entries.Where(e => !e.FullName.EndsWith("desktop.ini", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (_fileSystem.LacksSpace(destinationDirectory, entries.Sum(entry => entry.Length)))
+        {
+            long required = 0;
+            foreach (var entry in entries)
+            {
+                if (!PathSafety.TryGetPathWithinDirectory(destinationDirectory, entry.FullName, out var target))
+                    return Fail("The file path is outside the destination directory.");
+                var existing = _fileSystem.FileInfo.New(target);
+                required += Math.Max(0, entry.Length - (existing.Exists ? existing.Length : 0));
+            }
+            if (_fileSystem.LacksSpace(destinationDirectory, required))
+                return DriveExtensions.DiskFull();
+        }
         var total = entries.Count;
         if (total == 0)
             return Ok();
@@ -540,34 +606,118 @@ public class RetroRewind : IDistribution
         return Ok();
     }
 
-    private async Task<OperationResult> ApplyFileDeletionsBetweenVersions(SemVersion currentVersion, SemVersion targetVersion)
+    private OperationResult StageAndApplyUpdate(
+        string archive,
+        string root,
+        DistributionOperation operation,
+        List<DeletionData> deletions,
+        SemVersion version
+    )
     {
+        var paths = new List<string>();
+        foreach (var deletion in deletions)
+        {
+            if (!PathSafety.TryGetPathWithinDirectory(root, deletion.Path.TrimStart('/', '\\'), out var path))
+                return Fail(t("message_error.abort_rr.extra.failed_update_delete"));
+            paths.Add(path);
+        }
+
+        // Keep the installed version intact until the replacement files are ready on the same volume.
+        var stage = _fileSystem.Path.Combine(root, _fileSystem.Path.GetRandomFileName());
+        _fileSystem.Directory.CreateDirectory(stage);
         try
         {
-            var deleteListResult = await GetFileDeletionList();
-            if (deleteListResult.IsFailure)
-                return Fail("Failed to get file deletion list");
+            var extracted = ExtractZipFile(archive, stage, operation);
+            if (extracted.IsFailure)
+                return extracted;
+            if (operation.CancellationToken.IsCancellationRequested)
+                return Fail("Retro Rewind update was cancelled.");
 
-            var deleteList = deleteListResult.Value;
-            var deletionsToApply = GetDeletionsToApply(currentVersion, targetVersion, deleteList);
+            var checkpoint = UpdateVersionFile(stage, version);
+            return PublishStagedUpdate(root, stage, paths, checkpoint);
+        }
+        finally
+        {
+            DeleteExtractionFolder(stage);
+        }
+    }
 
-            foreach (var file in deletionsToApply)
+    private OperationResult PublishStagedUpdate(string root, string stage, List<string> deletions, string checkpoint)
+    {
+        var backup = _fileSystem.Path.Combine(root, _fileSystem.Path.GetRandomFileName());
+        var undo = new Stack<Action>();
+        var keepBackup = false;
+        _fileSystem.Directory.CreateDirectory(backup);
+        try
+        {
+            foreach (var path in deletions.OrderBy(path => path.Length))
+                SetAside(path);
+
+            foreach (
+                var directory in _fileSystem.Directory.GetDirectories(stage, "*", SearchOption.AllDirectories).OrderBy(path => path.Length)
+            )
             {
-                // The deletion list is server-controlled, so keep every resolved path inside the riivolution folder.
-                if (!PathSafety.TryGetPathWithinDirectory(_paths.RootFolderPath, file.Path.TrimStart('/', '\\'), out var filePath))
-                    return Fail("Invalid file path detected. Please contact the developers.\n Server error: " + file.Path);
-
-                if (_fileSystem.File.Exists(filePath))
-                    _fileSystem.File.Delete(filePath);
-                else if (_fileSystem.Directory.Exists(filePath))
-                    _fileSystem.Directory.Delete(filePath, recursive: true);
+                var destination = Destination(directory);
+                if (_fileSystem.Directory.Exists(destination))
+                    continue;
+                _fileSystem.Directory.CreateDirectory(destination);
+                undo.Push(() => _fileSystem.Directory.Delete(destination));
             }
 
+            foreach (var file in _fileSystem.Directory.GetFiles(stage, "*", SearchOption.AllDirectories))
+            {
+                if (_fileSystem.Path.PathsEqual(file, checkpoint))
+                    continue;
+                var destination = Destination(file);
+                if (_fileSystem.File.Exists(destination))
+                    SetAside(destination);
+                _fileSystem.File.Move(file, destination);
+                undo.Push(() => _fileSystem.File.Delete(destination));
+            }
+
+            // Only advance the version after all replacements have succeeded.
+            _fileSystem.File.Move(checkpoint, Destination(checkpoint), overwrite: true);
             return Ok();
         }
-        catch (Exception e)
+        catch
         {
-            return Fail($"Failed to delete files: {e.Message}");
+            while (undo.TryPop(out var restore))
+            {
+                var result = TryCatch(restore);
+                if (result.IsFailure)
+                {
+                    keepBackup = true;
+                    _logger.LogError("Failed to restore {Title} from {Backup}: {Error}", Title, backup, result.Error.Message);
+                }
+            }
+            throw;
+        }
+        finally
+        {
+            if (!keepBackup)
+                DeleteExtractionFolder(backup);
+        }
+
+        string Destination(string path) => _fileSystem.Path.Combine(root, _fileSystem.Path.GetRelativePath(stage, path));
+
+        void SetAside(string path)
+        {
+            var file = _fileSystem.File.Exists(path);
+            if (!file && !_fileSystem.Directory.Exists(path))
+                return;
+
+            var saved = _fileSystem.Path.Combine(backup, _fileSystem.Path.GetRelativePath(root, path));
+            _fileSystem.Directory.CreateDirectory(_fileSystem.Path.GetDirectoryName(saved)!);
+            if (file)
+            {
+                _fileSystem.File.Move(path, saved);
+                undo.Push(() => _fileSystem.File.Move(saved, path));
+            }
+            else
+            {
+                _fileSystem.Directory.Move(path, saved);
+                undo.Push(() => _fileSystem.Directory.Move(saved, path));
+            }
         }
     }
 
@@ -613,15 +763,9 @@ public class RetroRewind : IDistribution
         public string Description;
     }
 
-    private async Task<List<UpdateData>> GetAllVersionData()
+    private static List<UpdateData> GetUpdatesToApply(SemVersion currentVersion, string[] lines)
     {
         var versions = new List<UpdateData>();
-
-        var allVersionsResult = await _api.CallApiAsync(api => api.GetVersionFile());
-        if (allVersionsResult.IsFailure)
-            return new();
-        var lines = allVersionsResult.Value.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-
         foreach (var line in lines)
         {
             var parts = line.Split(' ', 4);
@@ -635,9 +779,8 @@ public class RetroRewind : IDistribution
                 continue;
             // Fix old URLs using HTTP to the new endpoint
             var fixedUrl = url.Replace(RetroRewindEndpoints.LegacyBaseUrl, RetroRewindEndpoints.BaseUrl);
-            if (!SemVersion.TryParse(version, out var _))
+            if (!SemVersion.TryParse(version, out var parsedVersion) || parsedVersion.ComparePrecedenceTo(currentVersion) <= 0)
                 continue;
-            var parsedVersion = SemVersion.Parse(version);
             var updateData = new UpdateData
             {
                 Version = parsedVersion,
@@ -647,18 +790,6 @@ public class RetroRewind : IDistribution
             versions.Add(updateData);
         }
         return versions;
-    }
-
-    //todo: see if we can make this generic to the point we dont have to split up deletions and updates
-    private static List<UpdateData> GetUpdatesToApply(SemVersion currentVersion, List<UpdateData> allVersions)
-    {
-        var updatesToApply = new List<UpdateData>();
-        foreach (var update in allVersions)
-        {
-            if (update.Version.ComparePrecedenceTo(currentVersion) > 0)
-                updatesToApply.Add(update);
-        }
-        return updatesToApply;
     }
 
     private static List<DeletionData> GetDeletionsToApply(
@@ -681,7 +812,7 @@ public class RetroRewind : IDistribution
         return deletionsToApply;
     }
 
-    public Task<OperationResult> RemoveAsync(DistributionOperation operation)
+    private Task<OperationResult> RemoveCoreAsync(DistributionOperation _)
     {
         var result = TryCatch(
             () =>
@@ -698,9 +829,6 @@ public class RetroRewind : IDistribution
 
         return Task.FromResult(result);
     }
-
-    // Installing already replaces the current install (and restores it when the install fails), so there is nothing extra to do here.
-    public Task<OperationResult> ReinstallAsync(DistributionOperation operation) => InstallAsync(operation);
 
     /// <summary>
     /// Moves the current install (and its wiiDisc xml file) aside so it can be restored when the install fails.
@@ -779,8 +907,9 @@ public class RetroRewind : IDistribution
             _fileSystem.File.Delete(BackupDiscXmlPath);
     }
 
-    public async Task<OperationResult<WheelWizardStatus>> GetCurrentStatusAsync()
+    public async Task<OperationResult<WheelWizardStatus>> GetCurrentStatusAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         switch (_settingsManager.CheckExtensionConfiguration())
         {
             case ExtensionConfigurationInfo.MissingDolphin:
@@ -794,25 +923,23 @@ public class RetroRewind : IDistribution
         if (!_settingsManager.PathsSetupCorrectly())
             return WheelWizardStatus.ConfigNotFinished;
 
-        var serverEnabled = await _api.CallApiAsync(api => api.Ping());
-        var rrInstalled = GetCurrentVersion() != null;
+        var serverEnabled = await _api.CallApiAsync(api => api.Ping()).WaitAsync(cancellationToken);
+        // Publication can temporarily move the game code into the backup.
+        SemVersion? currentVersion;
+        using (await _operationGate.EnterAsync(cancellationToken))
+            currentVersion = GetCurrentVersion();
 
         if (serverEnabled.IsFailure)
-            return rrInstalled ? WheelWizardStatus.NoServerButInstalled : WheelWizardStatus.NoServer;
+            return currentVersion != null ? WheelWizardStatus.NoServerButInstalled : WheelWizardStatus.NoServer;
 
-        if (!rrInstalled)
-            return WheelWizardStatus.NotInstalled;
-
-        var currentVersion = GetCurrentVersion();
         if (currentVersion == null)
             return WheelWizardStatus.NotInstalled;
 
-        var retroRewindUpToDateResult = await IsRRUpToDate(currentVersion);
-        if (retroRewindUpToDateResult.IsFailure)
-            return Fail("Failed to check for updates");
+        var manifest = await GetReleaseManifest().WaitAsync(cancellationToken);
+        if (manifest.IsFailure)
+            return manifest.Error;
 
-        var retroRewindUpToDate = retroRewindUpToDateResult.Value;
-        return !retroRewindUpToDate ? WheelWizardStatus.OutOfDate : WheelWizardStatus.Ready;
+        return currentVersion.ComparePrecedenceTo(manifest.Value.Latest) < 0 ? WheelWizardStatus.OutOfDate : WheelWizardStatus.Ready;
     }
 
     /// <summary>

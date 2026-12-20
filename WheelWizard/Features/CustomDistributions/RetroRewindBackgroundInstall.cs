@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.CustomDistributions;
 
@@ -21,6 +22,7 @@ public interface IRetroRewindBackgroundInstall
     int Percent { get; }
     string? Message { get; }
     string? ErrorMessage { get; }
+    OperationError? Error { get; }
 
     /// <summary>Raised from any thread whenever the state, percentage or message changes.</summary>
     event EventHandler? Changed;
@@ -46,7 +48,8 @@ public sealed class RetroRewindBackgroundInstall(
     public bool IsRunning => State == BackgroundInstallState.Running;
     public int Percent { get; private set; }
     public string? Message { get; private set; }
-    public string? ErrorMessage { get; private set; }
+    public string? ErrorMessage => Error?.Message;
+    public OperationError? Error { get; private set; }
     public event EventHandler? Changed;
 
     public Task<OperationResult> StartAsync()
@@ -79,7 +82,7 @@ public sealed class RetroRewindBackgroundInstall(
                 result = exception;
             }
 
-            if (result.IsSuccess)
+            if (result.IsSuccess || result.Error.MessageTranslation == MessageTranslation.Warning_NotEnoughDiskSpace)
                 break;
             logger.LogWarning(
                 result.Error.Exception,
@@ -92,7 +95,7 @@ public sealed class RetroRewindBackgroundInstall(
         if (result.IsSuccess)
             Update(BackgroundInstallState.Completed, 100, null, null);
         else
-            Update(BackgroundInstallState.Failed, Percent, null, result.Error.Message);
+            Update(BackgroundInstallState.Failed, Percent, null, result.Error);
         return result;
     }
 
@@ -110,12 +113,12 @@ public sealed class RetroRewindBackgroundInstall(
         return retroRewind.UpdateAsync(operation);
     }
 
-    private void Update(BackgroundInstallState state, int percent, string? message, string? error)
+    private void Update(BackgroundInstallState state, int percent, string? message, OperationError? error)
     {
         State = state;
         Percent = Math.Clamp(percent, 0, 100);
         Message = message;
-        ErrorMessage = error;
+        Error = error;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

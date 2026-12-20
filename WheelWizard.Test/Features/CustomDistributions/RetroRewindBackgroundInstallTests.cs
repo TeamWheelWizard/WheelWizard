@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WheelWizard.CustomDistributions;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Test.Features.CustomDistributions;
 
@@ -47,6 +48,21 @@ public class RetroRewindBackgroundInstallTests
         distribution.UpdateAsync(Arg.Any<DistributionOperation>()).Returns(Ok());
         Assert.True((await install.RetryAsync()).IsSuccess);
         Assert.Equal(BackgroundInstallState.Completed, install.State);
+    }
+
+    [Fact]
+    public async Task FullDiskKeepsWarningAndWaitsForManualRetry()
+    {
+        var distribution = Substitute.For<IDistribution>();
+        distribution.UpdateAsync(Arg.Any<DistributionOperation>()).Returns(Fail("full", MessageTranslation.Warning_NotEnoughDiskSpace));
+        var install = Create(distribution, new ImmediateTimeProvider());
+
+        Assert.True((await install.StartAsync()).IsFailure);
+        Assert.Equal(MessageTranslation.Warning_NotEnoughDiskSpace, install.Error?.MessageTranslation);
+        await distribution.Received(1).UpdateAsync(Arg.Any<DistributionOperation>());
+        distribution.UpdateAsync(Arg.Any<DistributionOperation>()).Returns(Ok());
+        Assert.True((await install.RetryAsync()).IsSuccess);
+        Assert.Null(install.Error);
     }
 
     private static RetroRewindBackgroundInstall Create(IDistribution distribution, TimeProvider time)

@@ -8,6 +8,7 @@ public static class ApplicationDataComposition
 {
     public static IServiceCollection AddApplicationData(this IServiceCollection services, IApplicationDataLocation? applicationData = null)
     {
+        services.AddSingleton<ApplicationDataOperationGate>();
         if (applicationData != null)
             services.AddSingleton(applicationData);
         else

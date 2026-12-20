@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WheelWizard.Models.Enums;
 using WheelWizard.Recomp.Domain;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Recomp;
 
@@ -311,7 +312,7 @@ public sealed class RecompInstallService : IRecompInstallService
     public async Task<OperationResult<RecompProductsEvent>> CheckProductsAsync(CancellationToken cancellationToken = default)
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
         try
         {
             return await CheckProductsCoreAsync(cancellationToken);
@@ -332,6 +333,7 @@ public sealed class RecompInstallService : IRecompInstallService
             return Fail("WiiCompiled requires a current install-state.json for its fixed installation path.");
 
         var products = new EventHolder<RecompProductsEvent>();
+        RecompSetupResultEvent? failure = null;
         var runResult = await processRunner.RunAsync(
             environment.InstalledSetupFilePath,
             // Every retro operation passes the Retro Rewind source, so the check answers about the
@@ -340,8 +342,11 @@ public sealed class RecompInstallService : IRecompInstallService
             environment.InstallFolderPath,
             line =>
             {
-                if (RecompSetupOutputParser.Parse(line) is RecompProductsEvent productsEvent)
+                var parsed = RecompSetupOutputParser.Parse(line);
+                if (parsed is RecompProductsEvent productsEvent)
                     products.Value = productsEvent;
+                else if (parsed is RecompSetupResultEvent { Success: false } failed)
+                    failure = failed;
             },
             cancellationToken
         );
@@ -352,9 +357,17 @@ public sealed class RecompInstallService : IRecompInstallService
         // Exit 0 means nothing needs repairing and exit 2 means something does; both are real answers.
         if (runResult.Value is not (0 or 2))
         {
+            if (
+                failure?.ToError() is { } warning
+                && (warning.MessageTranslation is not null || RecompSetupHostAcquirer.IsSetupSpaceWarning(warning.Message))
+            )
+                return warning;
+
             // Exit 1 covers every way the check itself can fail, and by far the most common one is a
             // game the user still has open. Say that instead of quoting the exit code at them.
-            return Fail(IsInstallationBusy() ? InstallationBusyMessage : $"The recomp product check exited with code {runResult.Value}.");
+            return IsInstallationBusy()
+                ? Fail(InstallationBusyMessage, MessageTranslation.Warning_RecompInstallationBusy)
+                : Fail($"The recomp product check exited with code {runResult.Value}.");
         }
 
         if (products.Value is null)
@@ -372,7 +385,7 @@ public sealed class RecompInstallService : IRecompInstallService
     )
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
 
         try
         {
@@ -472,7 +485,7 @@ public sealed class RecompInstallService : IRecompInstallService
     )
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
 
         try
         {
@@ -536,7 +549,7 @@ public sealed class RecompInstallService : IRecompInstallService
     public async Task<OperationResult> LaunchAsync(CancellationToken cancellationToken = default)
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
 
         try
         {
@@ -577,7 +590,7 @@ public sealed class RecompInstallService : IRecompInstallService
     public async Task<OperationResult> UninstallAsync(CancellationToken cancellationToken = default)
     {
         if (!await _operationGate.WaitAsync(0, cancellationToken))
-            return Fail(OperationAlreadyRunningMessage);
+            return Fail(OperationAlreadyRunningMessage, MessageTranslation.Warning_RecompInstallationBusy);
 
         try
         {

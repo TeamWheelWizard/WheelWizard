@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testably.Abstractions.Testing;
 using WheelWizard.Shared.Downloads;
+using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Test.Shared.Downloads;
 
@@ -10,6 +11,51 @@ public sealed class DownloadServiceTests
 {
     private readonly MockFileSystem _files = new();
     private readonly string _destination = Path.GetFullPath("downloads/archive.zip");
+
+    [Fact]
+    public async Task DiskFullIsAWarningAndPreservesExistingFiles()
+    {
+        _files.Directory.CreateDirectory(Path.GetDirectoryName(_destination)!);
+        _files.File.WriteAllBytes(_destination, [9]);
+        var service = Create((_, _) => throw new IOException("disk", unchecked((int)0x80070070)));
+        var result = await service.DownloadAsync("https://example.test/file", _destination, true);
+
+        Assert.True(result.IsFailure);
+        Assert.NotNull(result.Error.MessageTranslation);
+        Assert.Equal(new byte[] { 9 }, _files.File.ReadAllBytes(_destination));
+    }
+
+    [Fact]
+    public async Task HeaderTimeoutIsNotReportable()
+    {
+        var service = Create((_, _) => throw new TaskCanceledException("timeout", new TimeoutException()));
+        var result = await service.DownloadAsync("https://example.test/file", _destination, true);
+        Assert.True(result.IsFailure);
+        Assert.Equal(MessageTranslation.Warning_DownloadInterrupted, result.Error.MessageTranslation);
+    }
+
+    [Fact]
+    public async Task TruncatedResponsesCannotReplaceTheDestination()
+    {
+        _files.Directory.CreateDirectory(Path.GetDirectoryName(_destination)!);
+        _files.File.WriteAllBytes(_destination, [9]);
+        var attempts = 0;
+        var service = Create(
+            (_, _) =>
+            {
+                attempts++;
+                var response = Response([1]);
+                response.Content.Headers.ContentLength = 2;
+                return Task.FromResult(response);
+            }
+        );
+        var result = await service.DownloadAsync("https://example.test/file", _destination, true);
+        Assert.True(attempts > 1);
+        Assert.True(result.IsFailure);
+        Assert.Equal(MessageTranslation.Warning_DownloadInterrupted, result.Error.MessageTranslation);
+        Assert.Equal(new byte[] { 9 }, _files.File.ReadAllBytes(_destination));
+        Assert.Single(_files.Directory.GetFiles(Path.GetDirectoryName(_destination)!));
+    }
 
     [Fact]
     public async Task Download_UsesExactPathAndReportsBytes()
