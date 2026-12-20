@@ -551,7 +551,8 @@
                Margin="0,0,4,34" IsHitTestVisible="False" IsVisible="False">
             <Border x:Name="MiiFloor" Width="210" Height="44" CornerRadius="9999" VerticalAlignment="Bottom"
                     Margin="0,0,0,-14" Classes="Glow" />
-            <miiImages:MiiAnimatedImage x:Name="StageMii"
+            <!-- Square, so its feet sit on the floor glow -->
+            <miiImages:MiiAnimatedImage x:Name="StageMii" Height="230" VerticalAlignment="Bottom"
                                         LoadingColor="Transparent" FallBackColor="Transparent"
                                         MaxFramesPerSecond="0"
                                         Performance="{x:Static miiAnimations:MiiPerformances.RewindStage}"

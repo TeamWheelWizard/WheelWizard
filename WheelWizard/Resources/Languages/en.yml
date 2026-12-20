@@ -954,7 +954,7 @@ en:
       next: Click to continue
     home_banner: Your Rewind %{year} is here
     intro:
-      body: Your %{year} in Retro Rewind, from the first race to the very last one.
+      body: "Your %{year} Rewind (haha get it, rewind, retro rewind... ok)"
       kicker: Rewind %{year}
       offline: RWFC couldn't be reached, so this Rewind only has what's in your save.
       title: Hey %{name}, ready to look back?
