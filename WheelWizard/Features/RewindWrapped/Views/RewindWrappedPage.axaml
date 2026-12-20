@@ -1,0 +1,596 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:loc="clr-namespace:WheelWizard.Localization"
+             xmlns:components="clr-namespace:WheelWizard.Views.Components"
+             xmlns:shellControls="clr-namespace:WheelWizard.Views.Shell.Controls"
+             xmlns:miiVars="using:WheelWizard.MiiImages.Domain"
+             xmlns:miiAnimations="using:WheelWizard.MiiAnimations"
+             xmlns:miiImages="clr-namespace:WheelWizard.MiiImages.Views"
+             xmlns:rewind="clr-namespace:WheelWizard.RewindWrapped.Views"
+             mc:Ignorable="d" d:DesignWidth="572" d:DesignHeight="826"
+             ClipToBounds="True" Focusable="True"
+             x:Class="WheelWizard.RewindWrapped.Views.RewindWrappedPage">
+    <UserControl.Styles>
+        <!-- One slide shows at a time. -->
+        <Style Selector="Grid.Slide">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="SineEaseInOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Grid.Slide.Shown">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+
+        <Style Selector="TextBlock.Kicker">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="LetterSpacing" Value="2.2" />
+            <Setter Property="Foreground" Value="{StaticResource Brand300}" />
+            <Setter Property="Margin" Value="2,0,0,10" />
+        </Style>
+        <Style Selector="TextBlock.Headline">
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource Neutral50}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="36" />
+        </Style>
+        <Style Selector="TextBlock.Hero">
+            <Setter Property="FontSize" Value="96" />
+            <Setter Property="FontWeight" Value="Black" />
+            <Setter Property="LetterSpacing" Value="-3" />
+            <Setter Property="Foreground" Value="{StaticResource Neutral50}" />
+            <Setter Property="RenderTransformOrigin" Value="0%,70%" />
+        </Style>
+        <Style Selector="TextBlock.Unit">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource Neutral400}" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Margin" Value="10,0,0,20" />
+        </Style>
+        <Style Selector="TextBlock.Body">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Foreground" Value="{StaticResource Neutral300}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="23" />
+        </Style>
+        <Style Selector="TextBlock.Aside">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{StaticResource Neutral400}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="20" />
+        </Style>
+        <Style Selector="Border.Chip">
+            <Setter Property="Background" Value="#12FFFFFF" />
+            <Setter Property="BorderBrush" Value="#1FFFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="9999" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Border.Tile">
+            <Setter Property="Background" Value="#0DFFFFFF" />
+            <Setter Property="BorderBrush" Value="#17FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="13,10" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+        </Style>
+
+        <!-- Accents: each slide has its own colour. -->
+        <Style Selector="Grid.Blue TextBlock.Kicker">
+            <Setter Property="Foreground" Value="{StaticResource Blue300}" />
+        </Style>
+        <Style Selector="Grid.Gold TextBlock.Kicker">
+            <Setter Property="Foreground" Value="{StaticResource Warning300}" />
+        </Style>
+        <Style Selector="Grid.Pink TextBlock.Kicker">
+            <Setter Property="Foreground" Value="{StaticResource Danger300}" />
+        </Style>
+
+        <!-- Parts of a slide rise in one after another (only with animations on, see the Animated class). -->
+        <Style Selector="Grid.Animated Grid.Slide.Shown :is(Control).R0">
+            <Style.Animations>
+                <Animation Duration="0:0:0.7" Easing="QuinticEaseOut" FillMode="Both">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="TranslateTransform.Y" Value="26" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="TranslateTransform.Y" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="Grid.Animated Grid.Slide.Shown :is(Control).R1">
+            <Style.Animations>
+                <Animation Duration="0:0:0.7" Delay="0:0:0.15" Easing="QuinticEaseOut" FillMode="Both">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="TranslateTransform.Y" Value="26" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="TranslateTransform.Y" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="Grid.Animated Grid.Slide.Shown :is(Control).R2">
+            <Style.Animations>
+                <Animation Duration="0:0:0.7" Delay="0:0:0.6" Easing="QuinticEaseOut" FillMode="Both">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="TranslateTransform.Y" Value="26" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="TranslateTransform.Y" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="Grid.Animated Grid.Slide.Shown :is(Control).R3">
+            <Style.Animations>
+                <Animation Duration="0:0:0.7" Delay="0:0:1.3" Easing="QuinticEaseOut" FillMode="Both">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="TranslateTransform.Y" Value="26" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="TranslateTransform.Y" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="Grid.Animated Grid.Slide.Shown :is(Control).R4">
+            <Style.Animations>
+                <Animation Duration="0:0:0.7" Delay="0:0:2.1" Easing="QuinticEaseOut" FillMode="Both">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="TranslateTransform.Y" Value="26" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="TranslateTransform.Y" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- The big number lands with a little bounce. -->
+        <Style Selector="Grid.Animated Grid.Slide.Shown TextBlock.Hero">
+            <Style.Animations>
+                <Animation Duration="0:0:0.9" Delay="0:0:0.3" Easing="BackEaseOut" FillMode="Both">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="0.7" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="0.7" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="1" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- The tear-off calendar page of the best day swings in. -->
+        <Style Selector="Grid.Animated Grid.Slide.Shown Border.CalendarPage">
+            <Style.Animations>
+                <Animation Duration="0:0:1.1" Delay="0:0:0.2" Easing="ElasticEaseOut" FillMode="Both">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="RotateTransform.Angle" Value="-40" />
+                    </KeyFrame>
+                    <KeyFrame Cue="25%">
+                        <Setter Property="Opacity" Value="1" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="RotateTransform.Angle" Value="6" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- "Click to continue" nudges to the right now and then. -->
+        <Style Selector="Grid.Animated PathIcon#HintArrow">
+            <Style.Animations>
+                <Animation Duration="0:0:2.4" IterationCount="INFINITE" Easing="SineEaseInOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="TranslateTransform.X" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="15%">
+                        <Setter Property="TranslateTransform.X" Value="4" />
+                    </KeyFrame>
+                    <KeyFrame Cue="30%">
+                        <Setter Property="TranslateTransform.X" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="TranslateTransform.X" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <Style Selector="Border.Glow">
+            <Setter Property="CornerRadius" Value="9999" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.9" Easing="SineEaseInOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="Root" Background="Transparent" PointerReleased="Root_OnPointerReleased">
+        <!-- BACKDROP: soft light in the slide's colour, and wheel trails racing over between slides. -->
+        <Border CornerRadius="10" ClipToBounds="True" Background="{StaticResource Neutral950}" IsHitTestVisible="False">
+            <Panel>
+                <Border x:Name="GlowTopA" Classes="Glow" Width="780" Height="780" Margin="0,-400,-380,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" />
+                <Border x:Name="GlowTopB" Classes="Glow" Width="780" Height="780" Margin="0,-400,-380,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Opacity="0" />
+                <Border x:Name="GlowBottomA" Classes="Glow" Width="700" Height="700" Margin="-400,0,0,-380"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                <Border x:Name="GlowBottomB" Classes="Glow" Width="700" Height="700" Margin="-400,0,0,-380"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity="0" />
+
+                <Panel x:Name="TrailLayer">
+                    <shellControls:WheelTrail x:Name="SweepTrail1" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                              Width="150" RelativeLength="6" Angle="45" X="-60" Y="60"
+                                              ExtendedHeight="1100" IsVisible="False" />
+                    <shellControls:WheelTrail x:Name="SweepTrail2" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                              Width="150" RelativeLength="6" Angle="45" X="140" Y="80"
+                                              ExtendedHeight="1100" IsVisible="False" />
+                    <shellControls:WheelTrail x:Name="SweepTrail3" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                              Width="150" RelativeLength="6" Angle="45" X="340" Y="100"
+                                              ExtendedHeight="1100" IsVisible="False" />
+                </Panel>
+            </Panel>
+        </Border>
+
+        <!-- SLIDES -->
+        <Grid x:Name="SlideHost" Margin="30,62,30,58" IsVisible="False">
+
+            <!-- Intro -->
+            <Grid x:Name="IntroSlide" Classes="Slide" RowDefinitions="Auto,Auto,Auto,Auto,*">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" Text="RETRO REWIND · WHEEL WIZARD" />
+                <TextBlock Grid.Row="1" x:Name="IntroYear" Classes="Hero" FontSize="168" LetterSpacing="-8"
+                           Margin="-6,-24,0,-28">
+                    <TextBlock.Foreground>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                            <GradientStop Color="{StaticResource Brand200}" Offset="0" />
+                            <GradientStop Color="{StaticResource Brand400}" Offset="0.5" />
+                            <GradientStop Color="{StaticResource Blue400}" Offset="1" />
+                        </LinearGradientBrush>
+                    </TextBlock.Foreground>
+                </TextBlock>
+                <TextBlock Grid.Row="2" Classes="Kicker R1" FontSize="22" LetterSpacing="12" Margin="4,0,0,26"
+                           Foreground="{StaticResource Neutral200}" Text="REWIND" />
+                <TextBlock Grid.Row="3" x:Name="IntroTitle" Classes="Headline R2" MaxWidth="460" HorizontalAlignment="Left" />
+                <StackPanel Grid.Row="4" VerticalAlignment="Bottom" Spacing="14" MaxWidth="290" HorizontalAlignment="Left">
+                    <TextBlock x:Name="IntroBody" Classes="Body R3" />
+                    <Border x:Name="OfflineNote" Classes="Chip R4" CornerRadius="10" Padding="12,8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource WarningTip}" Width="14" Height="14"
+                                      Foreground="{StaticResource Warning400}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <TextBlock Classes="Aside" Text="{loc:T rewind.intro.offline}" MaxWidth="230" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Online races this year -->
+            <Grid x:Name="RacesSlide" Classes="Slide Blue" RowDefinitions="Auto,Auto,Auto,*,Auto">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" x:Name="RacesKicker" />
+                <TextBlock Grid.Row="1" Classes="Headline R1" Text="{loc:T rewind.races.title}" />
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="-4,-8,0,0">
+                    <rewind:RewindCounter x:Name="RacesCounter" Classes="Hero" />
+                    <TextBlock Classes="Unit R2" Text="{loc:T rewind.races.unit}" />
+                </StackPanel>
+                <!-- Races per day of the week -->
+                <UniformGrid Grid.Row="3" x:Name="WeekBars" Classes="R1" Rows="1" Height="190" VerticalAlignment="Top"
+                             Margin="0,44,0,0" />
+                <StackPanel Grid.Row="4" Spacing="14" MaxWidth="300" HorizontalAlignment="Left">
+                    <TextBlock x:Name="RacesBody" Classes="Body R3" />
+                    <Border Classes="Chip R4">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <PathIcon Data="{StaticResource StarIcon}" Width="12" Height="12" Foreground="{StaticResource Blue300}" />
+                            <TextBlock x:Name="RacesWins" FontSize="13" Foreground="{StaticResource Neutral200}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- VR journey -->
+            <Grid x:Name="JourneySlide" Classes="Slide" RowDefinitions="Auto,Auto,Auto,Auto,*">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.journey.kicker}" />
+                <TextBlock Grid.Row="1" x:Name="JourneyTitle" Classes="Headline R1" />
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="-4,-6,0,0">
+                    <rewind:RewindCounter x:Name="JourneyCounter" Classes="Hero" FontSize="84" />
+                    <TextBlock Classes="Unit R2" Text="{loc:T attribute.vr_abbreviation}" />
+                </StackPanel>
+                <Panel Grid.Row="3" Height="200" Margin="-10,6,-10,0">
+                    <rewind:RewindJourneyChart x:Name="JourneyChart" Accent="{StaticResource Brand300}" />
+                </Panel>
+                <StackPanel Grid.Row="4" VerticalAlignment="Bottom" Spacing="14" MaxWidth="300" HorizontalAlignment="Left">
+                    <Border Classes="Chip R3" Background="#1F34EAC5" BorderBrush="#5534EAC5">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <PathIcon Data="{StaticResource ArrowUp}" Width="11" Height="11" Foreground="{StaticResource Brand300}" />
+                            <TextBlock x:Name="JourneyPeak" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Brand100}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="JourneyBody" Classes="Body R4" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Best day -->
+            <Grid x:Name="BestDaySlide" Classes="Slide Gold" RowDefinitions="Auto,Auto,*,Auto">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.best_day.kicker}" />
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="BestDayTitle" Classes="Headline R1" FontSize="34" />
+                        <StackPanel Orientation="Horizontal" Margin="-4,-6,0,0">
+                            <rewind:RewindCounter x:Name="BestDayCounter" Classes="Hero" Prefix="+">
+                                <rewind:RewindCounter.Foreground>
+                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                        <GradientStop Color="{StaticResource Warning200}" Offset="0" />
+                                        <GradientStop Color="{StaticResource Warning500}" Offset="1" />
+                                    </LinearGradientBrush>
+                                </rewind:RewindCounter.Foreground>
+                            </rewind:RewindCounter>
+                            <TextBlock Classes="Unit R2" Text="{loc:T attribute.vr_abbreviation}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <!-- A tear-off calendar page of that day -->
+                    <Border Grid.Column="1" Classes="CalendarPage" Width="118" Height="134" Margin="0,6,6,0"
+                            VerticalAlignment="Top" CornerRadius="12" Background="{StaticResource Neutral50}"
+                            ClipToBounds="True" RenderTransform="rotate(6deg)">
+                        <Grid RowDefinitions="36,*">
+                            <Border Background="{StaticResource Warning500}">
+                                <TextBlock x:Name="CalendarMonth" FontSize="14" FontWeight="Black" LetterSpacing="2"
+                                           Foreground="{StaticResource Warning950}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Grid.Row="1" x:Name="CalendarDay" FontSize="58" FontWeight="Black"
+                                       Foreground="{StaticResource Neutral950}" LetterSpacing="-3"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-6,0,0" />
+                        </Grid>
+                    </Border>
+                </Grid>
+                <!-- Every race of that day -->
+                <rewind:RewindDayChart Grid.Row="2" x:Name="BestDayChart" Height="200" VerticalAlignment="Top"
+                                       Margin="0,34,0,10" />
+                <StackPanel Grid.Row="3" Spacing="14" MaxWidth="300" HorizontalAlignment="Left">
+                    <TextBlock x:Name="BestDayBody" Classes="Body R3" />
+                    <Border Classes="Chip R4" Background="#1FFFC800" BorderBrush="#55FFC800" CornerRadius="10" Padding="12,8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource StarIcon}" Width="12" Height="12" VerticalAlignment="Top" Margin="0,3,0,0"
+                                      Foreground="{StaticResource Warning400}" />
+                            <TextBlock x:Name="BestRaceText" Classes="Aside" Foreground="{StaticResource Warning100}" MaxWidth="240" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- When you race -->
+            <Grid x:Name="RhythmSlide" Classes="Slide Blue" RowDefinitions="Auto,Auto,*,Auto">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.rhythm.kicker}" />
+                <TextBlock Grid.Row="1" x:Name="RhythmTitle" Classes="Hero" FontSize="66" LetterSpacing="-2" Margin="-2,-10,0,0" />
+                <Panel Grid.Row="2" Width="330" Height="330" HorizontalAlignment="Left" VerticalAlignment="Center"
+                       Margin="-14,0,0,0">
+                    <rewind:RewindClockChart x:Name="RhythmClock" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Classes="R3">
+                        <PathIcon x:Name="RhythmIcon" Width="18" Height="18" Foreground="{StaticResource Neutral300}" />
+                        <TextBlock x:Name="RhythmPeakHour" FontSize="22" FontWeight="Black" HorizontalAlignment="Center"
+                                   Foreground="{StaticResource Neutral50}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Panel>
+                <StackPanel Grid.Row="3" Spacing="10" MaxWidth="300" HorizontalAlignment="Left">
+                    <TextBlock x:Name="RhythmBody" Classes="Body R3" />
+                    <TextBlock x:Name="RhythmPeakText" Classes="Aside R4" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Longest session -->
+            <Grid x:Name="MarathonSlide" Classes="Slide Pink" RowDefinitions="Auto,Auto,Auto,*,Auto">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.marathon.kicker}" />
+                <rewind:RewindCounter Grid.Row="1" x:Name="MarathonCounter" Classes="Hero" FontSize="130" Margin="-6,-18,0,0">
+                    <rewind:RewindCounter.Foreground>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                            <GradientStop Color="{StaticResource Danger200}" Offset="0" />
+                            <GradientStop Color="{StaticResource Danger400}" Offset="1" />
+                        </LinearGradientBrush>
+                    </rewind:RewindCounter.Foreground>
+                </rewind:RewindCounter>
+                <TextBlock Grid.Row="2" x:Name="MarathonTitle" Classes="Headline R1" Margin="0,-14,0,0" />
+                <StackPanel Grid.Row="3" VerticalAlignment="Top" Margin="0,56,0,0" Spacing="22">
+                    <!-- How long it went on -->
+                    <StackPanel Orientation="Horizontal" Spacing="14" Classes="R2">
+                        <Border Width="52" Height="52" CornerRadius="9999" Background="#26FF6581" BorderBrush="#66FF6581"
+                                BorderThickness="1">
+                            <PathIcon Data="{StaticResource Hourglass}" Width="22" Height="22" Foreground="{StaticResource Danger300}" />
+                        </Border>
+                        <TextBlock x:Name="MarathonDuration" FontSize="40" FontWeight="Black" LetterSpacing="-1"
+                                   Foreground="{StaticResource Neutral50}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Spacing="10" Classes="R3" x:Name="StreakBlock">
+                        <TextBlock x:Name="StreakText" Classes="Aside" />
+                        <!-- One light per race of the winning streak -->
+                        <WrapPanel x:Name="StreakDots" ItemSpacing="6" LineSpacing="6" MaxWidth="512" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock Grid.Row="4" x:Name="MarathonBody" Classes="Body R2" MaxWidth="300" HorizontalAlignment="Left" />
+            </Grid>
+
+            <!-- Your main -->
+            <Grid x:Name="MainSlide" Classes="Slide" RowDefinitions="Auto,Auto,Auto,*,Auto">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.main.kicker}" />
+                <TextBlock Grid.Row="1" x:Name="MainCharacter" Classes="Hero" FontSize="72" LetterSpacing="-2"
+                           TextWrapping="Wrap" Margin="-2,-10,0,0" MaxWidth="512" HorizontalAlignment="Left" />
+                <StackPanel Grid.Row="2" x:Name="MainVehicleRow" Orientation="Horizontal" Spacing="10" Margin="2,0,0,0"
+                            Classes="R2">
+                    <PathIcon Data="{StaticResource Road}" Width="22" Height="22" Foreground="{StaticResource Brand300}" />
+                    <TextBlock x:Name="MainVehicle" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Neutral100}" />
+                </StackPanel>
+                <!-- How much of the racing each took -->
+                <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="26" VerticalAlignment="Center" Classes="R1">
+                    <Panel Width="190" Height="190">
+                        <rewind:RewindRing x:Name="CharacterRing" Thickness="16" Accent="{StaticResource Brand300}" />
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <rewind:RewindCounter x:Name="CharacterShare" FontSize="44" FontWeight="Black" LetterSpacing="-1"
+                                                  Suffix="%" Foreground="{StaticResource Neutral50}" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="CharacterRingLabel" FontSize="12" Foreground="{StaticResource Neutral400}"
+                                       HorizontalAlignment="Center" MaxWidth="120" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Panel>
+                    <Panel x:Name="VehicleRingPanel" Width="140" Height="140" VerticalAlignment="Bottom">
+                        <rewind:RewindRing x:Name="VehicleRing" Thickness="12" Accent="{StaticResource Blue400}" />
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <rewind:RewindCounter x:Name="VehicleShare" FontSize="30" FontWeight="Black" LetterSpacing="-1"
+                                                  Suffix="%" Foreground="{StaticResource Neutral50}" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="VehicleRingLabel" FontSize="11" Foreground="{StaticResource Neutral400}"
+                                       HorizontalAlignment="Center" MaxWidth="96" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Panel>
+                </StackPanel>
+                <StackPanel Grid.Row="4" Spacing="8" MaxWidth="300" HorizontalAlignment="Left">
+                    <TextBlock x:Name="MainCharacterBody" Classes="Body R3" />
+                    <TextBlock x:Name="MainVehicleBody" Classes="Aside R3" />
+                    <TextBlock Classes="Aside R4" FontSize="12" Foreground="{StaticResource Neutral500}"
+                               Text="{loc:T rewind.lifetime.kicker}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Since the license was made -->
+            <Grid x:Name="LifetimeSlide" Classes="Slide Blue" RowDefinitions="Auto,Auto,Auto,*">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.lifetime.kicker}" />
+                <TextBlock Grid.Row="1" x:Name="LifetimeTitle" Classes="Headline R1" FontSize="38" LineHeight="44" />
+                <UniformGrid Grid.Row="2" x:Name="LifetimeTiles" Columns="2" Classes="R2" Margin="0,26,-10,0" />
+                <StackPanel Grid.Row="3" VerticalAlignment="Bottom" MaxWidth="300" HorizontalAlignment="Left" Spacing="6">
+                    <PathIcon x:Name="EarthIcon" Data="{StaticResource Global}" Width="44" Height="44" HorizontalAlignment="Left"
+                              Foreground="{StaticResource Blue300}" Classes="R3" />
+                    <TextBlock x:Name="AroundEarth" Classes="Headline R3" FontSize="22" LineHeight="28" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Leaderboard rank -->
+            <Grid x:Name="RankSlide" Classes="Slide Gold" RowDefinitions="Auto,*">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.rank.kicker}" />
+                <StackPanel Grid.Row="1" VerticalAlignment="Top" Margin="0,30,0,0" Spacing="4">
+                    <!-- A medal -->
+                    <Panel Width="132" Height="132" HorizontalAlignment="Left" Classes="R1">
+                        <Ellipse>
+                            <Ellipse.Fill>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#66EEC21E" Offset="0" />
+                                    <GradientStop Color="#00EEC21E" Offset="1" />
+                                </RadialGradientBrush>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                        <Ellipse Width="96" Height="96" Stroke="#FFF3B5" StrokeThickness="3">
+                            <Ellipse.Fill>
+                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                    <GradientStop Color="#FFE27A" Offset="0" />
+                                    <GradientStop Color="#C79A2A" Offset="1" />
+                                </LinearGradientBrush>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                        <PathIcon Data="{StaticResource Award}" Width="44" Height="44" Foreground="#5C4614" />
+                    </Panel>
+                    <rewind:RewindCounter x:Name="RankCounter" Classes="Hero" FontSize="150" Prefix="#" Margin="-8,-14,0,-10">
+                        <rewind:RewindCounter.Foreground>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                <GradientStop Color="#FFF3B5" Offset="0" />
+                                <GradientStop Color="#EEC21E" Offset="0.6" />
+                                <GradientStop Color="#C79A2A" Offset="1" />
+                            </LinearGradientBrush>
+                        </rewind:RewindCounter.Foreground>
+                    </rewind:RewindCounter>
+                    <TextBlock x:Name="RankBody" Classes="Headline R2" FontSize="24" LineHeight="31" MaxWidth="460"
+                               HorizontalAlignment="Left" Foreground="{StaticResource Neutral200}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Finale: the card -->
+            <Grid x:Name="FinaleSlide" Classes="Slide" RowDefinitions="Auto,Auto,*,Auto">
+                <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.finale.kicker}" />
+                <TextBlock Grid.Row="1" x:Name="FinaleTitle" Classes="Headline R1" FontSize="26" />
+                <LayoutTransformControl Grid.Row="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,16,0,0"
+                                        Classes="R1">
+                    <LayoutTransformControl.LayoutTransform>
+                        <ScaleTransform ScaleX="0.74" ScaleY="0.74" />
+                    </LayoutTransformControl.LayoutTransform>
+                    <rewind:RewindShareCard x:Name="FinaleCard" />
+                </LayoutTransformControl>
+                <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Classes="R2">
+                    <components:ActionButton x:Name="SaveCardButton" Tone="Brand" IconData="{StaticResource Download}"
+                                             Text="{loc:T rewind.action.save_card}" Click="SaveCard_OnClick" />
+                    <components:ActionButton Tone="Secondary" IconData="{StaticResource RotateLeft}"
+                                             Text="{loc:T rewind.action.watch_again}" Click="WatchAgain_OnClick" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- THE MII, on its own little stage in the corner -->
+        <Panel x:Name="MiiStage" Width="230" Height="310" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+               Margin="0,0,4,34" IsHitTestVisible="False" IsVisible="False">
+            <Border x:Name="MiiFloor" Width="210" Height="44" CornerRadius="9999" VerticalAlignment="Bottom"
+                    Margin="0,0,0,-14" Classes="Glow" />
+            <miiImages:MiiAnimatedImage x:Name="StageMii"
+                                        LoadingColor="Transparent" FallBackColor="Transparent"
+                                        MaxFramesPerSecond="0"
+                                        Performance="{x:Static miiAnimations:MiiPerformances.RewindStage}"
+                                        ImageVariant="{x:Static miiVars:MiiImageVariants.RewindStage}" />
+        </Panel>
+
+        <!-- STORY BAR -->
+        <Grid x:Name="StoryBar" VerticalAlignment="Top" Margin="24,18,12,0" ColumnDefinitions="*,Auto" IsVisible="False">
+            <UniformGrid x:Name="Segments" Rows="1" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <components:ActionButton Grid.Column="1" x:Name="CloseButton" IconData="{StaticResource XMark}"
+                                     Variant="Ghost" Tone="Secondary" IsCircular="True" Size="Compact"
+                                     ToolTip.Tip="{loc:T rewind.action.close}" Click="Close_OnClick" />
+        </Grid>
+
+        <!-- HINT -->
+        <StackPanel x:Name="Hint" Orientation="Horizontal" Spacing="7" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                    Margin="32,0,0,22" IsHitTestVisible="False" IsVisible="False">
+            <TextBlock x:Name="HintText" FontSize="12" Foreground="{StaticResource Neutral500}" VerticalAlignment="Center" />
+            <PathIcon x:Name="HintArrow" Data="{StaticResource ArrowRight}" Width="10" Height="10"
+                      Foreground="{StaticResource Neutral500}" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- LOADING / NOTHING YET -->
+        <StackPanel x:Name="LoadingInfo" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
+            <components:Spinner Width="34" Height="34" HorizontalAlignment="Center" />
+            <TextBlock Classes="BodyText" Text="{loc:T rewind.loading}" HorizontalAlignment="Center" />
+        </StackPanel>
+        <Grid x:Name="EmptyInfo" IsVisible="False" RowDefinitions="*,Auto" Margin="30">
+            <components:EmptyPageInfo IconData="{StaticResource Chart}"
+                                      Title="{loc:T rewind.empty.title}"
+                                      BodyText="{loc:T rewind.empty.body}" />
+            <components:ActionButton Grid.Row="1" HorizontalAlignment="Center" Tone="Secondary"
+                                     Text="{loc:T action.back}" Click="Close_OnClick" />
+        </Grid>
+
+        <!-- The card that gets saved, rendered at full size out of sight -->
+        <Canvas Width="0" Height="0" ClipToBounds="True" HorizontalAlignment="Left" VerticalAlignment="Top"
+                IsHitTestVisible="False">
+            <rewind:RewindShareCard x:Name="ExportCard" />
+        </Canvas>
+    </Grid>
+</UserControl>

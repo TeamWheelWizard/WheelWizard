@@ -1,0 +1,140 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:loc="clr-namespace:WheelWizard.Localization"
+             xmlns:shellControls="clr-namespace:WheelWizard.Views.Shell.Controls"
+             xmlns:rewind="clr-namespace:WheelWizard.RewindWrapped.Views"
+             mc:Ignorable="d" d:DesignWidth="432" d:DesignHeight="540"
+             Width="432" Height="540"
+             FontFamily="{StaticResource DefaultFont}"
+             x:Class="WheelWizard.RewindWrapped.Views.RewindShareCard"
+             x:DataType="rewind:RewindShareCard">
+    <UserControl.Styles>
+        <Style Selector="Border.Tile">
+            <Setter Property="Background" Value="#0FFFFFFF" />
+            <Setter Property="BorderBrush" Value="#14FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Margin" Value="4" />
+        </Style>
+        <Style Selector="TextBlock.TileLabel">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource Neutral400}" />
+        </Style>
+        <Style Selector="TextBlock.TileValue">
+            <Setter Property="FontSize" Value="19" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource Neutral50}" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border CornerRadius="18" ClipToBounds="True" Background="{StaticResource Neutral950}"
+            BorderBrush="#26FFFFFF" BorderThickness="1">
+        <Panel>
+            <!-- Light from the corners -->
+            <Border Width="520" Height="520" CornerRadius="9999" Margin="-260,-280,0,0"
+                    HorizontalAlignment="Left" VerticalAlignment="Top">
+                <Border.Background>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#5534EAC5" Offset="0" />
+                        <GradientStop Color="#1A01CBA5" Offset="0.5" />
+                        <GradientStop Color="#0001CBA5" Offset="1" />
+                    </RadialGradientBrush>
+                </Border.Background>
+            </Border>
+            <Border Width="520" Height="520" CornerRadius="9999" Margin="0,0,-280,-300"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                <Border.Background>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#443D96F5" Offset="0" />
+                        <GradientStop Color="#141D7DE0" Offset="0.5" />
+                        <GradientStop Color="#001D7DE0" Offset="1" />
+                    </RadialGradientBrush>
+                </Border.Background>
+            </Border>
+
+            <!-- The wheel trails of the home screen, racing past the corner -->
+            <Canvas ClipToBounds="True">
+                <shellControls:WheelTrail Width="64" Angle="-135" X="392" Y="34" RelativeLength="5" WheelRotation="40"
+                                          Background="{StaticResource Brand400}" Foreground="{StaticResource Brand700}" />
+                <shellControls:WheelTrail Width="44" Angle="-135" X="414" Y="102" RelativeLength="6" WheelRotation="190"
+                                          Background="{StaticResource Brand200}" Foreground="{StaticResource Brand600}" />
+            </Canvas>
+
+            <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="22,20,22,16">
+                <!-- Title -->
+                <StackPanel Grid.Row="0" Spacing="0">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <PathIcon Data="{StaticResource WheelIcon}" Width="16" Height="16"
+                                  Foreground="{StaticResource Brand300}" />
+                        <TextBlock Text="WHEEL WIZARD" FontSize="11" FontWeight="Bold" LetterSpacing="2.4"
+                                   Foreground="{StaticResource Brand300}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="TitleText" Text="REWIND 2026" FontSize="38" FontWeight="Black"
+                               LetterSpacing="-0.5" Foreground="{StaticResource Neutral50}" Margin="0,2,0,0" />
+                </StackPanel>
+
+                <!-- The Mii and who it is -->
+                <Grid Grid.Row="1" ColumnDefinitions="168,*" Margin="0,4,0,2">
+                    <Panel Grid.Column="0">
+                        <Ellipse Width="150" Height="26" VerticalAlignment="Bottom" Margin="0,0,0,2">
+                            <Ellipse.Fill>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#6634EAC5" Offset="0" />
+                                    <GradientStop Color="#0034EAC5" Offset="1" />
+                                </RadialGradientBrush>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                        <Image x:Name="MiiPicture" Stretch="Uniform" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                    </Panel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="6,0,0,10">
+                        <TextBlock x:Name="NameText" FontSize="25" FontWeight="Bold" Foreground="{StaticResource Neutral50}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="FriendCodeText" FontSize="12" LetterSpacing="0.8"
+                                   Foreground="{StaticResource Neutral400}" />
+                        <StackPanel x:Name="VrRow" Orientation="Horizontal" Spacing="5" Margin="0,10,0,0">
+                            <TextBlock x:Name="VrText" FontSize="30" FontWeight="Black" Foreground="{StaticResource Neutral50}" />
+                            <TextBlock Text="{loc:T attribute.vr_abbreviation}" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Neutral500}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                        </StackPanel>
+                        <Border x:Name="RankPill" HorizontalAlignment="Left" CornerRadius="9999" Padding="9,3" Margin="0,4,0,0"
+                                Background="#26EEC21E" BorderBrush="#88EEC21E" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <PathIcon Data="{StaticResource Award}" Width="11" Height="11" Foreground="#EEC21E" />
+                                <TextBlock x:Name="RankText" FontSize="12" FontWeight="Bold" Foreground="#FFE27A" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Stats -->
+                <ItemsControl Grid.Row="2" x:Name="Tiles" Margin="-4,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="rewind:RewindCardTile">
+                            <Border Classes="Tile">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Classes="TileLabel" Text="{Binding Label}" />
+                                    <TextBlock Classes="TileValue" Text="{Binding Value}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Footer -->
+                <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+                    <TextBlock Text="{loc:T rewind.card.footer}" FontSize="11" Foreground="{StaticResource Neutral500}" />
+                    <TextBlock Grid.Column="1" x:Name="RangeText" FontSize="11" Foreground="{StaticResource Neutral500}" />
+                </Grid>
+            </Grid>
+        </Panel>
+    </Border>
+</UserControl>

@@ -10,6 +10,8 @@ using WheelWizard.CustomCharacters;
 using WheelWizard.CustomDistributions;
 using WheelWizard.MiiImages.Domain;
 using WheelWizard.Models.Enums;
+using WheelWizard.RewindWrapped;
+using WheelWizard.RewindWrapped.Views;
 using WheelWizard.RrRooms;
 using WheelWizard.RrRooms.Views;
 using WheelWizard.Settings;
@@ -225,6 +227,7 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
     private const double BrStatMinWidth = 280;
 
     public UserProfilePage(
+        IRewindRecapService rewind,
         VrHistoryGraph historyGraph,
         ICustomCharactersService customCharacters,
         INavigationService navigation,
@@ -244,6 +247,7 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
         SettingsService = settingsService;
         HistoryGraph = historyGraph;
         InitializeComponent();
+        RewindButton.Text = t("rewind.intro.kicker", new { year = rewind.CurrentYear });
         HistoryHost.Content = historyGraph;
         historyGraph.Bind(VrHistoryGraph.FriendCodeProperty, new Binding("CurrentFriendCode") { Source = this });
         _currentUserIndex = FocusedUser;
@@ -266,7 +270,7 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
     private void RefreshLicenseTabs()
     {
         var validUsers = GameLicenseService.HasAnyValidUsers;
-        ProfileContent.IsVisible = validUsers;
+        ProfileContent.IsVisible = RewindButton.IsVisible = validUsers;
         NoProfilesInfo.IsVisible = !validUsers;
         if (!validUsers)
         {
@@ -394,6 +398,9 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
         UpdateSidebarProfileIfCurrentUser();
         ViewUtils.ShowSnackbar(t("message_success.mii_changed"));
     }
+
+    private void Rewind_OnClick(object? sender, RoutedEventArgs e) =>
+        Navigation.NavigateTo<RewindWrappedPage>(new RewindRequest(_currentUserIndex, typeof(UserProfilePage)));
 
     private void ViewRoom_OnClick(object? sender, RoutedEventArgs e)
     {

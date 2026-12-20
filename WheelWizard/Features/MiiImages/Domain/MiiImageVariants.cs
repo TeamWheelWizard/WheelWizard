@@ -174,4 +174,25 @@ public static class MiiImageVariants
         CameraZoom = 1.5f,
         CameraVerticalOffset = -95f,
     };
+
+    /// <summary>The Mii standing in the corner of a Rewind (whole body, framed like the editor's Mii).</summary>
+    public static readonly MiiImageSpecifications RewindStage = new()
+    {
+        Name = "RewindStage",
+        Type = MiiImageSpecifications.BodyType.all_body,
+        Size = MiiImageSpecifications.ImageSize.medium,
+        CachePriority = CacheItemPriority.Low,
+        ExpirationSeconds = TimeSpan.Zero,
+    };
+
+    /// <summary>The whole, smiling Mii on a saved Rewind card.</summary>
+    public static readonly MiiImageSpecifications RewindCard = new()
+    {
+        Name = "RewindCard",
+        Expression = MiiImageSpecifications.FaceExpression.smile,
+        Type = MiiImageSpecifications.BodyType.all_body,
+        Size = MiiImageSpecifications.ImageSize.medium,
+        CachePriority = CacheItemPriority.Low,
+        ExpirationSeconds = TimeSpan.FromMinutes(5),
+    };
 }

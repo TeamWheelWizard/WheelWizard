@@ -192,6 +192,60 @@
             </Border>
         </Grid>
 
+        <!-- In December: an invitation to look back on the year (the Rewind) -->
+        <Button Grid.Row="1" x:Name="RewindInvite" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,16,0,0"
+                IsVisible="False" Cursor="Hand" Padding="0" Background="Transparent" BorderThickness="0"
+                Click="RewindInvite_OnClick">
+            <Button.Styles>
+                <Style Selector="Button#RewindInvite /template/ ContentPresenter">
+                    <Setter Property="Background" Value="Transparent" />
+                </Style>
+                <Style Selector="Button#RewindInvite Border#RewindInviteBody">
+                    <Setter Property="Background" Value="{StaticResource Neutral900}" />
+                    <Setter Property="Transitions">
+                        <Transitions>
+                            <BrushTransition Property="Background" Duration="0:0:0.2" />
+                            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                        </Transitions>
+                    </Setter>
+                </Style>
+                <Style Selector="Button#RewindInvite:pointerover Border#RewindInviteBody">
+                    <Setter Property="Background" Value="{StaticResource Neutral800}" />
+                    <Setter Property="RenderTransform" Value="translateY(-2px)" />
+                </Style>
+                <Style Selector="Button#RewindInvite PathIcon#RewindInviteWheel">
+                    <Style.Animations>
+                        <Animation Duration="0:0:4" IterationCount="INFINITE">
+                            <KeyFrame Cue="0%">
+                                <Setter Property="RotateTransform.Angle" Value="0" />
+                            </KeyFrame>
+                            <KeyFrame Cue="100%">
+                                <Setter Property="RotateTransform.Angle" Value="360" />
+                            </KeyFrame>
+                        </Animation>
+                    </Style.Animations>
+                </Style>
+            </Button.Styles>
+            <Border CornerRadius="9999" Padding="1.5">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                        <GradientStop Color="{StaticResource Brand300}" Offset="0" />
+                        <GradientStop Color="{StaticResource Blue400}" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Border x:Name="RewindInviteBody" CornerRadius="9999" Padding="12,7,14,7">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon x:Name="RewindInviteWheel" Data="{StaticResource WheelIcon}" Width="16" Height="16"
+                                  Foreground="{StaticResource Brand300}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="RewindInviteText" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource Neutral50}" VerticalAlignment="Center" />
+                        <PathIcon Data="{StaticResource ArrowRight}" Width="10" Height="10"
+                                  Foreground="{StaticResource Neutral300}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Border>
+        </Button>
+
         <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" x:Name="HomeTrail4"
                                Width="137" Angle="-35" X="-160" ExtendedHeight="1000" IsVisible="False"
                                Background="{StaticResource Brand400}" Foreground="{StaticResource Brand700}" />
