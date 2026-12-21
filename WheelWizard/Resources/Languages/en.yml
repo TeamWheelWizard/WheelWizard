@@ -943,6 +943,29 @@ en:
       waluigi: "Waluigi"
       wario: "Wario"
       yoshi: "Yoshi"
+    community:
+      favourites:
+        body: "And the %{vehicle}? It showed up in %{races} races. Bikes rule."
+        combo: Most picked combo
+        combo_name: "%{character}\n+ %{vehicle}"
+        kicker: Everyone's favourites
+        picks: "%{picks} picks"
+        races: "%{races} races"
+        title: "%{name} ran the show"
+        track: Most played track
+      nonstop:
+        body: "%{weekday}s were the busiest. Nobody wanted the weekend to end."
+        kicker: Everyone together
+        pace: "A new race every %{seconds} seconds"
+        per_day: Races a day
+        players: Different racers
+        title: All of RWFC raced
+      peak:
+        aside: The most racers RWFC had online at once this year.
+        body: "That's %{rooms} full rooms of %{size}, all racing at the same time."
+        kicker: RWFC's biggest night
+        unit: racers online at once
+      since: "Counted by RWFC since %{date}."
     empty:
       body: Race online a few times and your Rewind fills itself up.
       title: Nothing to rewind yet

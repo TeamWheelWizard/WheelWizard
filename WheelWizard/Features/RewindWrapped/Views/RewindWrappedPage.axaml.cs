@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -45,6 +46,7 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
     private const double BackZone = 0.28;
     private const double EarthKilometres = 40_075;
     private const int MaxStreakLights = 40;
+    private const double PodiumStepWidth = 136;
 
     private readonly RewindRequest _request;
     private readonly IRewindRecapService _recaps;
@@ -187,6 +189,12 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
 
         if (recap.LeaderboardRank is { } rank)
             AddRank(rank, recap.CurrentVr);
+        if (RewindCommunity.For(recap.Year) is { } community)
+        {
+            AddPeak(community);
+            AddNonstop(community);
+            AddFavourites(community);
+        }
         AddFinale(recap);
 
         Segments.Children.Clear();
@@ -248,62 +256,7 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
             }
         );
         RacesWins.Text = t("rewind.races.wins", new { wins = season.Wins.ToString("N0") });
-
-        // A bar per day of the week, starting where the week starts here.
-        WeekBars.Children.Clear();
-        var bars = new List<Border>();
-        var most = Math.Max(1, season.RacesByWeekday.Max());
-        for (var i = 0; i < 7; i++)
-        {
-            var day = (DayOfWeek)(((int)culture.DateTimeFormat.FirstDayOfWeek + i) % 7);
-            var busiest = day == season.BusiestWeekday;
-            var bar = new Border
-            {
-                Width = 44,
-                Height = Math.Max(8, 140 * season.RacesByWeekday[(int)day] / (double)most),
-                CornerRadius = new CornerRadius(6),
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Background = busiest ? Brush("Blue400") : new SolidColorBrush(Colors.White, 0.13),
-                RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
-            };
-            bars.Add(bar);
-            WeekBars.Children.Add(
-                new DockPanel
-                {
-                    Children =
-                    {
-                        new TextBlock
-                        {
-                            [DockPanel.DockProperty] = Dock.Bottom,
-                            Text = culture.DateTimeFormat.GetShortestDayName(day),
-                            FontSize = 11,
-                            FontWeight = busiest ? FontWeight.Bold : FontWeight.Normal,
-                            Foreground = busiest ? Brush("Blue200") : Brush("Neutral500"),
-                            HorizontalAlignment = HorizontalAlignment.Center,
-                            Margin = new Thickness(0, 6, 0, 0),
-                        },
-                        new StackPanel
-                        {
-                            VerticalAlignment = VerticalAlignment.Bottom,
-                            Spacing = 6,
-                            Children =
-                            {
-                                new TextBlock
-                                {
-                                    Text = season.RacesByWeekday[(int)day].ToString("N0"),
-                                    FontSize = 12,
-                                    FontWeight = FontWeight.Bold,
-                                    Foreground = Brush("Blue200"),
-                                    HorizontalAlignment = HorizontalAlignment.Center,
-                                    IsVisible = busiest,
-                                },
-                                bar,
-                            },
-                        },
-                    },
-                }
-            );
-        }
+        var bars = FillWeekBars(WeekBars, season.RacesByWeekday, season.BusiestWeekday, 140);
 
         _slides.Add(
             new(
@@ -516,40 +469,7 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
         );
         var counters = new List<RewindCounter>();
         LifetimeTiles.Children.Clear();
-        void Tile(string label, double value, string suffix = "")
-        {
-            var counter = new RewindCounter
-            {
-                Value = value,
-                Suffix = suffix,
-                FontSize = 32,
-                FontWeight = FontWeight.Black,
-                Foreground = Brush("Neutral50"),
-            };
-            counters.Add(counter);
-            LifetimeTiles.Children.Add(
-                new Border
-                {
-                    Classes = { "Tile" },
-                    Padding = new Thickness(16, 14),
-                    Margin = new Thickness(0, 0, 10, 10),
-                    Child = new StackPanel
-                    {
-                        Spacing = 2,
-                        Children =
-                        {
-                            new TextBlock
-                            {
-                                Text = label,
-                                FontSize = 13,
-                                Foreground = Brush("Neutral400"),
-                            },
-                            counter,
-                        },
-                    },
-                }
-            );
-        }
+        void Tile(string label, double value, string suffix = "") => counters.Add(AddTile(LifetimeTiles, label, value, suffix));
 
         Tile(t("rewind.lifetime.tricks"), lifetime.Tricks);
         Tile(t("rewind.lifetime.distance"), Math.Floor(lifetime.Distance));
@@ -580,6 +500,370 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
         RankCounter.Value = rank;
         RankBody.Text = t("rewind.rank.body", new { vr = vr?.ToString("N0") ?? "?" });
         _slides.Add(new(RankSlide, "Warning", ["editor/favorite"]));
+    }
+
+    private void AddPeak(RewindCommunity community)
+    {
+        PeakTitle.Text = community.PeakOnlineAt.ToString("dddd d MMMM", CultureInfo.CurrentCulture);
+        PeakCounter.Value = community.PeakOnline;
+        PeakBody.Text = t("rewind.community.peak.body", new { rooms = community.FullRooms, size = RewindCommunity.RoomSize });
+
+        // A little room per 12 racers, its seats lit in all sorts of colours.
+        string[] shades = ["Danger300", "Warning300", "Blue300", "Brand300", "Danger200", "Warning200"];
+        var faded = new SolidColorBrush(Colors.White, 0.08);
+        PeakRooms.Children.Clear();
+        var rooms = new List<Control>();
+        for (var room = 0; room * RewindCommunity.RoomSize < community.PeakOnline; room++)
+        {
+            var racers = Math.Min(RewindCommunity.RoomSize, community.PeakOnline - room * RewindCommunity.RoomSize);
+            var seats = new UniformGrid
+            {
+                Columns = 4,
+                Rows = 3,
+                Margin = new Thickness(6, 5),
+            };
+            for (var seat = 0; seat < RewindCommunity.RoomSize; seat++)
+                seats.Children.Add(
+                    new Ellipse
+                    {
+                        Width = 6,
+                        Height = 6,
+                        Fill = seat < racers ? Brush(shades[(room * 5 + seat * 7) % shades.Length]) : faded,
+                    }
+                );
+
+            var box = new Border
+            {
+                Width = 44,
+                Height = 32,
+                Margin = new Thickness(0, 0, 7, 7),
+                CornerRadius = new CornerRadius(8),
+                Background = new SolidColorBrush(Colors.White, 0.06),
+                BorderBrush = new SolidColorBrush(Colors.White, 0.14),
+                BorderThickness = new Thickness(1),
+                RenderTransformOrigin = RelativePoint.Center,
+                Child = seats,
+            };
+            rooms.Add(box);
+            PeakRooms.Children.Add(box);
+        }
+
+        _slides.Add(
+            new(
+                PeakSlide,
+                "Danger",
+                ["editor/favorite"],
+                token =>
+                {
+                    Count(PeakCounter, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(0.3), token);
+                    // The rooms fill up in a wave from the top left.
+                    for (var i = 0; i < rooms.Count; i++)
+                        Pop(rooms[i], TimeSpan.FromSeconds(0.45 + (i % PeakRooms.Columns + i / PeakRooms.Columns) * 0.07), token);
+                }
+            )
+        );
+    }
+
+    private void AddNonstop(RewindCommunity community)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        NonstopCounter.Value = community.Races;
+        NonstopPace.Text = t("rewind.community.nonstop.pace", new { seconds = community.SecondsPerRace });
+        NonstopBody.Text = t(
+            "rewind.community.nonstop.body",
+            new { weekday = culture.DateTimeFormat.GetDayName(community.BusiestWeekday) }
+        );
+        NonstopSince.Text = t("rewind.community.since", new { date = community.CountedSince.ToString("d MMMM", culture) });
+
+        NonstopTiles.Children.Clear();
+        RewindCounter[] counters =
+        [
+            AddTile(NonstopTiles, t("rewind.community.nonstop.players"), community.Players),
+            AddTile(NonstopTiles, t("rewind.community.nonstop.per_day"), community.RacesPerDay),
+        ];
+        var bars = FillWeekBars(NonstopWeek, community.RacesByWeekday, community.BusiestWeekday, 104);
+
+        _slides.Add(
+            new(
+                NonstopSlide,
+                "Blue",
+                ["editor/enter"],
+                token =>
+                {
+                    Count(NonstopCounter, TimeSpan.FromSeconds(2.4), TimeSpan.FromSeconds(0.3), token);
+                    for (var i = 0; i < counters.Length; i++)
+                        Count(counters[i], TimeSpan.FromSeconds(1.6), TimeSpan.FromSeconds(0.8 + i * 0.15), token);
+                    for (var i = 0; i < bars.Count; i++)
+                        Grow(bars[i], TimeSpan.FromSeconds(1 + i * 0.07), token);
+                }
+            )
+        );
+    }
+
+    private void AddFavourites(RewindCommunity community)
+    {
+        var winner = community.TopCharacters[0];
+        FavouritesTitle.Text = t("rewind.community.favourites.title", new { name = RewindNames.Character(winner.Value) });
+        FavouriteTrack.Text = community.TopTrack;
+        FavouriteTrackRaces.Text = t("rewind.community.favourites.races", new { races = community.TopTrackRaces.ToString("N0") });
+        FavouriteCombo.Text = t(
+            "rewind.community.favourites.combo_name",
+            new { character = RewindNames.Character(community.ComboCharacter), vehicle = RewindNames.Vehicle(community.ComboVehicle) }
+        );
+        FavouriteComboPicks.Text = t("rewind.community.favourites.picks", new { picks = community.ComboPicks.ToString("N0") });
+        FavouritesBody.Text = t(
+            "rewind.community.favourites.body",
+            new { vehicle = RewindNames.Vehicle(community.TopVehicle.Value), races = community.TopVehicle.Races.ToString("N0") }
+        );
+
+        // Second, first, third: the winner stands in the middle, on the highest step.
+        (string Top, string Bottom, string Ink, double Height)[] steps =
+        [
+            ("#FFF3B5", "#C79A2A", "#5C4614", 184),
+            ("#F4F6F8", "#8D96A3", "#3B414A", 132),
+            ("#FFD2A8", "#A8612E", "#4F2A10", 94),
+        ];
+        Podium.Children.Clear();
+        var blocks = new Control[3];
+        var labels = new Control[3];
+        Control? winnerStar = null;
+        foreach (var place in new[] { 1, 0, 2 })
+        {
+            if (place >= community.TopCharacters.Count)
+                continue;
+            var pick = community.TopCharacters[place];
+            var step = steps[place];
+            var block = new Border
+            {
+                Width = PodiumStepWidth,
+                Height = step.Height,
+                CornerRadius = new CornerRadius(12, 12, 0, 0),
+                RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
+                Background = new LinearGradientBrush
+                {
+                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                    EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                    GradientStops =
+                    {
+                        new GradientStop(Avalonia.Media.Color.Parse(step.Top), 0),
+                        new GradientStop(Avalonia.Media.Color.Parse(step.Bottom), 1),
+                    },
+                },
+                Child = new TextBlock
+                {
+                    Text = (place + 1).ToString(CultureInfo.CurrentCulture),
+                    FontSize = place == 0 ? 64 : 48,
+                    FontWeight = FontWeight.Black,
+                    Foreground = new SolidColorBrush(Avalonia.Media.Color.Parse(step.Ink)),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 4, 0, 0),
+                },
+            };
+            var label = new StackPanel
+            {
+                Spacing = 1,
+                Margin = new Thickness(0, 0, 0, 10),
+                RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = RewindNames.Character(pick.Value),
+                        FontSize = place == 0 ? 20 : 16,
+                        FontWeight = FontWeight.Black,
+                        Foreground = Brush("Neutral50"),
+                        TextAlignment = TextAlignment.Center,
+                        TextWrapping = TextWrapping.Wrap,
+                    },
+                    new TextBlock
+                    {
+                        Text = t("rewind.community.favourites.races", new { races = pick.Races.ToString("N0") }),
+                        FontSize = 11,
+                        Foreground = Brush(place == 0 ? "Warning200" : "Neutral400"),
+                        TextAlignment = TextAlignment.Center,
+                    },
+                },
+            };
+            if (place == 0)
+            {
+                winnerStar = new PathIcon
+                {
+                    Data = this.FindResource("StarIcon") as Geometry,
+                    Width = 26,
+                    Height = 26,
+                    Foreground = Brush("Warning300"),
+                    Margin = new Thickness(0, 0, 0, 6),
+                    RenderTransformOrigin = RelativePoint.Center,
+                };
+                label.Children.Insert(0, winnerStar);
+            }
+
+            blocks[place] = block;
+            labels[place] = label;
+            Podium.Children.Add(
+                new StackPanel
+                {
+                    Width = PodiumStepWidth,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    Children = { label, block },
+                }
+            );
+        }
+
+        // Sparkles around the winner's name: (x from the middle, y, size, colour).
+        (double X, double Y, double Size, string Shade)[] spots =
+        [
+            (-96, 6, 14, "Warning300"),
+            (-118, 48, 8, "Danger300"),
+            (-84, 86, 10, "Blue300"),
+            (88, 2, 12, "Brand300"),
+            (114, 42, 9, "Warning200"),
+            (80, 84, 13, "Danger200"),
+            (-40, -18, 8, "Blue200"),
+            (46, -14, 10, "Warning300"),
+        ];
+        var middle = PodiumStepWidth * 1.5 + Podium.Spacing;
+        var sparkleShape = this.FindResource("StarIcon") as Geometry;
+        PodiumSparkles.Children.Clear();
+        var sparkles = new List<Control>();
+        foreach (var spot in spots)
+        {
+            var sparkle = new PathIcon
+            {
+                Data = sparkleShape,
+                Width = spot.Size,
+                Height = spot.Size,
+                Foreground = Brush(spot.Shade),
+                RenderTransformOrigin = RelativePoint.Center,
+                [Canvas.LeftProperty] = middle + spot.X - spot.Size / 2,
+                [Canvas.TopProperty] = spot.Y,
+            };
+            sparkles.Add(sparkle);
+            PodiumSparkles.Children.Add(sparkle);
+        }
+
+        _slides.Add(
+            new(
+                FavouritesSlide,
+                "Warning",
+                ["editor/randomize"],
+                token =>
+                {
+                    // Third steps up first, the winner last.
+                    for (var place = 2; place >= 0; place--)
+                    {
+                        if (blocks[place] is not { } block)
+                            continue;
+                        var at = 0.35 + (2 - place) * 0.3;
+                        Grow(block, TimeSpan.FromSeconds(at), token);
+                        Pop(labels[place], TimeSpan.FromSeconds(at + 0.35), token);
+                    }
+
+                    if (winnerStar is not null)
+                        Spin(winnerStar, TimeSpan.FromSeconds(1.5), token);
+                    for (var i = 0; i < sparkles.Count; i++)
+                        Spin(sparkles[i], TimeSpan.FromSeconds(1.65 + i * 0.06), token);
+                }
+            )
+        );
+    }
+
+    /// <summary>A bar per day of the week, starting where the week starts here; returns the bars to grow.</summary>
+    private List<Border> FillWeekBars(UniformGrid host, IReadOnlyList<int> perWeekday, DayOfWeek busiestDay, double tallest)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        host.Children.Clear();
+        var bars = new List<Border>();
+        var most = Math.Max(1, perWeekday.Max());
+        for (var i = 0; i < 7; i++)
+        {
+            var day = (DayOfWeek)(((int)culture.DateTimeFormat.FirstDayOfWeek + i) % 7);
+            var busiest = day == busiestDay;
+            var bar = new Border
+            {
+                Width = 44,
+                Height = Math.Max(8, tallest * perWeekday[(int)day] / (double)most),
+                CornerRadius = new CornerRadius(6),
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Background = busiest ? Brush("Blue400") : new SolidColorBrush(Colors.White, 0.13),
+                RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
+            };
+            bars.Add(bar);
+            host.Children.Add(
+                new DockPanel
+                {
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            [DockPanel.DockProperty] = Dock.Bottom,
+                            Text = culture.DateTimeFormat.GetShortestDayName(day),
+                            FontSize = 11,
+                            FontWeight = busiest ? FontWeight.Bold : FontWeight.Normal,
+                            Foreground = busiest ? Brush("Blue200") : Brush("Neutral500"),
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            Margin = new Thickness(0, 6, 0, 0),
+                        },
+                        new StackPanel
+                        {
+                            VerticalAlignment = VerticalAlignment.Bottom,
+                            Spacing = 6,
+                            Children =
+                            {
+                                new TextBlock
+                                {
+                                    Text = perWeekday[(int)day].ToString("N0"),
+                                    FontSize = 12,
+                                    FontWeight = FontWeight.Bold,
+                                    Foreground = Brush("Blue200"),
+                                    HorizontalAlignment = HorizontalAlignment.Center,
+                                    IsVisible = busiest,
+                                },
+                                bar,
+                            },
+                        },
+                    },
+                }
+            );
+        }
+
+        return bars;
+    }
+
+    /// <summary>A labelled number in a little box that counts up with the slide.</summary>
+    private RewindCounter AddTile(Panel tiles, string label, double value, string suffix = "")
+    {
+        var counter = new RewindCounter
+        {
+            Value = value,
+            Suffix = suffix,
+            FontSize = 32,
+            FontWeight = FontWeight.Black,
+            Foreground = Brush("Neutral50"),
+        };
+        tiles.Children.Add(
+            new Border
+            {
+                Classes = { "Tile" },
+                Padding = new Thickness(16, 14),
+                Margin = new Thickness(0, 0, 10, 10),
+                Child = new StackPanel
+                {
+                    Spacing = 2,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = label,
+                            FontSize = 13,
+                            Foreground = Brush("Neutral400"),
+                        },
+                        counter,
+                    },
+                },
+            }
+        );
+        return counter;
     }
 
     private void AddFinale(RewindRecap recap)
@@ -800,6 +1084,41 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
                 },
             },
         }.RunAsync(light, token);
+
+    /// <summary>A star spins in and lands a little bigger than life.</summary>
+    private static void Spin(Control star, TimeSpan delay, CancellationToken token) =>
+        _ = new Animation
+        {
+            Duration = TimeSpan.FromSeconds(0.9),
+            Delay = delay,
+            Easing = new BackEaseOut(),
+            FillMode = FillMode.Both,
+            Children =
+            {
+                new KeyFrame
+                {
+                    Cue = new Cue(0),
+                    Setters =
+                    {
+                        new Setter(OpacityProperty, 0d),
+                        new Setter(RotateTransform.AngleProperty, -220d),
+                        new Setter(ScaleTransform.ScaleXProperty, 0.2d),
+                        new Setter(ScaleTransform.ScaleYProperty, 0.2d),
+                    },
+                },
+                new KeyFrame
+                {
+                    Cue = new Cue(1),
+                    Setters =
+                    {
+                        new Setter(OpacityProperty, 1d),
+                        new Setter(RotateTransform.AngleProperty, 0d),
+                        new Setter(ScaleTransform.ScaleXProperty, 1d),
+                        new Setter(ScaleTransform.ScaleYProperty, 1d),
+                    },
+                },
+            },
+        }.RunAsync(star, token);
 
     private static RadialGradientBrush Light(Color color, byte alpha) =>
         new()
