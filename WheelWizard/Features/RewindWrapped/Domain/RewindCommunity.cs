@@ -34,10 +34,21 @@ public sealed record RewindCommunity
     public required int ComboPicks { get; init; }
 
     public int Days => Math.Max(1, (int)(CountedUntil - CountedSince).TotalDays);
-    public int RacesPerDay => (int)Math.Round(Races / (double)Days);
+    public int RacesPerDay => PerDay(Races);
 
     /// <summary>How often a new race started, on average.</summary>
-    public int SecondsPerRace => (int)Math.Round(Days * 86_400d / Math.Max(1, Races));
+    public int SecondsPerRace => (int)Math.Round(SecondsBetween(Races));
+
+    /// <summary>A short race, to turn picks into time without overselling it.</summary>
+    public const int MinutesPerRace = 2;
+
+    public int PerDay(int races) => (int)Math.Round(races / (double)Days);
+
+    /// <summary>Seconds between one race and the next, if they were spread evenly.</summary>
+    public double SecondsBetween(int races) => Days * 86_400d / Math.Max(1, races);
+
+    /// <summary>Years of nonstop racing, at <see cref="MinutesPerRace"/> a race.</summary>
+    public double YearsOfRacing(int races) => races * (double)MinutesPerRace / (60 * 24 * 365.25);
 
     /// <summary>Full rooms the peak would fill.</summary>
     public int FullRooms => PeakOnline / RoomSize;

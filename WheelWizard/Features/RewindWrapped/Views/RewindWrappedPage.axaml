@@ -242,8 +242,8 @@
             </Style.Animations>
         </Style>
 
-        <!-- The light over the winner's step breathes. -->
-        <Style Selector="Grid.Animated Grid.Slide.Shown Ellipse.PodiumGlow">
+        <!-- The light behind the big number breathes. -->
+        <Style Selector="Grid.Animated Grid.Slide.Shown Ellipse.BigGlow">
             <Style.Animations>
                 <Animation Duration="0:0:3" Delay="0:0:1.4" IterationCount="INFINITE" Easing="SineEaseInOut"
                            FillMode="Both">
@@ -625,60 +625,58 @@
                 </StackPanel>
             </Grid>
 
-            <!-- What everyone drove -->
+            <!-- How much everyone's favourite was picked -->
             <Grid x:Name="FavouritesSlide" Classes="Slide Gold" RowDefinitions="Auto,Auto,Auto,Auto,*">
                 <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.community.favourites.kicker}" />
                 <TextBlock Grid.Row="1" x:Name="FavouritesTitle" Classes="Headline R1" />
-                <!-- The podium, with a light over the winner -->
-                <Panel Grid.Row="2" Margin="0,18,0,0" HorizontalAlignment="Left">
-                    <Ellipse Classes="PodiumGlow" Width="300" Height="300" HorizontalAlignment="Center"
-                             VerticalAlignment="Top" Margin="0,-70,0,0" RenderTransformOrigin="50%,50%"
-                             IsHitTestVisible="False">
+                <!-- The number rolls in on slot machine reels, under a light -->
+                <Panel Grid.Row="2" HorizontalAlignment="Left" Margin="-4,2,0,0">
+                    <Ellipse Classes="BigGlow" Width="520" Height="220" Margin="-40,-50,0,-50"
+                             RenderTransformOrigin="50%,50%" IsHitTestVisible="False">
                         <Ellipse.Fill>
                             <RadialGradientBrush>
-                                <GradientStop Color="#66EEC21E" Offset="0" />
-                                <GradientStop Color="#1FEEC21E" Offset="0.45" />
+                                <GradientStop Color="#55EEC21E" Offset="0" />
+                                <GradientStop Color="#18EEC21E" Offset="0.5" />
                                 <GradientStop Color="#00EEC21E" Offset="1" />
                             </RadialGradientBrush>
                         </Ellipse.Fill>
                     </Ellipse>
-                    <StackPanel>
-                        <StackPanel x:Name="Podium" Orientation="Horizontal" Spacing="8" />
-                        <Border Height="2" CornerRadius="1" Background="#33FFFFFF" />
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel x:Name="Reels" Orientation="Horizontal" />
+                        <TextBlock Classes="Unit R3" Text="{loc:T rewind.community.favourites.unit}" Margin="10,0,0,18" />
                     </StackPanel>
-                    <!-- Sparkles burst around the winner -->
-                    <Canvas x:Name="PodiumSparkles" IsHitTestVisible="False" />
                 </Panel>
-                <UniformGrid Grid.Row="3" Columns="2" Classes="R3" Margin="0,18,-10,0">
-                    <Border Classes="Tile" Padding="14,12" Margin="0,0,10,10">
-                        <StackPanel Spacing="3">
+                <!-- What a number that big means -->
+                <StackPanel Grid.Row="3" x:Name="FavouriteFacts" Spacing="12" Margin="0,22,0,0" />
+                <StackPanel Grid.Row="4" VerticalAlignment="Bottom" Spacing="8" MaxWidth="290" HorizontalAlignment="Left">
+                    <Border x:Name="TrackTile" Classes="Tile" Padding="14,10" Margin="0" RenderTransformOrigin="50%,50%">
+                        <StackPanel Spacing="2">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Data="{StaticResource Road}" Width="12" Height="12"
                                           Foreground="{StaticResource Warning300}" />
                                 <TextBlock Text="{loc:T rewind.community.favourites.track}" FontSize="12"
                                            Foreground="{StaticResource Neutral400}" />
                             </StackPanel>
-                            <TextBlock x:Name="FavouriteTrack" FontSize="19" FontWeight="Black" TextWrapping="Wrap"
+                            <TextBlock x:Name="FavouriteTrack" FontSize="17" FontWeight="Black" TextWrapping="Wrap"
                                        Foreground="{StaticResource Neutral50}" />
                             <TextBlock x:Name="FavouriteTrackRaces" FontSize="12" Foreground="{StaticResource Warning200}" />
                         </StackPanel>
                     </Border>
-                    <Border Classes="Tile" Padding="14,12" Margin="0,0,10,10">
-                        <StackPanel Spacing="3">
+                    <Border x:Name="ComboTile" Classes="Tile" Padding="14,10" Margin="0" RenderTransformOrigin="50%,50%">
+                        <StackPanel Spacing="2">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Data="{StaticResource WheelIcon}" Width="12" Height="12"
                                           Foreground="{StaticResource Warning300}" />
                                 <TextBlock Text="{loc:T rewind.community.favourites.combo}" FontSize="12"
                                            Foreground="{StaticResource Neutral400}" />
                             </StackPanel>
-                            <TextBlock x:Name="FavouriteCombo" FontSize="19" FontWeight="Black" TextWrapping="Wrap"
+                            <TextBlock x:Name="FavouriteCombo" FontSize="17" FontWeight="Black" TextWrapping="Wrap"
                                        Foreground="{StaticResource Neutral50}" />
                             <TextBlock x:Name="FavouriteComboPicks" FontSize="12" Foreground="{StaticResource Warning200}" />
                         </StackPanel>
                     </Border>
-                </UniformGrid>
-                <TextBlock Grid.Row="4" x:Name="FavouritesBody" Classes="Body R4" VerticalAlignment="Bottom" MaxWidth="290"
-                           HorizontalAlignment="Left" />
+                    <TextBlock x:Name="FavouritesBody" Classes="Aside" />
+                </StackPanel>
             </Grid>
 
             <!-- Finale: the card -->

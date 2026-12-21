@@ -945,14 +945,19 @@ en:
       yoshi: "Yoshi"
     community:
       favourites:
-        body: "And the %{vehicle}? It showed up in %{races} races. Bikes rule."
+        body: "%{name} came second with %{races}. Not even close."
         combo: Most picked combo
-        combo_name: "%{character}\n+ %{vehicle}"
-        kicker: Everyone's favourites
+        combo_name: "%{character} + %{vehicle}"
+        every: "between one %{name} crossing a starting line and the next, all year long"
+        kicker: Everyone's favourite
+        per_day: "%{name}s on the track, every single day"
         picks: "%{picks} picks"
         races: "%{races} races"
-        title: "%{name} ran the show"
+        title: "%{name} was picked"
         track: Most played track
+        unit: times
+        years: "of nonstop racing, even if every race took just %{minutes} minutes"
+        years_unit: years
       nonstop:
         body: "%{weekday}s were the busiest. Nobody wanted the weekend to end."
         kicker: Everyone together

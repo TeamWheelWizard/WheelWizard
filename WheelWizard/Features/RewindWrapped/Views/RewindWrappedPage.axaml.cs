@@ -46,7 +46,9 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
     private const double BackZone = 0.28;
     private const double EarthKilometres = 40_075;
     private const int MaxStreakLights = 40;
-    private const double PodiumStepWidth = 136;
+    private const double ReelFontSize = 76;
+    private const double ReelHeight = 92;
+    private const double ReelWidth = 50;
 
     private readonly RewindRequest _request;
     private readonly IRewindRecapService _recaps;
@@ -602,8 +604,10 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
 
     private void AddFavourites(RewindCommunity community)
     {
+        var culture = CultureInfo.CurrentCulture;
         var winner = community.TopCharacters[0];
-        FavouritesTitle.Text = t("rewind.community.favourites.title", new { name = RewindNames.Character(winner.Value) });
+        var name = RewindNames.Character(winner.Value);
+        FavouritesTitle.Text = t("rewind.community.favourites.title", new { name });
         FavouriteTrack.Text = community.TopTrack;
         FavouriteTrackRaces.Text = t("rewind.community.favourites.races", new { races = community.TopTrackRaces.ToString("N0") });
         FavouriteCombo.Text = t(
@@ -611,136 +615,205 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
             new { character = RewindNames.Character(community.ComboCharacter), vehicle = RewindNames.Vehicle(community.ComboVehicle) }
         );
         FavouriteComboPicks.Text = t("rewind.community.favourites.picks", new { picks = community.ComboPicks.ToString("N0") });
-        FavouritesBody.Text = t(
-            "rewind.community.favourites.body",
-            new { vehicle = RewindNames.Vehicle(community.TopVehicle.Value), races = community.TopVehicle.Races.ToString("N0") }
-        );
+        FavouritesBody.IsVisible = community.TopCharacters.Count > 1;
+        if (community.TopCharacters.Count > 1)
+            FavouritesBody.Text = t(
+                "rewind.community.favourites.body",
+                new
+                {
+                    name = RewindNames.Character(community.TopCharacters[1].Value),
+                    races = community.TopCharacters[1].Races.ToString("N0"),
+                }
+            );
 
-        // Second, first, third: the winner stands in the middle, on the highest step.
-        (string Top, string Bottom, string Ink, double Height)[] steps =
-        [
-            ("#FFF3B5", "#C79A2A", "#5C4614", 184),
-            ("#F4F6F8", "#8D96A3", "#3B414A", 132),
-            ("#FFD2A8", "#A8612E", "#4F2A10", 94),
-        ];
-        Podium.Children.Clear();
-        var blocks = new Control[3];
-        var labels = new Control[3];
-        Control? winnerStar = null;
-        foreach (var place in new[] { 1, 0, 2 })
+        // The number, one slot machine reel per digit.
+        Reels.Children.Clear();
+        var reels = new List<(Control Strip, double Stop)>();
+        foreach (var character in winner.Races.ToString("N0", culture))
         {
-            if (place >= community.TopCharacters.Count)
-                continue;
-            var pick = community.TopCharacters[place];
-            var step = steps[place];
-            var block = new Border
+            if (!char.IsDigit(character))
             {
-                Width = PodiumStepWidth,
-                Height = step.Height,
-                CornerRadius = new CornerRadius(12, 12, 0, 0),
-                RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
-                Background = new LinearGradientBrush
-                {
-                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                    EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                    GradientStops =
-                    {
-                        new GradientStop(Avalonia.Media.Color.Parse(step.Top), 0),
-                        new GradientStop(Avalonia.Media.Color.Parse(step.Bottom), 1),
-                    },
-                },
-                Child = new TextBlock
-                {
-                    Text = (place + 1).ToString(CultureInfo.CurrentCulture),
-                    FontSize = place == 0 ? 64 : 48,
-                    FontWeight = FontWeight.Black,
-                    Foreground = new SolidColorBrush(Avalonia.Media.Color.Parse(step.Ink)),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 4, 0, 0),
-                },
-            };
-            var label = new StackPanel
-            {
-                Spacing = 1,
-                Margin = new Thickness(0, 0, 0, 10),
-                RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
-                Children =
-                {
+                Reels.Children.Add(
                     new TextBlock
                     {
-                        Text = RewindNames.Character(pick.Value),
-                        FontSize = place == 0 ? 20 : 16,
+                        Text = character.ToString(),
+                        FontSize = ReelFontSize,
                         FontWeight = FontWeight.Black,
-                        Foreground = Brush("Neutral50"),
-                        TextAlignment = TextAlignment.Center,
-                        TextWrapping = TextWrapping.Wrap,
-                    },
-                    new TextBlock
-                    {
-                        Text = t("rewind.community.favourites.races", new { races = pick.Races.ToString("N0") }),
-                        FontSize = 11,
-                        Foreground = Brush(place == 0 ? "Warning200" : "Neutral400"),
-                        TextAlignment = TextAlignment.Center,
-                    },
-                },
-            };
-            if (place == 0)
-            {
-                winnerStar = new PathIcon
-                {
-                    Data = this.FindResource("StarIcon") as Geometry,
-                    Width = 26,
-                    Height = 26,
-                    Foreground = Brush("Warning300"),
-                    Margin = new Thickness(0, 0, 0, 6),
-                    RenderTransformOrigin = RelativePoint.Center,
-                };
-                label.Children.Insert(0, winnerStar);
+                        LineHeight = ReelHeight,
+                        Height = ReelHeight,
+                        Foreground = ReelInk(),
+                        Margin = new Thickness(-1, 0, -1, 0),
+                    }
+                );
+                continue;
             }
 
-            blocks[place] = block;
-            labels[place] = label;
-            Podium.Children.Add(
-                new StackPanel
+            // Each reel spins round a few laps (later ones a lap more, so they all spin about as fast) and stops on its digit.
+            var laps = 2 + reels.Count;
+            var stop = -((laps * 10) + (character - '0')) * ReelHeight;
+            var strip = new TextBlock
+            {
+                Text = string.Join('\n', Enumerable.Range(0, (laps + 1) * 10).Select(i => i % 10)),
+                FontSize = ReelFontSize,
+                FontWeight = FontWeight.Black,
+                LineHeight = ReelHeight,
+                Foreground = ReelInk(),
+                TextAlignment = TextAlignment.Center,
+                Width = ReelWidth,
+                RenderTransform = new TranslateTransform(0, stop),
+            };
+            reels.Add((strip, stop));
+            var shade = Color("Neutral950");
+            Reels.Children.Add(
+                new Border
                 {
-                    Width = PodiumStepWidth,
-                    VerticalAlignment = VerticalAlignment.Bottom,
-                    Children = { label, block },
+                    Width = ReelWidth,
+                    Height = ReelHeight,
+                    Margin = new Thickness(2, 0),
+                    CornerRadius = new CornerRadius(10),
+                    Background = new SolidColorBrush(Colors.White, 0.06),
+                    BorderBrush = new SolidColorBrush(Colors.White, 0.1),
+                    BorderThickness = new Thickness(1),
+                    ClipToBounds = true,
+                    Child = new Panel
+                    {
+                        Children =
+                        {
+                            new Canvas { Children = { strip } },
+                            // The window of a slot machine: digits fade out at the top and bottom edge.
+                            new Border
+                            {
+                                IsHitTestVisible = false,
+                                Background = new LinearGradientBrush
+                                {
+                                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                                    EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                                    GradientStops =
+                                    {
+                                        new GradientStop(Avalonia.Media.Color.FromArgb(0xCC, shade.R, shade.G, shade.B), 0),
+                                        new GradientStop(Avalonia.Media.Color.FromArgb(0, shade.R, shade.G, shade.B), 0.22),
+                                        new GradientStop(Avalonia.Media.Color.FromArgb(0, shade.R, shade.G, shade.B), 0.78),
+                                        new GradientStop(Avalonia.Media.Color.FromArgb(0xCC, shade.R, shade.G, shade.B), 1),
+                                    },
+                                },
+                            },
+                        },
+                    },
                 }
             );
         }
 
-        // Sparkles around the winner's name: (x from the middle, y, size, colour).
-        (double X, double Y, double Size, string Shade)[] spots =
-        [
-            (-96, 6, 14, "Warning300"),
-            (-118, 48, 8, "Danger300"),
-            (-84, 86, 10, "Blue300"),
-            (88, 2, 12, "Brand300"),
-            (114, 42, 9, "Warning200"),
-            (80, 84, 13, "Danger200"),
-            (-40, -18, 8, "Blue200"),
-            (46, -14, 10, "Warning300"),
-        ];
-        var middle = PodiumStepWidth * 1.5 + Podium.Spacing;
-        var sparkleShape = this.FindResource("StarIcon") as Geometry;
-        PodiumSparkles.Children.Clear();
-        var sparkles = new List<Control>();
-        foreach (var spot in spots)
+        // What a number that big means.
+        FavouriteFacts.Children.Clear();
+        var facts = new List<Control>();
+        var factCounters = new List<RewindCounter>();
+        var perDay = community.PerDay(winner.Races);
+        var years = community.YearsOfRacing(winner.Races);
+        Control Fact(string icon, string shade, Control value, string text)
         {
-            var sparkle = new PathIcon
+            var row = new Grid
             {
-                Data = sparkleShape,
-                Width = spot.Size,
-                Height = spot.Size,
-                Foreground = Brush(spot.Shade),
-                RenderTransformOrigin = RelativePoint.Center,
-                [Canvas.LeftProperty] = middle + spot.X - spot.Size / 2,
-                [Canvas.TopProperty] = spot.Y,
+                ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
+                Children =
+                {
+                    new Border
+                    {
+                        Width = 42,
+                        Height = 42,
+                        CornerRadius = new CornerRadius(9999),
+                        Background = new SolidColorBrush(Color(shade), 0.16),
+                        BorderBrush = new SolidColorBrush(Color(shade), 0.45),
+                        BorderThickness = new Thickness(1),
+                        Child = new PathIcon
+                        {
+                            Data = this.FindResource(icon) as Geometry,
+                            Width = 18,
+                            Height = 18,
+                            Foreground = Brush(shade),
+                        },
+                    },
+                },
             };
-            sparkles.Add(sparkle);
-            PodiumSparkles.Children.Add(sparkle);
+            value.VerticalAlignment = VerticalAlignment.Center;
+            value.Margin = new Thickness(14, 0, 12, 0);
+            Grid.SetColumn(value, 1);
+            row.Children.Add(value);
+            var words = new TextBlock
+            {
+                Text = text,
+                FontSize = 13,
+                LineHeight = 17,
+                Foreground = Brush("Neutral300"),
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(words, 2);
+            row.Children.Add(words);
+            facts.Add(row);
+            FavouriteFacts.Children.Add(row);
+            return row;
         }
+
+        RewindCounter Number(double value, string shade, string format = "N0", string suffix = "")
+        {
+            var counter = new RewindCounter
+            {
+                Value = value,
+                Format = format,
+                Suffix = suffix,
+                FontSize = 30,
+                FontWeight = FontWeight.Black,
+                LetterSpacing = -1,
+                Foreground = Brush(shade),
+            };
+            factCounters.Add(counter);
+            return counter;
+        }
+
+        Fact("Hourglass", "Warning300", Number(perDay, "Warning200"), t("rewind.community.favourites.per_day", new { name }));
+        Fact(
+            "Play",
+            "Danger300",
+            Number(community.SecondsBetween(winner.Races), "Danger200", "0.0", " s"),
+            t("rewind.community.favourites.every", new { name })
+        );
+        Fact(
+            "Global",
+            "Blue300",
+            Number(Math.Floor(years), "Blue200", suffix: " " + t("rewind.community.favourites.years_unit")),
+            t("rewind.community.favourites.years", new { minutes = RewindCommunity.MinutesPerRace })
+        );
+
+        // A light for every year of it.
+        var yearLights = new List<Control>();
+        var yearStrip = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            Margin = new Thickness(56, -2, 0, 0),
+        };
+        for (var year = 0; year < Math.Ceiling(years); year++)
+        {
+            var whole = year + 1 <= years;
+            var light = new Border
+            {
+                Width = whole ? 19 : 19 * (years - year),
+                Height = 12,
+                CornerRadius = new CornerRadius(3),
+                Background = new LinearGradientBrush
+                {
+                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                    EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                    GradientStops = { new GradientStop(Color("Blue200"), 0), new GradientStop(Color("Blue500"), 1) },
+                },
+                RenderTransformOrigin = RelativePoint.Center,
+            };
+            yearLights.Add(light);
+            yearStrip.Children.Add(light);
+        }
+
+        facts.Add(yearStrip);
+        FavouriteFacts.Children.Add(yearStrip);
 
         _slides.Add(
             new(
@@ -749,24 +822,45 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
                 ["editor/randomize"],
                 token =>
                 {
-                    // Third steps up first, the winner last.
-                    for (var place = 2; place >= 0; place--)
+                    // The reels stop one after another, left to right.
+                    for (var i = 0; i < reels.Count; i++)
+                        Roll(reels[i].Strip, reels[i].Stop, TimeSpan.FromSeconds(1.1 + i * 0.22), TimeSpan.FromSeconds(0.3), token);
+                    var landed = TimeSpan.FromSeconds(0.3 + 1.1 + Math.Max(0, reels.Count - 1) * 0.22);
+
+                    for (var i = 0; i < facts.Count - 1; i++)
                     {
-                        if (blocks[place] is not { } block)
-                            continue;
-                        var at = 0.35 + (2 - place) * 0.3;
-                        Grow(block, TimeSpan.FromSeconds(at), token);
-                        Pop(labels[place], TimeSpan.FromSeconds(at + 0.35), token);
+                        var at = landed + TimeSpan.FromSeconds(0.25 + i * 0.55);
+                        Enter(facts[i], at, token);
+                        Count(factCounters[i], TimeSpan.FromSeconds(1.2), at, token);
                     }
 
-                    if (winnerStar is not null)
-                        Spin(winnerStar, TimeSpan.FromSeconds(1.5), token);
-                    for (var i = 0; i < sparkles.Count; i++)
-                        Spin(sparkles[i], TimeSpan.FromSeconds(1.65 + i * 0.06), token);
+                    var lightsAt = landed + TimeSpan.FromSeconds(0.25 + (facts.Count - 2) * 0.55 + 0.3);
+                    for (var i = 0; i < yearLights.Count; i++)
+                        Pop(yearLights[i], lightsAt + TimeSpan.FromSeconds(i * 0.06), token);
+
+                    var tilesAt = lightsAt + TimeSpan.FromSeconds(yearLights.Count * 0.06 + 0.2);
+                    Enter(TrackTile, tilesAt, token);
+                    Enter(ComboTile, tilesAt + TimeSpan.FromSeconds(0.15), token);
+                    Enter(FavouritesBody, tilesAt + TimeSpan.FromSeconds(0.3), token);
                 }
             )
         );
     }
+
+    /// <summary>Gold, shading down over every line of a reel.</summary>
+    private static LinearGradientBrush ReelInk() =>
+        new()
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Absolute),
+            EndPoint = new RelativePoint(0, ReelHeight, RelativeUnit.Absolute),
+            SpreadMethod = GradientSpreadMethod.Repeat,
+            GradientStops =
+            {
+                new GradientStop(Avalonia.Media.Color.Parse("#FFF3B5"), 0),
+                new GradientStop(Avalonia.Media.Color.Parse("#EEC21E"), 0.55),
+                new GradientStop(Avalonia.Media.Color.Parse("#C79A2A"), 1),
+            },
+        };
 
     /// <summary>A bar per day of the week, starting where the week starts here; returns the bars to grow.</summary>
     private List<Border> FillWeekBars(UniformGrid host, IReadOnlyList<int> perWeekday, DayOfWeek busiestDay, double tallest)
@@ -1085,40 +1179,43 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
             },
         }.RunAsync(light, token);
 
-    /// <summary>A star spins in and lands a little bigger than life.</summary>
-    private static void Spin(Control star, TimeSpan delay, CancellationToken token) =>
+    /// <summary>A slot machine reel spins and settles on its number.</summary>
+    private static void Roll(Control strip, double stop, TimeSpan duration, TimeSpan delay, CancellationToken token) =>
         _ = new Animation
         {
-            Duration = TimeSpan.FromSeconds(0.9),
+            Duration = duration,
             Delay = delay,
-            Easing = new BackEaseOut(),
+            Easing = new CubicEaseOut(),
+            FillMode = FillMode.Both,
+            Children =
+            {
+                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(TranslateTransform.YProperty, 0d) } },
+                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(TranslateTransform.YProperty, stop) } },
+            },
+        }.RunAsync(strip, token);
+
+    /// <summary>Slides in from the left.</summary>
+    private static void Enter(Control target, TimeSpan delay, CancellationToken token) =>
+        _ = new Animation
+        {
+            Duration = TimeSpan.FromSeconds(0.55),
+            Delay = delay,
+            Easing = new QuinticEaseOut(),
             FillMode = FillMode.Both,
             Children =
             {
                 new KeyFrame
                 {
                     Cue = new Cue(0),
-                    Setters =
-                    {
-                        new Setter(OpacityProperty, 0d),
-                        new Setter(RotateTransform.AngleProperty, -220d),
-                        new Setter(ScaleTransform.ScaleXProperty, 0.2d),
-                        new Setter(ScaleTransform.ScaleYProperty, 0.2d),
-                    },
+                    Setters = { new Setter(OpacityProperty, 0d), new Setter(TranslateTransform.XProperty, -34d) },
                 },
                 new KeyFrame
                 {
                     Cue = new Cue(1),
-                    Setters =
-                    {
-                        new Setter(OpacityProperty, 1d),
-                        new Setter(RotateTransform.AngleProperty, 0d),
-                        new Setter(ScaleTransform.ScaleXProperty, 1d),
-                        new Setter(ScaleTransform.ScaleYProperty, 1d),
-                    },
+                    Setters = { new Setter(OpacityProperty, 1d), new Setter(TranslateTransform.XProperty, 0d) },
                 },
             },
-        }.RunAsync(star, token);
+        }.RunAsync(target, token);
 
     private static RadialGradientBrush Light(Color color, byte alpha) =>
         new()
