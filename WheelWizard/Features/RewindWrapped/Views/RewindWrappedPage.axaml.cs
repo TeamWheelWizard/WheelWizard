@@ -508,47 +508,70 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
     {
         PeakTitle.Text = community.PeakOnlineAt.ToString("dddd d MMMM", CultureInfo.CurrentCulture);
         PeakCounter.Value = community.PeakOnline;
-        PeakBody.Text = t("rewind.community.peak.body", new { rooms = community.FullRooms, size = RewindCommunity.RoomSize });
 
-        // A little room per 12 racers, its seats lit in all sorts of colours.
+        // A little room per 12 racers. Every seat has a dim light, and a bright one that switches on.
         string[] shades = ["Danger300", "Warning300", "Blue300", "Brand300", "Danger200", "Warning200"];
-        var faded = new SolidColorBrush(Colors.White, 0.08);
+        var dim = new SolidColorBrush(Colors.White, 0.08);
         PeakRooms.Children.Clear();
-        var rooms = new List<Control>();
+        var seats = new List<Control>();
+        var fullRooms = new List<(Control Flash, int LastSeat)>();
         for (var room = 0; room * RewindCommunity.RoomSize < community.PeakOnline; room++)
         {
             var racers = Math.Min(RewindCommunity.RoomSize, community.PeakOnline - room * RewindCommunity.RoomSize);
-            var seats = new UniformGrid
+            var grid = new UniformGrid
             {
                 Columns = 4,
                 Rows = 3,
                 Margin = new Thickness(6, 5),
             };
             for (var seat = 0; seat < RewindCommunity.RoomSize; seat++)
-                seats.Children.Add(
-                    new Ellipse
-                    {
-                        Width = 6,
-                        Height = 6,
-                        Fill = seat < racers ? Brush(shades[(room * 5 + seat * 7) % shades.Length]) : faded,
-                    }
-                );
-
-            var box = new Border
             {
-                Width = 44,
-                Height = 32,
-                Margin = new Thickness(0, 0, 7, 7),
+                var spot = new Panel { Width = 6, Height = 6 };
+                spot.Children.Add(new Ellipse { Fill = dim });
+                if (seat < racers)
+                {
+                    var lit = new Ellipse
+                    {
+                        Fill = Brush(shades[(room * 5 + seat * 7) % shades.Length]),
+                        RenderTransformOrigin = RelativePoint.Center,
+                    };
+                    seats.Add(lit);
+                    spot.Children.Add(lit);
+                }
+
+                grid.Children.Add(spot);
+            }
+
+            var flash = new Border
+            {
                 CornerRadius = new CornerRadius(8),
-                Background = new SolidColorBrush(Colors.White, 0.06),
-                BorderBrush = new SolidColorBrush(Colors.White, 0.14),
-                BorderThickness = new Thickness(1),
-                RenderTransformOrigin = RelativePoint.Center,
-                Child = seats,
+                Background = new SolidColorBrush(Color("Danger200"), 0.55),
+                Opacity = 0,
+                IsHitTestVisible = false,
             };
-            rooms.Add(box);
-            PeakRooms.Children.Add(box);
+            if (racers == RewindCommunity.RoomSize)
+                fullRooms.Add((flash, seats.Count - 1));
+            PeakRooms.Children.Add(
+                new Border
+                {
+                    Width = 44,
+                    Height = 32,
+                    Margin = new Thickness(0, 0, 7, 7),
+                    CornerRadius = new CornerRadius(8),
+                    Background = new SolidColorBrush(Colors.White, 0.06),
+                    BorderBrush = new SolidColorBrush(Colors.White, 0.14),
+                    BorderThickness = new Thickness(1),
+                    Child = new Panel { Children = { grid, flash } },
+                }
+            );
         }
+
+        // How big a slice of everyone that was.
+        PeakFacts.Children.Clear();
+        var share = FactNumber(community.Players / (double)Math.Max(1, community.PeakOnline), "Danger200", "N0", size: 24);
+        share.Prefix = t("rewind.community.peak.share_prefix");
+        var shareRow = FactRow("Friends", "Danger300", share, t("rewind.community.peak.share"), narrow: true);
+        PeakFacts.Children.Add(shareRow);
 
         _slides.Add(
             new(
@@ -557,10 +580,20 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
                 ["editor/favorite"],
                 token =>
                 {
-                    Count(PeakCounter, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(0.3), token);
-                    // The rooms fill up in a wave from the top left.
-                    for (var i = 0; i < rooms.Count; i++)
-                        Pop(rooms[i], TimeSpan.FromSeconds(0.45 + (i % PeakRooms.Columns + i / PeakRooms.Columns) * 0.07), token);
+                    // The count goes up with the lights: one seat at a time, room after room.
+                    var start = TimeSpan.FromSeconds(0.4);
+                    var fill = TimeSpan.FromSeconds(2.6);
+                    TimeSpan SeatAt(int seat) => start + fill * (seat / (double)Math.Max(1, seats.Count));
+                    _ = RewindMotion.PlayAsync(PeakCounter, RewindCounter.ProgressProperty, fill, start, token, new LinearEasing());
+                    for (var i = 0; i < seats.Count; i++)
+                        Pop(seats[i], SeatAt(i), token);
+                    foreach (var (flash, lastSeat) in fullRooms)
+                        Blink(flash, SeatAt(lastSeat) + TimeSpan.FromSeconds(0.1), token);
+
+                    var full = start + fill;
+                    Enter(shareRow, full + TimeSpan.FromSeconds(0.4), token);
+                    Count(share, TimeSpan.FromSeconds(1), full + TimeSpan.FromSeconds(0.4), token);
+                    Enter(PeakAside, full + TimeSpan.FromSeconds(0.7), token);
                 }
             )
         );
@@ -570,20 +603,68 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
     {
         var culture = CultureInfo.CurrentCulture;
         NonstopCounter.Value = community.Races;
-        NonstopPace.Text = t("rewind.community.nonstop.pace", new { seconds = community.SecondsPerRace });
         NonstopBody.Text = t(
             "rewind.community.nonstop.body",
             new { weekday = culture.DateTimeFormat.GetDayName(community.BusiestWeekday) }
         );
         NonstopSince.Text = t("rewind.community.since", new { date = community.CountedSince.ToString("d MMMM", culture) });
 
-        NonstopTiles.Children.Clear();
-        RewindCounter[] counters =
+        // Speed lines behind the number.
+        SpeedLines.Children.Clear();
+        (double Y, double Length, double Thickness, double Alpha, double Seconds)[] lines =
         [
-            AddTile(NonstopTiles, t("rewind.community.nonstop.players"), community.Players),
-            AddTile(NonstopTiles, t("rewind.community.nonstop.per_day"), community.RacesPerDay),
+            (14, 140, 2, 0.22, 0.55),
+            (34, 80, 3, 0.14, 0.7),
+            (52, 190, 2, 0.18, 0.5),
+            (70, 110, 2, 0.12, 0.8),
+            (88, 160, 3, 0.2, 0.6),
+            (104, 70, 2, 0.15, 0.75),
         ];
-        var bars = FillWeekBars(NonstopWeek, community.RacesByWeekday, community.BusiestWeekday, 104);
+        var streaks = new List<(Control Line, double Seconds)>();
+        foreach (var line in lines)
+        {
+            var streak = new Border
+            {
+                Width = line.Length,
+                Height = line.Thickness,
+                CornerRadius = new CornerRadius(line.Thickness),
+                Background = new LinearGradientBrush
+                {
+                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                    EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+                    GradientStops =
+                    {
+                        new GradientStop(Colors.Transparent, 0),
+                        new GradientStop(Avalonia.Media.Color.FromArgb((byte)(line.Alpha * 255), 0xB9, 0xDD, 0xFF), 1),
+                    },
+                },
+                Opacity = 0,
+                [Canvas.TopProperty] = line.Y,
+            };
+            streaks.Add((streak, line.Seconds));
+            SpeedLines.Children.Add(streak);
+        }
+
+        // The days race each other down their lanes, as far as the races they had.
+        var lanes = FillWeekLanes(community.RacesByWeekday, community.BusiestWeekday);
+
+        NonstopFacts.Children.Clear();
+        var facts = new List<(Control Row, RewindCounter Number)>();
+        void Fact(string icon, string shade, RewindCounter number, string text)
+        {
+            var row = FactRow(icon, shade, number, text, narrow: true);
+            facts.Add((row, number));
+            NonstopFacts.Children.Add(row);
+        }
+
+        Fact("Friends", "Blue300", FactNumber(community.Players, "Blue200", size: 24), t("rewind.community.nonstop.players"));
+        Fact("Hourglass", "Brand300", FactNumber(community.RacesPerDay, "Brand200", size: 24), t("rewind.community.nonstop.per_day"));
+        Fact(
+            "Play",
+            "Blue300",
+            FactNumber(community.SecondsPerRace, "Blue100", suffix: " s", size: 24),
+            t("rewind.community.nonstop.pace")
+        );
 
         _slides.Add(
             new(
@@ -592,14 +673,174 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
                 ["editor/enter"],
                 token =>
                 {
-                    Count(NonstopCounter, TimeSpan.FromSeconds(2.4), TimeSpan.FromSeconds(0.3), token);
-                    for (var i = 0; i < counters.Length; i++)
-                        Count(counters[i], TimeSpan.FromSeconds(1.6), TimeSpan.FromSeconds(0.8 + i * 0.15), token);
-                    for (var i = 0; i < bars.Count; i++)
-                        Grow(bars[i], TimeSpan.FromSeconds(1 + i * 0.07), token);
+                    var counting = TimeSpan.FromSeconds(2.4);
+                    Count(NonstopCounter, counting, TimeSpan.FromSeconds(0.3), token);
+                    for (var i = 0; i < streaks.Count; i++)
+                        Streak(streaks[i].Line, TimeSpan.FromSeconds(streaks[i].Seconds), TimeSpan.FromSeconds(0.2 + i * 0.09), token);
+
+                    var go = TimeSpan.FromSeconds(0.9);
+                    var race = TimeSpan.FromSeconds(2.2);
+                    foreach (var lane in lanes.Lanes)
+                    {
+                        Stretch(lane.Trail, lane.Length, race, go, token);
+                        Turn(lane.Wheel, race, go, token);
+                        Count(lane.Count, race, go, token);
+                    }
+
+                    var finished = go + race;
+                    if (lanes.Flag is not null)
+                        Slam(lanes.Flag, finished, token);
+                    for (var i = 0; i < facts.Count; i++)
+                    {
+                        Enter(facts[i].Row, finished + TimeSpan.FromSeconds(0.3 + i * 0.3), token);
+                        Count(facts[i].Number, TimeSpan.FromSeconds(1), finished + TimeSpan.FromSeconds(0.3 + i * 0.3), token);
+                    }
+
+                    Enter(NonstopBody, finished + TimeSpan.FromSeconds(1.3), token);
+                    Enter(NonstopSince, finished + TimeSpan.FromSeconds(1.5), token);
                 }
             )
         );
+    }
+
+    private sealed record WeekLane(Border Trail, double Length, Control Wheel, RewindCounter Count);
+
+    /// <summary>
+    /// A lane per day of the week (starting where the week starts here): a wheel that drives as far as the races of
+    /// that day, its trail behind it with the count in it, and a chequered finish line the busiest day reaches.
+    /// </summary>
+    private (List<WeekLane> Lanes, Control? Flag) FillWeekLanes(IReadOnlyList<int> perWeekday, DayOfWeek busiestDay)
+    {
+        const double labelWidth = 34;
+        const double wheelSize = 22;
+        const double longest = 360;
+        var culture = CultureInfo.CurrentCulture;
+        var most = Math.Max(1, perWeekday.Max());
+        WeekLanes.Children.Clear();
+        FinishLine.Children.Clear();
+        var lanes = new List<WeekLane>();
+        var wheelShape = this.FindResource("WheelIcon") as Geometry;
+        for (var i = 0; i < 7; i++)
+        {
+            var day = (DayOfWeek)(((int)culture.DateTimeFormat.FirstDayOfWeek + i) % 7);
+            var busiest = day == busiestDay;
+            var length = longest * perWeekday[(int)day] / most;
+            var count = new RewindCounter
+            {
+                Value = perWeekday[(int)day],
+                FontSize = 11,
+                FontWeight = FontWeight.Black,
+                Foreground = busiest ? Brush("Blue950") : Brush("Neutral200"),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0),
+            };
+            var trail = new Border
+            {
+                Width = length,
+                Height = 18,
+                CornerRadius = new CornerRadius(9, 0, 0, 9),
+                ClipToBounds = true,
+                Background = new LinearGradientBrush
+                {
+                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                    EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+                    GradientStops = busiest
+                        ?
+                        [
+                            new GradientStop(Avalonia.Media.Color.FromArgb(0, 0x3E, 0x9B, 0xFF), 0),
+                            new GradientStop(Color("Blue300"), 0.45),
+                            new GradientStop(Color("Blue200"), 1),
+                        ]
+                        :
+                        [
+                            new GradientStop(Avalonia.Media.Color.FromArgb(0, 255, 255, 255), 0),
+                            new GradientStop(Avalonia.Media.Color.FromArgb(0x30, 255, 255, 255), 0.5),
+                            new GradientStop(Avalonia.Media.Color.FromArgb(0x44, 255, 255, 255), 1),
+                        ],
+                },
+                Child = count,
+            };
+            var wheel = new PathIcon
+            {
+                Data = wheelShape,
+                Width = wheelSize,
+                Height = wheelSize,
+                Foreground = busiest ? Brush("Blue100") : Brush("Neutral400"),
+                RenderTransformOrigin = RelativePoint.Center,
+                Margin = new Thickness(-4, 0, 0, 0),
+            };
+            lanes.Add(new WeekLane(trail, length, wheel, count));
+            WeekLanes.Children.Add(
+                new DockPanel
+                {
+                    Height = wheelSize,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            [DockPanel.DockProperty] = Dock.Left,
+                            Width = labelWidth,
+                            Text = culture.DateTimeFormat.GetAbbreviatedDayName(day),
+                            FontSize = 12,
+                            FontWeight = busiest ? FontWeight.Black : FontWeight.Normal,
+                            Foreground = busiest ? Brush("Blue200") : Brush("Neutral500"),
+                            VerticalAlignment = VerticalAlignment.Center,
+                        },
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Children = { trail, wheel },
+                        },
+                    },
+                }
+            );
+        }
+
+        // The chequered finish line, right where the busiest day's wheel stops.
+        var finishX = labelWidth + longest + wheelSize - 2;
+        var height = 7 * wheelSize + 6 * WeekLanes.Spacing;
+        const double cell = 5;
+        var finish = new UniformGrid
+        {
+            Columns = 2,
+            Width = cell * 2,
+            [Canvas.LeftProperty] = finishX,
+            [Canvas.TopProperty] = -4d,
+        };
+        for (var row = 0; row < (int)((height + 8) / cell); row++)
+        for (var column = 0; column < 2; column++)
+            finish.Children.Add(
+                new Border
+                {
+                    Width = cell,
+                    Height = cell,
+                    Background = (row + column) % 2 == 0 ? Brushes.White : new SolidColorBrush(Colors.White, 0.12),
+                }
+            );
+        FinishLine.Children.Add(finish);
+
+        // A flag for the winner.
+        var winnerRow = Enumerable.Range(0, 7).First(i => (DayOfWeek)(((int)culture.DateTimeFormat.FirstDayOfWeek + i) % 7) == busiestDay);
+        var flag = new Border
+        {
+            CornerRadius = new CornerRadius(6),
+            Background = Brush("Blue300"),
+            Padding = new Thickness(7, 2),
+            RenderTransformOrigin = RelativePoint.Center,
+            [Canvas.LeftProperty] = finishX + cell * 2 + 6,
+            [Canvas.TopProperty] = winnerRow * (wheelSize + WeekLanes.Spacing) + 1,
+            Child = new TextBlock
+            {
+                Text = t("rewind.community.nonstop.winner"),
+                FontSize = 11,
+                FontWeight = FontWeight.Black,
+                Foreground = Brush("Blue950"),
+            },
+        };
+        FinishLine.Children.Add(flag);
+        return (lanes, flag);
     }
 
     private void AddFavourites(RewindCommunity community)
@@ -709,78 +950,25 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
         var factCounters = new List<RewindCounter>();
         var perDay = community.PerDay(winner.Races);
         var years = community.YearsOfRacing(winner.Races);
-        Control Fact(string icon, string shade, Control value, string text)
+        void Fact(string icon, string shade, RewindCounter value, string text)
         {
-            var row = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
-                Children =
-                {
-                    new Border
-                    {
-                        Width = 42,
-                        Height = 42,
-                        CornerRadius = new CornerRadius(9999),
-                        Background = new SolidColorBrush(Color(shade), 0.16),
-                        BorderBrush = new SolidColorBrush(Color(shade), 0.45),
-                        BorderThickness = new Thickness(1),
-                        Child = new PathIcon
-                        {
-                            Data = this.FindResource(icon) as Geometry,
-                            Width = 18,
-                            Height = 18,
-                            Foreground = Brush(shade),
-                        },
-                    },
-                },
-            };
-            value.VerticalAlignment = VerticalAlignment.Center;
-            value.Margin = new Thickness(14, 0, 12, 0);
-            Grid.SetColumn(value, 1);
-            row.Children.Add(value);
-            var words = new TextBlock
-            {
-                Text = text,
-                FontSize = 13,
-                LineHeight = 17,
-                Foreground = Brush("Neutral300"),
-                TextWrapping = TextWrapping.Wrap,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(words, 2);
-            row.Children.Add(words);
+            factCounters.Add(value);
+            var row = FactRow(icon, shade, value, text);
             facts.Add(row);
             FavouriteFacts.Children.Add(row);
-            return row;
         }
 
-        RewindCounter Number(double value, string shade, string format = "N0", string suffix = "")
-        {
-            var counter = new RewindCounter
-            {
-                Value = value,
-                Format = format,
-                Suffix = suffix,
-                FontSize = 30,
-                FontWeight = FontWeight.Black,
-                LetterSpacing = -1,
-                Foreground = Brush(shade),
-            };
-            factCounters.Add(counter);
-            return counter;
-        }
-
-        Fact("Hourglass", "Warning300", Number(perDay, "Warning200"), t("rewind.community.favourites.per_day", new { name }));
+        Fact("Hourglass", "Warning300", FactNumber(perDay, "Warning200"), t("rewind.community.favourites.per_day", new { name }));
         Fact(
             "Play",
             "Danger300",
-            Number(community.SecondsBetween(winner.Races), "Danger200", "0.0", " s"),
+            FactNumber(community.SecondsBetween(winner.Races), "Danger200", "0.0", " s"),
             t("rewind.community.favourites.every", new { name })
         );
         Fact(
             "Global",
             "Blue300",
-            Number(Math.Floor(years), "Blue200", suffix: " " + t("rewind.community.favourites.years_unit")),
+            FactNumber(Math.Floor(years), "Blue200", suffix: " " + t("rewind.community.favourites.years_unit")),
             t("rewind.community.favourites.years", new { minutes = RewindCommunity.MinutesPerRace })
         );
 
@@ -845,6 +1033,81 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
                 }
             )
         );
+    }
+
+    /// <summary>A big number to put in a fact row.</summary>
+    private RewindCounter FactNumber(double value, string shade, string format = "N0", string suffix = "", double size = 30) =>
+        new()
+        {
+            Value = value,
+            Format = format,
+            Suffix = suffix,
+            FontSize = size,
+            FontWeight = FontWeight.Black,
+            LetterSpacing = -1,
+            Foreground = Brush(shade),
+        };
+
+    /// <summary>
+    /// "That's ..." in one row: an icon in a circle, a big number and what it means. Narrow rows put the words under the
+    /// number, for the corner beside the Mii.
+    /// </summary>
+    private Grid FactRow(string icon, string shade, Control value, string text, bool narrow = false)
+    {
+        var size = narrow ? 36 : 42;
+        var row = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions(narrow ? "Auto,*" : "Auto,Auto,*"),
+            Children =
+            {
+                new Border
+                {
+                    Width = size,
+                    Height = size,
+                    CornerRadius = new CornerRadius(9999),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Background = new SolidColorBrush(Color(shade), 0.16),
+                    BorderBrush = new SolidColorBrush(Color(shade), 0.45),
+                    BorderThickness = new Thickness(1),
+                    Child = new PathIcon
+                    {
+                        Data = this.FindResource(icon) as Geometry,
+                        Width = size * 0.43,
+                        Height = size * 0.43,
+                        Foreground = Brush(shade),
+                    },
+                },
+            },
+        };
+        var words = new TextBlock
+        {
+            Text = text,
+            FontSize = narrow ? 12 : 13,
+            LineHeight = narrow ? 16 : 17,
+            Foreground = Brush("Neutral300"),
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        value.VerticalAlignment = VerticalAlignment.Center;
+        if (narrow)
+        {
+            var stack = new StackPanel
+            {
+                Margin = new Thickness(12, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { value, words },
+            };
+            Grid.SetColumn(stack, 1);
+            row.Children.Add(stack);
+            return row;
+        }
+
+        value.Margin = new Thickness(14, 0, 12, 0);
+        Grid.SetColumn(value, 1);
+        Grid.SetColumn(words, 2);
+        row.Children.Add(value);
+        row.Children.Add(words);
+        return row;
     }
 
     /// <summary>Gold, shading down over every line of a reel.</summary>
@@ -1178,6 +1441,105 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
                 },
             },
         }.RunAsync(light, token);
+
+    /// <summary>A quick flash that fades away.</summary>
+    private static void Blink(Control flash, TimeSpan delay, CancellationToken token) =>
+        _ = new Animation
+        {
+            Duration = TimeSpan.FromSeconds(0.6),
+            Delay = delay,
+            Easing = new CubicEaseOut(),
+            Children =
+            {
+                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 1d) } },
+                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 0d) } },
+            },
+        }.RunAsync(flash, token);
+
+    /// <summary>Something slams down into place.</summary>
+    private static void Slam(Control target, TimeSpan delay, CancellationToken token) =>
+        _ = new Animation
+        {
+            Duration = TimeSpan.FromSeconds(0.45),
+            Delay = delay,
+            Easing = new BackEaseOut(),
+            FillMode = FillMode.Both,
+            Children =
+            {
+                new KeyFrame
+                {
+                    Cue = new Cue(0),
+                    Setters =
+                    {
+                        new Setter(OpacityProperty, 0d),
+                        new Setter(ScaleTransform.ScaleXProperty, 2.4d),
+                        new Setter(ScaleTransform.ScaleYProperty, 2.4d),
+                    },
+                },
+                new KeyFrame { Cue = new Cue(0.35), Setters = { new Setter(OpacityProperty, 1d) } },
+                new KeyFrame
+                {
+                    Cue = new Cue(1),
+                    Setters =
+                    {
+                        new Setter(OpacityProperty, 1d),
+                        new Setter(ScaleTransform.ScaleXProperty, 1d),
+                        new Setter(ScaleTransform.ScaleYProperty, 1d),
+                    },
+                },
+            },
+        }.RunAsync(target, token);
+
+    /// <summary>A speed line streaks across a few times.</summary>
+    private static void Streak(Control line, TimeSpan duration, TimeSpan delay, CancellationToken token) =>
+        _ = new Animation
+        {
+            Duration = duration,
+            Delay = delay,
+            IterationCount = new IterationCount(4),
+            Children =
+            {
+                new KeyFrame
+                {
+                    Cue = new Cue(0),
+                    Setters = { new Setter(OpacityProperty, 1d), new Setter(TranslateTransform.XProperty, -line.Width) },
+                },
+                new KeyFrame
+                {
+                    Cue = new Cue(1),
+                    Setters = { new Setter(OpacityProperty, 1d), new Setter(TranslateTransform.XProperty, 620d) },
+                },
+            },
+        }.RunAsync(line, token);
+
+    /// <summary>A trail stretches out behind its wheel.</summary>
+    private static void Stretch(Control trail, double length, TimeSpan duration, TimeSpan delay, CancellationToken token) =>
+        _ = new Animation
+        {
+            Duration = duration,
+            Delay = delay,
+            Easing = new SineEaseInOut(),
+            FillMode = FillMode.Both,
+            Children =
+            {
+                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(WidthProperty, 0d) } },
+                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(WidthProperty, length) } },
+            },
+        }.RunAsync(trail, token);
+
+    /// <summary>A wheel rolls for a while.</summary>
+    private static void Turn(Control wheel, TimeSpan duration, TimeSpan delay, CancellationToken token) =>
+        _ = new Animation
+        {
+            Duration = duration,
+            Delay = delay,
+            Easing = new SineEaseInOut(),
+            Children =
+            {
+                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(RotateTransform.AngleProperty, 0d) } },
+                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(RotateTransform.AngleProperty, 1440d) } },
+            },
+        }.RunAsync(wheel, token);
 
     /// <summary>A slot machine reel spins and settles on its number.</summary>
     private static void Roll(Control strip, double stop, TimeSpan duration, TimeSpan delay, CancellationToken token) =>

@@ -571,57 +571,69 @@
             <Grid x:Name="PeakSlide" Classes="Slide Pink" RowDefinitions="Auto,Auto,Auto,Auto,*">
                 <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.community.peak.kicker}" />
                 <TextBlock Grid.Row="1" x:Name="PeakTitle" Classes="Headline R1" />
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="-7,-16,0,-6">
-                    <rewind:RewindCounter x:Name="PeakCounter" Classes="Hero" FontSize="150" LetterSpacing="-6">
-                        <rewind:RewindCounter.Foreground>
-                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                                <GradientStop Color="{StaticResource Danger100}" Offset="0" />
-                                <GradientStop Color="{StaticResource Danger300}" Offset="0.45" />
-                                <GradientStop Color="{StaticResource Warning400}" Offset="1" />
-                            </LinearGradientBrush>
-                        </rewind:RewindCounter.Foreground>
-                    </rewind:RewindCounter>
-                    <TextBlock Classes="Unit R2" Text="{loc:T rewind.community.peak.unit}" Margin="14,0,0,38"
-                               MaxWidth="150" TextWrapping="Wrap" LineHeight="26" />
-                </StackPanel>
+                <!-- The number counts the seats as they light up, under a light -->
+                <Panel Grid.Row="2" HorizontalAlignment="Left" Margin="-7,-16,0,-6">
+                    <Ellipse Classes="BigGlow" Width="440" Height="230" Margin="-60,-30,0,-30"
+                             RenderTransformOrigin="50%,50%" IsHitTestVisible="False">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#55FF6581" Offset="0" />
+                                <GradientStop Color="#18FF6581" Offset="0.5" />
+                                <GradientStop Color="#00FF6581" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <StackPanel Orientation="Horizontal">
+                        <rewind:RewindCounter x:Name="PeakCounter" FontSize="150" FontWeight="Black" LetterSpacing="-6">
+                            <rewind:RewindCounter.Foreground>
+                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                    <GradientStop Color="{StaticResource Danger100}" Offset="0" />
+                                    <GradientStop Color="{StaticResource Danger300}" Offset="0.45" />
+                                    <GradientStop Color="{StaticResource Warning400}" Offset="1" />
+                                </LinearGradientBrush>
+                            </rewind:RewindCounter.Foreground>
+                        </rewind:RewindCounter>
+                        <TextBlock Classes="Unit R2" Text="{loc:T rewind.community.peak.unit}" Margin="14,0,0,38"
+                                   MaxWidth="150" TextWrapping="Wrap" LineHeight="26" />
+                    </StackPanel>
+                </Panel>
                 <!-- Every racer online at that moment, a room of 12 at a time -->
                 <UniformGrid Grid.Row="3" x:Name="PeakRooms" Columns="10" HorizontalAlignment="Left" />
                 <StackPanel Grid.Row="4" VerticalAlignment="Bottom" Spacing="10" MaxWidth="290" HorizontalAlignment="Left">
-                    <TextBlock x:Name="PeakBody" Classes="Body R3" />
-                    <TextBlock Classes="Aside R4" Text="{loc:T rewind.community.peak.aside}" />
+                    <StackPanel x:Name="PeakFacts" Spacing="10" />
+                    <TextBlock x:Name="PeakAside" Classes="Aside" Text="{loc:T rewind.community.peak.aside}" />
                 </StackPanel>
             </Grid>
 
             <!-- How much everyone raced together -->
-            <Grid x:Name="NonstopSlide" Classes="Slide Blue" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+            <Grid x:Name="NonstopSlide" Classes="Slide Blue" RowDefinitions="Auto,Auto,Auto,Auto,*">
                 <TextBlock Grid.Row="0" Classes="Kicker R0" Text="{loc:T rewind.community.nonstop.kicker}" />
                 <TextBlock Grid.Row="1" Classes="Headline R1" Text="{loc:T rewind.community.nonstop.title}" />
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="-5,-8,0,0">
-                    <rewind:RewindCounter x:Name="NonstopCounter" Classes="Hero" FontSize="92" LetterSpacing="-4">
-                        <rewind:RewindCounter.Foreground>
-                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                                <GradientStop Color="{StaticResource Blue100}" Offset="0" />
-                                <GradientStop Color="{StaticResource Blue300}" Offset="0.5" />
-                                <GradientStop Color="{StaticResource Brand300}" Offset="1" />
-                            </LinearGradientBrush>
-                        </rewind:RewindCounter.Foreground>
-                    </rewind:RewindCounter>
-                    <TextBlock Classes="Unit R2" Text="{loc:T rewind.races.unit}" Margin="10,0,0,18" />
-                </StackPanel>
-                <UniformGrid Grid.Row="3" x:Name="NonstopTiles" Columns="2" Classes="R2" Margin="0,14,-10,0" />
-                <!-- Races per day of the week -->
-                <UniformGrid Grid.Row="4" x:Name="NonstopWeek" Classes="R1" Rows="1" Height="150" Margin="0,16,0,0" />
-                <StackPanel Grid.Row="5" VerticalAlignment="Bottom" Spacing="12" MaxWidth="290" HorizontalAlignment="Left">
-                    <Border Classes="Chip R3" Background="#1F3E9BFF" BorderBrush="#553E9BFF">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <PathIcon Classes="Flip" Data="{StaticResource Hourglass}" Width="13" Height="13"
-                                      RenderTransformOrigin="50%,50%" Foreground="{StaticResource Blue300}" />
-                            <TextBlock x:Name="NonstopPace" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{StaticResource Blue100}" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock x:Name="NonstopBody" Classes="Body R3" />
-                    <TextBlock x:Name="NonstopSince" Classes="Aside R4" FontSize="12" Foreground="{StaticResource Neutral500}" />
+                <!-- The number, with speed lines streaking past behind it -->
+                <Panel Grid.Row="2" Margin="-5,-8,0,0">
+                    <Canvas x:Name="SpeedLines" ClipToBounds="True" Margin="-30,0,-30,0" IsHitTestVisible="False" />
+                    <StackPanel Orientation="Horizontal">
+                        <rewind:RewindCounter x:Name="NonstopCounter" FontSize="92" FontWeight="Black" LetterSpacing="-4">
+                            <rewind:RewindCounter.Foreground>
+                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                    <GradientStop Color="{StaticResource Blue100}" Offset="0" />
+                                    <GradientStop Color="{StaticResource Blue300}" Offset="0.5" />
+                                    <GradientStop Color="{StaticResource Brand300}" Offset="1" />
+                                </LinearGradientBrush>
+                            </rewind:RewindCounter.Foreground>
+                        </rewind:RewindCounter>
+                        <TextBlock Classes="Unit R2" Text="{loc:T rewind.races.unit}" Margin="10,0,0,18" />
+                    </StackPanel>
+                </Panel>
+                <!-- The days of the week race each other -->
+                <Panel Grid.Row="3" Margin="0,22,0,0">
+                    <StackPanel x:Name="WeekLanes" Spacing="6" />
+                    <Canvas x:Name="FinishLine" IsHitTestVisible="False" />
+                </Panel>
+                <StackPanel Grid.Row="4" VerticalAlignment="Bottom" Spacing="10" MaxWidth="290" HorizontalAlignment="Left">
+                    <StackPanel x:Name="NonstopFacts" Spacing="10" />
+                    <TextBlock x:Name="NonstopBody" Classes="Aside" />
+                    <TextBlock x:Name="NonstopSince" Classes="Aside" FontSize="12" Foreground="{StaticResource Neutral500}" />
                 </StackPanel>
             </Grid>
 

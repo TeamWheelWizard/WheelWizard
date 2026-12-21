@@ -961,14 +961,16 @@ en:
       nonstop:
         body: "%{weekday}s were the busiest. Nobody wanted the weekend to end."
         kicker: Everyone together
-        pace: "A new race every %{seconds} seconds"
-        per_day: Races a day
-        players: Different racers
+        pace: "between one race starting and the next, all year long"
+        per_day: "races a day, every single day"
+        players: different racers took part
         title: All of RWFC raced
+        winner: Winner
       peak:
         aside: The most racers RWFC had online at once this year.
-        body: "That's %{rooms} full rooms of %{size}, all racing at the same time."
         kicker: RWFC's biggest night
+        share: "of everyone who raced on RWFC this year was online at that very moment"
+        share_prefix: "1 in "
         unit: racers online at once
       since: "Counted by RWFC since %{date}."
     empty:
