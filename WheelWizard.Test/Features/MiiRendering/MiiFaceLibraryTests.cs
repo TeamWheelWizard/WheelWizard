@@ -209,6 +209,54 @@ public class MiiFaceLibraryTests
         Assert.Equal("Studio data is empty.", renderer.RenderToBuffer(new Mii(), "", new MiiImageSpecifications()).Error!.Message);
     }
 
+    [Fact]
+    public void Renderer_KeepsAPartJustInFrontOfAnotherWhole()
+    {
+        // Hair a hair's breadth in front of a finely divided forehead: none of the forehead may show through.
+        static (short, short, short) At(float x, float y, float forward) =>
+            ((short)(x * 256f), (short)(y * 256f), (short)((0.3f * x + 0.2f * y + forward) * 256f));
+        const int columns = 6;
+        const int rows = 7;
+        var points = new List<(short, short, short)>();
+        var corners = new List<byte>();
+        for (var y = 0; y <= rows; y++)
+        for (var x = 0; x <= columns; x++)
+            points.Add(At(-20f + x * 40f / columns, y * 40f / rows, 0f));
+        for (var y = 0; y < rows; y++)
+        for (var x = 0; x < columns; x++)
+        {
+            var corner = (byte)(y * (columns + 1) + x);
+            var above = (byte)(corner + columns + 1);
+            corners.AddRange([corner, above, (byte)(corner + 1), (byte)(corner + 1), above, (byte)(above + 1)]);
+        }
+
+        var forehead = Shape("frhd", [.. points], 0x90, [.. corners]);
+        var hair = Shape("hair", [At(-25f, -5f, 0.1f), At(-25f, 45f, 0.1f), At(25f, 45f, 0.1f), At(25f, -5f, 0.1f)], 0x80, [0, 1, 2, 3]);
+        var mii = MiiSerializer.Deserialize(Convert.FromBase64String(WiiMii)).Value;
+        var studio = MiiStudioDataSerializer.Serialize(mii).Value;
+
+        byte[] Render(Dictionary<RflArchive, byte[][]> files)
+        {
+            var library = Substitute.For<IMiiFaceLibrary>();
+            var clear = TextureFile(format: 5, width: 4, height: 4, image: new byte[32]);
+            foreach (var texture in new[] { RflArchive.FaceTex, RflArchive.Eye, RflArchive.Eyebrow, RflArchive.Mouth })
+                files[texture] = [.. Enumerable.Repeat(clear, 64)];
+            library.Load().Returns(RflResource.Parse(Library(files)));
+            var specifications = new MiiImageSpecifications { Type = MiiImageSpecifications.BodyType.all_body };
+            var image = new NativeMiiRenderer(library).RenderToBuffer(mii, studio, specifications);
+            Assert.True(image.IsSuccess, image.IsFailure ? image.Error.Message : null);
+            return image.Value.BgraPixels;
+        }
+
+        byte[][] everyHairstyle = [.. Enumerable.Repeat(hair, 128)];
+        var bare = Render([]);
+        var hairOnly = Render(new() { [RflArchive.Hair] = everyHairstyle });
+        var both = Render(new() { [RflArchive.Hair] = everyHairstyle, [RflArchive.Forehead] = [.. Enumerable.Repeat(forehead, 128)] });
+
+        Assert.NotEqual(bare, hairOnly);
+        Assert.Equal(hairOnly, both);
+    }
+
     #region Synthetic face library
 
     private static (MiiFaceLibrary Library, IDiscImageService DiscImages, MockFileSystem Fs) Fixture(

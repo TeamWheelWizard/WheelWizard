@@ -862,9 +862,12 @@ public sealed partial class NativeMiiRenderer(IMiiFaceLibrary faceLibrary) : IMi
         var e1Row = e1x * sampleX + e1y * sampleY + e1c;
         var e2Row = e2x * sampleX + e2y * sampleY + e2c;
 
-        // Depth after the perspective divide is linear on screen: a plane over the triangle.
-        var depthX = (e0x * a.Depth + e1x * b.Depth + e2x * c.Depth) * invArea;
-        var depthY = (e0y * a.Depth + e1y * b.Depth + e2y * c.Depth) * invArea;
+        // Depth after the perspective divide is linear on screen: a plane over the triangle. Measured from one corner, as
+        // rounding in the edge values would otherwise move it further than the face parts are apart.
+        var depthAb = b.Depth - a.Depth;
+        var depthAc = c.Depth - a.Depth;
+        var depthX = (e1x * depthAb + e2x * depthAc) * invArea;
+        var depthY = (e1y * depthAb + e2y * depthAc) * invArea;
 
         // How far each sample's edge values and depth are from the pixel centre's.
         Span<float> d0 = stackalloc float[SamplesPerPixel];
@@ -912,7 +915,7 @@ public sealed partial class NativeMiiRenderer(IMiiFaceLibrary faceLibrary) : IMi
                 var wholePixel = s0 >= reach0 && s1 >= reach1 && s2 >= reach2;
 
                 var firstSample = pixelIndex * SamplesPerPixel;
-                var centerDepth = (e0 * a.Depth + e1 * b.Depth + e2 * c.Depth) * invArea;
+                var centerDepth = a.Depth + (e1 * depthAb + e2 * depthAc) * invArea;
                 var covered = 0;
                 for (var s = 0; s < SamplesPerPixel; s++)
                 {
