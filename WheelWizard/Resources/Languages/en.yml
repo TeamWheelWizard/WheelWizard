@@ -896,6 +896,191 @@ en:
     install_id: "Install ID: %{id}"
     policy: Privacy policy
     title: Before you send a report
+  rewind:
+    action:
+      close: Close
+      open: Open your Rewind
+      save_card: Save card
+      watch_again: Watch again
+    best_day:
+      best_race: "Your best single race: +%{vr} VR on %{date}."
+      body: "%{races} races and %{vr} VR won in a single day."
+      kicker: Your best day
+      title: "%{date}"
+    card:
+      best_day: Best day
+      footer: Wheel Wizard · Retro Rewind
+      main: Main
+      online_races: Online races
+      peak_vr: Peak VR
+      races: Races
+      rhythm: Racing style
+      ride: Ride
+      vr_won: VR won
+      wins: Wins
+    character:
+      baby_daisy: "Baby Daisy"
+      baby_luigi: "Baby Luigi"
+      baby_mario: "Baby Mario"
+      baby_peach: "Baby Peach"
+      birdo: "Birdo"
+      bowser: "Bowser"
+      bowser_jr: "Bowser Jr."
+      daisy: "Daisy"
+      diddy_kong: "Diddy Kong"
+      donkey_kong: "Donkey Kong"
+      dry_bones: "Dry Bones"
+      dry_bowser: "Dry Bowser"
+      funky_kong: "Funky Kong"
+      king_boo: "King Boo"
+      koopa_troopa: "Koopa Troopa"
+      luigi: "Luigi"
+      mario: "Mario"
+      peach: "Peach"
+      rosalina: "Rosalina"
+      toad: "Toad"
+      toadette: "Toadette"
+      waluigi: "Waluigi"
+      wario: "Wario"
+      yoshi: "Yoshi"
+    community:
+      favourites:
+        body: "%{name} came second with %{races}. Not even close."
+        combo: Most picked combo
+        combo_name: "%{character} + %{vehicle}"
+        every: "between one %{name} crossing a starting line and the next, all year long"
+        kicker: Everyone's favourite
+        per_day: "%{name}s on the track, every single day"
+        picks: "%{picks} picks"
+        races: "%{races} races"
+        title: "%{name} was picked"
+        track: Most played track
+        unit: times
+        years: "of nonstop racing, even if every race took just %{minutes} minutes"
+        years_unit: years
+      nonstop:
+        body: "%{weekday}s were the busiest. Nobody wanted the weekend to end."
+        kicker: Everyone together
+        pace: "between one race starting and the next, all year long"
+        per_day: "races a day, every single day"
+        players: different racers took part
+        title: All of RWFC raced
+        winner: Winner
+      peak:
+        aside: The most racers RWFC had online at once this year.
+        kicker: RWFC's biggest night
+        share: "of everyone who raced on RWFC this year was online at that very moment"
+        share_prefix: "1 in "
+        unit: racers online at once
+      since: "Counted by RWFC since %{date}."
+    empty:
+      body: Race online a few times and your Rewind fills itself up.
+      title: Nothing to rewind yet
+    finale:
+      kicker: That's a wrap
+      title: See you on the track in %{year}!
+    hint:
+      keys: "Space or → for next · ← to go back"
+      next: Click to continue
+    home_banner: Your Rewind %{year} is here
+    intro:
+      body: "Your %{year} Rewind (haha get it, rewind, retro rewind... ok)"
+      kicker: Rewind %{year}
+      offline: RWFC couldn't be reached, so this Rewind only has what's in your save.
+      title: Hey %{name}, ready to look back?
+    journey:
+      body_down: "%{vr} VR down overall. A rough one, but next year is yours."
+      body_up: "%{vr} VR up overall, with %{gained} VR won along the way."
+      kicker: Your VR journey
+      peak: Peak %{vr} VR on %{date}
+      title: From %{start} to %{end}
+    lifetime:
+      around_earth: That's %{times}× around the Earth.
+      distance: Kilometres driven
+      first_place: Of the time in 1st
+      hits_dealt: Item hits landed
+      hits_taken: Item hits taken
+      kicker: Since your license was made
+      title: "%{races} races, %{wins} wins"
+      tricks: Tricks pulled off
+    loading: Rewinding your year…
+    main:
+      character: "%{name} drove %{share}% of your races."
+      kicker: Your main
+      vehicle: The %{name} carried you through %{share}% of them.
+    marathon:
+      body: On %{date}, never more than 20 minutes off the track.
+      kicker: Your longest session
+      streak:
+        one: "Longest winning streak: 1 race that won VR."
+        other: "Longest winning streak: %{count} races in a row that won VR."
+      title: races in one go
+    races:
+      body: Spread over %{days} days since %{from}. %{weekday}s were your busiest.
+      kicker: Online races this year
+      title: You lined up for
+      unit: races
+      wins: "%{wins} of them won you VR."
+    rank:
+      body: on the RWFC leaderboard, with %{vr} VR right now.
+      kicker: Where you stand
+      title: "#%{rank}"
+    rhythm:
+      day_racer:
+        body: Most of your races happened between noon and 6 PM.
+        title: Daytime driver
+      early_bird:
+        body: Mornings are race time for you. Coffee in one hand, Wii Wheel in the other.
+        title: Early bird
+      kicker: When you race
+      night_owl:
+        body: Most of your races started after 10 PM. Who needs sleep anyway?
+        title: Night owl
+      peak_hour: Your favourite hour to race was %{hour}.
+      prime_time:
+        body: Evenings are when you hit the track the most.
+        title: Prime-time racer
+    save:
+      failed: The card couldn't be saved.
+      saved: Rewind card saved
+      title: Save your Rewind card
+    vehicle:
+      bit_bike: "Bit Bike"
+      blue_falcon: "Blue Falcon"
+      booster_seat: "Booster Seat"
+      bullet_bike: "Bullet Bike"
+      cheep_charger: "Cheep Charger"
+      classic_dragster: "Classic Dragster"
+      daytripper: "Daytripper"
+      dolphin_dasher: "Dolphin Dasher"
+      flame_flyer: "Flame Flyer"
+      flame_runner: "Flame Runner"
+      honeycoupe: "Honeycoupe"
+      jet_bubble: "Jet Bubble"
+      jetsetter: "Jetsetter"
+      mach_bike: "Mach Bike"
+      magikruiser: "Magikruiser"
+      mini_beast: "Mini Beast"
+      offroader: "Offroader"
+      phantom: "Phantom"
+      piranha_prowler: "Piranha Prowler"
+      quacker: "Quacker"
+      shooting_star: "Shooting Star"
+      sneakster: "Sneakster"
+      spear: "Spear"
+      sprinter: "Sprinter"
+      standard_bike_l: "Standard Bike L"
+      standard_bike_m: "Standard Bike M"
+      standard_bike_s: "Standard Bike S"
+      standard_kart_l: "Standard Kart L"
+      standard_kart_m: "Standard Kart M"
+      standard_kart_s: "Standard Kart S"
+      sugarscoot: "Sugarscoot"
+      super_blooper: "Super Blooper"
+      tiny_titan: "Tiny Titan"
+      wario_bike: "Wario Bike"
+      wild_wing: "Wild Wing"
+      zip_zip: "Zip Zip"
   section:
     general: General
     graphics: Graphics

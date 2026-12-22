@@ -46,4 +46,7 @@ public static class MiiPerformances
     public static readonly MiiPerformance LoadingTightrope = new("loading/tightrope");
     public static readonly MiiPerformance LoadingPeek = new("loading/peek");
     public static readonly MiiPerformance LoadingRide = new("loading/ride");
+
+    /// <summary>The Mii presenting a Rewind: standing around between the reactions each slide plays.</summary>
+    public static readonly MiiPerformance RewindStage = new("editor/idle");
 }

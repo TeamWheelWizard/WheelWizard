@@ -6,9 +6,14 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Testably.Abstractions;
 using WheelWizard.Models.Enums;
+using WheelWizard.RewindWrapped;
+using WheelWizard.RewindWrapped.Views;
+using WheelWizard.Settings;
 using WheelWizard.Views.Components;
 using WheelWizard.Views.Shell.Controls;
+using WheelWizard.Views.Shell.Navigation;
 using WheelWizard.Views.Shell.ViewModels;
+using WheelWizard.WiiManagement.GameLicense;
 
 namespace WheelWizard.Views.Shell.Views;
 
@@ -18,17 +23,39 @@ public partial class HomePage : UserControl
 
     private IRandomSystem RandomSystem { get; }
 
+    private IRewindRecapService Rewind { get; }
+
+    private IGameLicenseSingletonService Licenses { get; }
+
+    private ISettingsManager Settings { get; }
+
+    private INavigationService Navigation { get; }
+
     private readonly WheelTrail[] _trails;
     private WheelTrailState _currentTrailState = WheelTrailState.Static_None;
     private bool _isAttached;
     private readonly TaskCompletionSource _initialContent = new();
     public Task InitialContentReady => _initialContent.Task;
 
-    public HomePage(HomeViewModel model, IRandomSystem randomSystem)
+    public HomePage(
+        HomeViewModel model,
+        IRandomSystem randomSystem,
+        IRewindRecapService rewind,
+        IGameLicenseSingletonService licenses,
+        ISettingsManager settings,
+        INavigationService navigation
+    )
     {
         Model = model;
         RandomSystem = randomSystem;
+        Rewind = rewind;
+        Licenses = licenses;
+        Settings = settings;
+        Navigation = navigation;
         InitializeComponent();
+        UpdateRewindInvite();
+        RewindInviteWheel.Classes.Set("Spinning", Model.AnimationsEnabled);
+        RewindInviteText.Text = t("rewind.home_banner", new { year = Rewind.Year });
         _trails = [HomeTrail1, HomeTrail2, HomeTrail3, HomeTrail4, HomeTrail5];
         RandomSystem.Random.Shared.Shuffle(_trails);
         DataContext = Model;
@@ -64,11 +91,15 @@ public partial class HomePage : UserControl
 
     private void Model_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        UpdateRewindInvite();
         if (!string.IsNullOrEmpty(Model.IconName) && this.FindResource(Model.IconName) is Geometry geometry)
             PlayButton.IconData = geometry;
         if (Model.Status == WheelWizardStatus.Ready && !Model.IsBusy)
             PlayEntranceAnimation();
     }
+
+    // The repair notice takes the same spot.
+    private void UpdateRewindInvite() => RewindInvite.IsVisible = Rewind.IsAvailable && Licenses.HasAnyValidUsers && !Model.IsRepairVisible;
 
     private void Model_OnMainActionStarted(object? sender, EventArgs e) => PlayActivateAnimation();
 
@@ -77,6 +108,9 @@ public partial class HomePage : UserControl
     private async void DolphinButton_OnClick(object? sender, RoutedEventArgs e) => await Model.LaunchDolphinAsync();
 
     private void RepairButton_OnClick(object? sender, RoutedEventArgs e) => Model.OpenSettings();
+
+    private void RewindInvite_OnClick(object? sender, RoutedEventArgs e) =>
+        Navigation.NavigateTo<RewindWrappedPage>(new RewindRequest(Settings.Get<int>(Settings.FOCUSED_USER), typeof(HomePage)));
 
     private void ApplyDolphinTrailColors()
     {

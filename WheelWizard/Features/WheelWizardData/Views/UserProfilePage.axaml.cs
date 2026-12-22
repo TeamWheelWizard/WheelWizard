@@ -10,6 +10,8 @@ using WheelWizard.CustomCharacters;
 using WheelWizard.CustomDistributions;
 using WheelWizard.MiiImages.Domain;
 using WheelWizard.Models.Enums;
+using WheelWizard.RewindWrapped;
+using WheelWizard.RewindWrapped.Views;
 using WheelWizard.RrRooms;
 using WheelWizard.RrRooms.Views;
 using WheelWizard.Settings;
@@ -165,6 +167,7 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
     }
 
     private int _currentUserIndex;
+    private readonly bool _rewindAvailable;
     private int FocusedUser => SettingsService.Get<int>(SettingsService.FOCUSED_USER);
 
     #region Mii animations
@@ -225,6 +228,7 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
     private const double BrStatMinWidth = 280;
 
     public UserProfilePage(
+        IRewindRecapService rewind,
         VrHistoryGraph historyGraph,
         ICustomCharactersService customCharacters,
         INavigationService navigation,
@@ -232,7 +236,8 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
         IGameLicenseSingletonService gameLicenseService,
         IRrBadgeSingletonService badgeService,
         IMiiDbService miiDbService,
-        ISettingsManager settingsService
+        ISettingsManager settingsService,
+        int licenseIndex = -1
     )
     {
         CustomCharacters = customCharacters;
@@ -244,9 +249,11 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
         SettingsService = settingsService;
         HistoryGraph = historyGraph;
         InitializeComponent();
+        _rewindAvailable = rewind.IsAvailable;
+        RewindButton.Text = t("rewind.intro.kicker", new { year = rewind.Year });
         HistoryHost.Content = historyGraph;
         historyGraph.Bind(VrHistoryGraph.FriendCodeProperty, new Binding("CurrentFriendCode") { Source = this });
-        _currentUserIndex = FocusedUser;
+        _currentUserIndex = licenseIndex >= 0 ? licenseIndex : FocusedUser;
         GreetWithMii();
         UpdatePage();
         DataContext = this;
@@ -267,6 +274,7 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
     {
         var validUsers = GameLicenseService.HasAnyValidUsers;
         ProfileContent.IsVisible = validUsers;
+        RewindButton.IsVisible = validUsers && _rewindAvailable;
         NoProfilesInfo.IsVisible = !validUsers;
         if (!validUsers)
         {
@@ -394,6 +402,9 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
         UpdateSidebarProfileIfCurrentUser();
         ViewUtils.ShowSnackbar(t("message_success.mii_changed"));
     }
+
+    private void Rewind_OnClick(object? sender, RoutedEventArgs e) =>
+        Navigation.NavigateTo<RewindWrappedPage>(new RewindRequest(_currentUserIndex, typeof(UserProfilePage)));
 
     private void ViewRoom_OnClick(object? sender, RoutedEventArgs e)
     {

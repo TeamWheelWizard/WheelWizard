@@ -19,6 +19,7 @@ using WheelWizard.MiiImages;
 using WheelWizard.Mods;
 using WheelWizard.Onboarding;
 using WheelWizard.Recomp;
+using WheelWizard.RewindWrapped;
 using WheelWizard.RrRooms;
 using WheelWizard.Settings;
 using WheelWizard.Views.Shell;
@@ -45,6 +46,7 @@ public static class SetupExtensions
         services.AddBranding();
         services.AddGitHub();
         services.AddRrRooms();
+        services.AddRewindWrapped();
         services.AddWhWzData();
         services.AddDiscImages();
         services.AddWiiManagement();
