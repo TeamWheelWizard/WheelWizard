@@ -451,6 +451,9 @@ en:
       extra: Dolphin Emulator folder not automatically found. Please try and find
         the folder manually, click 'help' for more information.
       title: Dolphin Emulator Folder Not Found
+    dolphin_could_not_close:
+      title: Dolphin is still running
+      extra: Wheel Wizard is not allowed to close Dolphin. This can happen when Dolphin runs as administrator. Close Dolphin yourself, then launch again. If you can't see its window, end it in Task Manager or restart your computer.
     dolphin_tool_selected:
       extra: You selected DolphinTool.exe. Please choose Dolphin.exe (the Dolphin
         emulator executable) instead.

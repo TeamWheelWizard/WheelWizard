@@ -58,6 +58,7 @@ public enum MessageTranslation
     Warning_RecompLinuxTools = 1024,
     Warning_DownloadInterrupted = 1025,
     Warning_RecompMacTools = 1026,
+    Warning_DolphinCouldNotClose = 1027,
 
     #endregion
 
@@ -156,6 +157,10 @@ public static class MessageTranslationHelper
             MessageTranslation.Warning_DolphinToolSelected => (
                 t("message_warning.dolphin_tool_selected.title"),
                 t("message_warning.dolphin_tool_selected.extra")
+            ),
+            MessageTranslation.Warning_DolphinCouldNotClose => (
+                t("message_warning.dolphin_could_not_close.title"),
+                t("message_warning.dolphin_could_not_close.extra")
             ),
             MessageTranslation.Warning_ModNameCantEmpty => (
                 t("message_warning.mod_name_empty.title"),

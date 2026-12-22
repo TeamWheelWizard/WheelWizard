@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Abstractions;
 using System.Text.RegularExpressions;
@@ -6,6 +7,7 @@ using WheelWizard.Dolphin.Paths;
 using WheelWizard.DolphinInstaller;
 using WheelWizard.Settings;
 using WheelWizard.Shared.IO;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Platform;
 using WheelWizard.Shared.Processes;
 
@@ -13,7 +15,7 @@ namespace WheelWizard.Launching;
 
 public interface IDolphinLaunchService
 {
-    void KillDolphin();
+    OperationResult KillDolphin();
     Task<OperationResult> PreflightDolphinVersionAsync();
     Task<OperationResult> LaunchDolphin(string arguments = "", bool shellExecute = false, OperationResult? versionPreflightResult = null);
 }
@@ -35,7 +37,24 @@ public sealed class DolphinLaunchService(
 
     private bool IsFlatpakSandboxed => paths.Layout.IsFlatpakSandboxed();
 
-    public void KillDolphin() => processes.KillByName(fileSystem.Path.GetFileNameWithoutExtension(paths.ExecutablePath));
+    public OperationResult KillDolphin()
+    {
+        try
+        {
+            processes.KillByName(fileSystem.Path.GetFileNameWithoutExtension(paths.ExecutablePath));
+            return Ok();
+        }
+        catch (Win32Exception exception)
+        {
+            // We may not close a Dolphin that runs with higher privileges, such as one started as administrator.
+            return new OperationError
+            {
+                Message = $"Could not close Dolphin: {exception.Message}",
+                Exception = exception,
+                MessageTranslation = MessageTranslation.Warning_DolphinCouldNotClose,
+            };
+        }
+    }
 
     public async Task<OperationResult> PreflightDolphinVersionAsync()
     {

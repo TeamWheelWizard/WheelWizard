@@ -8,6 +8,7 @@ using WheelWizard.Features.Patches;
 using WheelWizard.Localization;
 using WheelWizard.Models.Mods;
 using WheelWizard.Mods;
+using WheelWizard.Shared;
 using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Processes;
 
@@ -25,7 +26,7 @@ public class ModOperationTests
         fixture.Write("Disabled/Award.szs", "disabled");
         var existing = fixture.Write("Target/keep.bin", "manual");
         var service = fixture.LaunchService("First", "Second");
-        var onValidated = Substitute.For<Action>();
+        var onValidated = Substitute.For<Func<OperationResult>>();
 
         var result = await service.PrepareModsForLaunch(Path.GetDirectoryName(existing)!, onValidated: onValidated);
 
@@ -54,7 +55,14 @@ public class ModOperationTests
 
         var result = await fixture
             .LaunchService("Safe")
-            .PrepareModsForLaunch(target, onValidated: () => Assert.True(fixture.Fs.File.Exists(stale)));
+            .PrepareModsForLaunch(
+                target,
+                onValidated: () =>
+                {
+                    Assert.True(fixture.Fs.File.Exists(stale));
+                    return Ok();
+                }
+            );
 
         Assert.True(result.IsSuccess);
         Assert.False(fixture.Fs.File.Exists(stale));
@@ -92,7 +100,7 @@ public class ModOperationTests
         var manager = Substitute.For<IModManager>();
         manager.Mods.Returns(new ObservableCollection<Mod>());
         var service = new ModsLaunchService(manager, fs, Substitute.For<IModPaths>());
-        var onValidated = Substitute.For<Action>();
+        var onValidated = Substitute.For<Func<OperationResult>>();
 
         var result = await service.PrepareModsForLaunch("patches", onValidated: onValidated);
 
@@ -111,6 +119,26 @@ public class ModOperationTests
 
         Assert.True(result.IsSuccess);
         Assert.False(fixture.Fs.File.Exists(file));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedValidationCallback_LeavesPatchesUntouched(bool clear)
+    {
+        var fixture = new Fixture();
+        fixture.Write("Mod/new.bin", "new");
+        var existing = fixture.Write("Target/keep.bin", "manual");
+        var service = clear ? fixture.LaunchService() : fixture.LaunchService("Mod");
+
+        var result = await service.PrepareModsForLaunch(
+            Path.GetDirectoryName(existing)!,
+            clear,
+            onValidated: () => Fail("Dolphin is still running")
+        );
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("keep.bin", Path.GetFileName(Assert.Single(fixture.Fs.Directory.GetFiles(Path.GetDirectoryName(existing)!))));
     }
 
     [Fact]

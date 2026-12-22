@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Testably.Abstractions.Testing;
 using WheelWizard.CustomDistributions;
@@ -7,6 +8,7 @@ using WheelWizard.Launching;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
 using WheelWizard.Shared;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Platform;
 using WheelWizard.Shared.Processes;
 
@@ -145,6 +147,28 @@ public class DolphinLaunchServiceTests
 
         await fixture.Installer.Received(1).UpdateFlatpakDolphin("org.example.DolphinFork", Arg.Any<IProgress<int>>());
         fixture.Processes.DidNotReceive().Start(Arg.Any<ProcessStartInfo>());
+    }
+
+    [Fact]
+    public void KillDolphin_AccessDenied_AsksTheUserToCloseIt()
+    {
+        var fixture = new Fixture(windows: true);
+        fixture.Processes.When(process => process.KillByName("Dolphin")).Do(_ => throw new Win32Exception(5));
+
+        var result = fixture.Service.KillDolphin();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(MessageTranslation.Warning_DolphinCouldNotClose, result.Error.MessageTranslation);
+    }
+
+    [Fact]
+    public void KillDolphin_ClosesTheConfiguredExecutable()
+    {
+        var fixture = new Fixture(windows: true);
+
+        Assert.True(fixture.Service.KillDolphin().IsSuccess);
+
+        fixture.Processes.Received(1).KillByName("Dolphin");
     }
 
     private sealed class Fixture

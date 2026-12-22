@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -55,6 +56,48 @@ public sealed class DownloadServiceTests
         Assert.Equal(MessageTranslation.Warning_DownloadInterrupted, result.Error.MessageTranslation);
         Assert.Equal(new byte[] { 9 }, _files.File.ReadAllBytes(_destination));
         Assert.Single(_files.Directory.GetFiles(Path.GetDirectoryName(_destination)!));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task TlsReadFailureIsRetriedAsAnInterruption(int failures)
+    {
+        var attempts = 0;
+        var error = new IOException(
+            "The decryption operation failed, see inner exception.",
+            new Win32Exception(unchecked((int)0x80090330))
+        );
+        var service = Create((_, _) => Task.FromResult(++attempts <= failures ? FailingResponse(error) : Response([4])));
+
+        var result = await service.DownloadAsync("https://example.test/file", _destination, true);
+
+        Assert.Equal(2, attempts);
+        Assert.Equal(failures == 1, result.IsSuccess);
+        if (result.IsFailure)
+            Assert.Equal(MessageTranslation.Warning_DownloadInterrupted, result.Error.MessageTranslation);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LocalFileErrorsAreNotInterruptions(bool wrapsWin32Error)
+    {
+        var attempts = 0;
+        var error = new IOException("file in use", wrapsWin32Error ? new Win32Exception(32) : null);
+        var service = Create(
+            (_, _) =>
+            {
+                attempts++;
+                return Task.FromResult(FailingResponse(error));
+            }
+        );
+
+        var result = await service.DownloadAsync("https://example.test/file", _destination, true);
+
+        Assert.Equal(1, attempts);
+        Assert.Null(result.Error!.MessageTranslation);
+        Assert.Same(error, result.Error.Exception);
     }
 
     [Fact]
@@ -210,6 +253,14 @@ public sealed class DownloadServiceTests
     }
 
     private static HttpResponseMessage Response(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+
+    private static HttpResponseMessage FailingResponse(Exception error)
+    {
+        var stream = Substitute.For<Stream>();
+        stream.CanRead.Returns(true);
+        stream.ReadAsync(Arg.Any<Memory<byte>>(), Arg.Any<CancellationToken>()).Returns(_ => ValueTask.FromException<int>(error));
+        return new(HttpStatusCode.OK) { Content = new StreamContent(stream) };
+    }
 
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
     {
