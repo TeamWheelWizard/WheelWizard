@@ -56,6 +56,7 @@
   </provides>
 
   <releases>
+    <release version="2.6.15" date="2026-12-22"/>
     <release version="2.6.14" date="2026-12-22"/>
     <release version="2.6.13" date="2026-12-17"/>
     <release version="2.6.12" date="2026-12-15"/>
