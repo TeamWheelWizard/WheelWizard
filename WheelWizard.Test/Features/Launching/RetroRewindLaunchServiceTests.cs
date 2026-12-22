@@ -8,6 +8,7 @@ using WheelWizard.Recomp;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
 using WheelWizard.Shared;
+using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Platform;
 using WheelWizard.WiiManagement.Controllers;
 
@@ -26,7 +27,9 @@ public class RetroRewindLaunchServiceTests
 
         Assert.True((await fixture.Service.LaunchAsync(beta)).IsSuccess);
 
-        await fixture.Mods.Received(1).PrepareModsForLaunch(patches, true, Arg.Any<IProgress<ModOperationProgress>>(), Arg.Any<Action>());
+        await fixture
+            .Mods.Received(1)
+            .PrepareModsForLaunch(patches, true, Arg.Any<IProgress<ModOperationProgress>>(), Arg.Any<Func<OperationResult>>());
         fixture.Dolphin.Received(1).KillDolphin();
         fixture.Descriptor.Received(1).GenerateLaunchJson(xml);
         fixture.Remotes.Received(1).SetVirtualRemoteEnabled("/dolphin/Config", false);
@@ -83,7 +86,12 @@ public class RetroRewindLaunchServiceTests
     {
         var fixture = new Fixture();
         fixture
-            .Mods.PrepareModsForLaunch(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IProgress<ModOperationProgress>>(), Arg.Any<Action>())
+            .Mods.PrepareModsForLaunch(
+                Arg.Any<string>(),
+                Arg.Any<bool>(),
+                Arg.Any<IProgress<ModOperationProgress>>(),
+                Arg.Any<Func<OperationResult>>()
+            )
             .Returns(Fail("preparation failed"));
 
         Assert.True((await fixture.Service.LaunchAsync()).IsFailure);
@@ -91,6 +99,20 @@ public class RetroRewindLaunchServiceTests
         Assert.Empty(fixture.Descriptor.ReceivedCalls());
         fixture.Dolphin.DidNotReceive().KillDolphin();
         Assert.Empty(fixture.Remotes.ReceivedCalls());
+        await fixture.Dolphin.DidNotReceive().LaunchDolphin(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<OperationResult>());
+    }
+
+    [Fact]
+    public async Task DolphinThatCannotBeClosed_StopsTheLaunch()
+    {
+        var fixture = new Fixture();
+        fixture.Dolphin.KillDolphin().Returns(Fail("still running", MessageTranslation.Warning_DolphinCouldNotClose));
+
+        var result = await fixture.Service.LaunchAsync();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(MessageTranslation.Warning_DolphinCouldNotClose, result.Error.MessageTranslation);
+        Assert.Empty(fixture.Descriptor.ReceivedCalls());
         await fixture.Dolphin.DidNotReceive().LaunchDolphin(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<OperationResult>());
     }
 
@@ -180,13 +202,15 @@ public class RetroRewindLaunchServiceTests
             var dolphinPaths = Substitute.For<IDolphinPaths>();
             dolphinPaths.ConfigFolderPath.Returns("/dolphin/Config");
             Dolphin.PreflightDolphinVersionAsync().Returns(Ok());
+            Dolphin.KillDolphin().Returns(Ok());
             Dolphin.LaunchDolphin(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<OperationResult>()).Returns(Ok());
-            Mods.PrepareModsForLaunch(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IProgress<ModOperationProgress>>(), Arg.Any<Action>())
-                .Returns(call =>
-                {
-                    call.Arg<Action>()();
-                    return Ok();
-                });
+            Mods.PrepareModsForLaunch(
+                    Arg.Any<string>(),
+                    Arg.Any<bool>(),
+                    Arg.Any<IProgress<ModOperationProgress>>(),
+                    Arg.Any<Func<OperationResult>>()
+                )
+                .Returns(call => call.Arg<Func<OperationResult>>()());
             Service = new(
                 settings,
                 Fs,

@@ -13,7 +13,7 @@ public interface IModsLaunchService
         string targetFolderPath,
         bool clearTargetFolderWhenNoEnabledMods = false,
         IProgress<ModOperationProgress>? progress = null,
-        Action? onValidated = null
+        Func<OperationResult>? onValidated = null
     );
 }
 
@@ -25,7 +25,7 @@ public sealed class ModsLaunchService(IModManager modManager, IFileSystem fileSy
         string targetFolderPath,
         bool clearTargetFolderWhenNoEnabledMods = false,
         IProgress<ModOperationProgress>? progress = null,
-        Action? onValidated = null
+        Func<OperationResult>? onValidated = null
     )
     {
         var mods = modManager.Mods.Where(mod => mod.IsEnabled).Reverse().ToArray();
@@ -77,7 +77,9 @@ public sealed class ModsLaunchService(IModManager modManager, IFileSystem fileSy
                 return manualCheck;
         }
 
-        onValidated?.Invoke();
+        if (onValidated?.Invoke() is { IsFailure: true } validatedResult)
+            return validatedResult;
+
         if (clear)
             return fileSystem.DeleteDirectoryIfExists(targetFolderPath);
         if (mods.Length == 0)

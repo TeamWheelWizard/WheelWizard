@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO.Abstractions;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
@@ -25,7 +26,11 @@ public sealed class DownloadService(
                         or HttpRequestError.NameResolutionError
                         or HttpRequestError.ResponseEnded
                 }
-                or IOException { InnerException: SocketException };
+                or IOException { InnerException: SocketException }
+        || error is IOException { InnerException: Win32Exception inner } && IsTlsError(inner);
+
+    // SslStream wraps the Windows security provider's SEC_E codes (0x800903xx). File errors never carry these.
+    private static bool IsTlsError(Win32Exception error) => (uint)error.NativeErrorCode >> 8 == 0x800903;
 
     public async Task<OperationResult<string>> DownloadAsync(
         string url,
