@@ -39,7 +39,7 @@ public partial class RewindShareCard : UserControl
             yield return new(t("rewind.card.online_races"), season.Races.ToString("N0"));
             yield return new(t("rewind.card.vr_won"), $"+{season.VrGained:N0}");
             yield return new(t("rewind.card.peak_vr"), season.PeakVr.ToString("N0"));
-            yield return new(t("rewind.card.best_day"), $"+{season.BestDay.VrChange:N0} · {season.BestDay.Date:d MMM}");
+            yield return new(t("rewind.card.best_day"), $"{season.BestDay.VrChange:+#,0;-#,0;0} · {season.BestDay.Date:d MMM}");
         }
 
         if (recap.Lifetime is { } lifetime)

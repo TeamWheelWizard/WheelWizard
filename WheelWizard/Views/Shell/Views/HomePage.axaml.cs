@@ -32,7 +32,6 @@ public partial class HomePage : UserControl
     private INavigationService Navigation { get; }
 
     private readonly WheelTrail[] _trails;
-    private readonly bool _rewindInSeason;
     private WheelTrailState _currentTrailState = WheelTrailState.Static_None;
     private bool _isAttached;
     private readonly TaskCompletionSource _initialContent = new();
@@ -54,9 +53,9 @@ public partial class HomePage : UserControl
         Settings = settings;
         Navigation = navigation;
         InitializeComponent();
-        _rewindInSeason = Rewind.IsInSeason && Licenses.HasAnyValidUsers;
-        RewindInvite.IsVisible = _rewindInSeason && !Model.IsRepairVisible;
-        RewindInviteText.Text = t("rewind.home_banner", new { year = Rewind.CurrentYear });
+        UpdateRewindInvite();
+        RewindInviteWheel.Classes.Set("Spinning", Model.AnimationsEnabled);
+        RewindInviteText.Text = t("rewind.home_banner", new { year = Rewind.Year });
         _trails = [HomeTrail1, HomeTrail2, HomeTrail3, HomeTrail4, HomeTrail5];
         RandomSystem.Random.Shared.Shuffle(_trails);
         DataContext = Model;
@@ -92,13 +91,15 @@ public partial class HomePage : UserControl
 
     private void Model_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // The repair notice takes the same spot.
-        RewindInvite.IsVisible = _rewindInSeason && !Model.IsRepairVisible;
+        UpdateRewindInvite();
         if (!string.IsNullOrEmpty(Model.IconName) && this.FindResource(Model.IconName) is Geometry geometry)
             PlayButton.IconData = geometry;
         if (Model.Status == WheelWizardStatus.Ready && !Model.IsBusy)
             PlayEntranceAnimation();
     }
+
+    // The repair notice takes the same spot.
+    private void UpdateRewindInvite() => RewindInvite.IsVisible = Rewind.IsAvailable && Licenses.HasAnyValidUsers && !Model.IsRepairVisible;
 
     private void Model_OnMainActionStarted(object? sender, EventArgs e) => PlayActivateAnimation();
 

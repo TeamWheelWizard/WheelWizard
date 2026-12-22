@@ -17,6 +17,7 @@
         <Style Selector="Grid.Slide">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="IsEnabled" Value="False" />
             <Setter Property="Transitions">
                 <Transitions>
                     <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="SineEaseInOut" />
@@ -26,6 +27,7 @@
         <Style Selector="Grid.Slide.Shown">
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
+            <Setter Property="IsEnabled" Value="True" />
         </Style>
 
         <Style Selector="TextBlock.Kicker">

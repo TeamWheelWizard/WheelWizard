@@ -167,6 +167,7 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
     }
 
     private int _currentUserIndex;
+    private readonly bool _rewindAvailable;
     private int FocusedUser => SettingsService.Get<int>(SettingsService.FOCUSED_USER);
 
     #region Mii animations
@@ -235,7 +236,8 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
         IGameLicenseSingletonService gameLicenseService,
         IRrBadgeSingletonService badgeService,
         IMiiDbService miiDbService,
-        ISettingsManager settingsService
+        ISettingsManager settingsService,
+        int licenseIndex = -1
     )
     {
         CustomCharacters = customCharacters;
@@ -247,10 +249,11 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
         SettingsService = settingsService;
         HistoryGraph = historyGraph;
         InitializeComponent();
-        RewindButton.Text = t("rewind.intro.kicker", new { year = rewind.CurrentYear });
+        _rewindAvailable = rewind.IsAvailable;
+        RewindButton.Text = t("rewind.intro.kicker", new { year = rewind.Year });
         HistoryHost.Content = historyGraph;
         historyGraph.Bind(VrHistoryGraph.FriendCodeProperty, new Binding("CurrentFriendCode") { Source = this });
-        _currentUserIndex = FocusedUser;
+        _currentUserIndex = licenseIndex >= 0 ? licenseIndex : FocusedUser;
         GreetWithMii();
         UpdatePage();
         DataContext = this;
@@ -270,7 +273,8 @@ public partial class UserProfilePage : UserControl, INotifyPropertyChanged
     private void RefreshLicenseTabs()
     {
         var validUsers = GameLicenseService.HasAnyValidUsers;
-        ProfileContent.IsVisible = RewindButton.IsVisible = validUsers;
+        ProfileContent.IsVisible = validUsers;
+        RewindButton.IsVisible = validUsers && _rewindAvailable;
         NoProfilesInfo.IsVisible = !validUsers;
         if (!validUsers)
         {

@@ -7,11 +7,11 @@ namespace WheelWizard.RewindWrapped;
 
 public interface IRewindRecapService
 {
-    /// <summary>The year a Rewind looks back on now: this year, or last year in early January.</summary>
-    int CurrentYear { get; }
+    /// <summary>The year the Rewind looks back on.</summary>
+    int Year { get; }
 
-    /// <summary>Whether the Rewind is in season (December and the first weeks of January), when the app invites you to it.</summary>
-    bool IsInSeason { get; }
+    /// <summary>Whether the Rewind can still be opened; it goes away for good after the 15th of January.</summary>
+    bool IsAvailable { get; }
 
     Task<RewindRecap> BuildAsync(int licenseIndex, CancellationToken cancellationToken = default);
 }
@@ -19,15 +19,18 @@ public interface IRewindRecapService
 public sealed class RewindRecapService(IGameLicenseSingletonService licenses, IApiCaller<IRwfcApi> rwfc, TimeProvider time)
     : IRewindRecapService
 {
+    public const int RewindYear = 2026;
+    private static readonly DateTime LastDay = new(RewindYear + 1, 1, 15);
+
     private DateTime LocalNow => TimeZoneInfo.ConvertTime(time.GetUtcNow(), time.LocalTimeZone).DateTime;
 
-    public int CurrentYear => LocalNow is { Month: 1, Day: <= 15 } now ? now.Year - 1 : LocalNow.Year;
+    public int Year => RewindYear;
 
-    public bool IsInSeason => LocalNow is { Month: 12 } or { Month: 1, Day: <= 15 };
+    public bool IsAvailable => LocalNow.Date <= LastDay;
 
     public async Task<RewindRecap> BuildAsync(int licenseIndex, CancellationToken cancellationToken = default)
     {
-        var year = CurrentYear;
+        var year = Year;
         var license = licenses.GetUserData(licenseIndex);
         var friendCode = license.FriendCode;
         var recap = new RewindRecap

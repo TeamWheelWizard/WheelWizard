@@ -22,6 +22,7 @@ using WheelWizard.Shared.Desktop.Storage;
 using WheelWizard.Views.Shell;
 using WheelWizard.Views.Shell.Controls;
 using WheelWizard.Views.Shell.Navigation;
+using WheelWizard.WheelWizardData.Views;
 
 namespace WheelWizard.RewindWrapped.Views;
 
@@ -1247,6 +1248,8 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
 
         foreach (var other in _slides)
             other.Panel.Classes.Set("Shown", other == slide);
+        // A focused button on the slide that just closed would keep the keys.
+        Focus();
         ApplyAccent(slide.Accent);
         if (changed && _animate)
             Sweep(slide.Accent);
@@ -1643,7 +1646,13 @@ public partial class RewindWrappedPage : UserControl, ILockedSidebarPage
 
     private void Close_OnClick(object? sender, RoutedEventArgs e) => Close();
 
-    private void Close() => _navigation.NavigateTo(_request.ReturnTo);
+    private void Close()
+    {
+        if (_request.ReturnTo == typeof(UserProfilePage))
+            _navigation.NavigateTo<UserProfilePage>(_request.LicenseIndex);
+        else
+            _navigation.NavigateTo(_request.ReturnTo);
+    }
 
     private void WatchAgain_OnClick(object? sender, RoutedEventArgs e)
     {
