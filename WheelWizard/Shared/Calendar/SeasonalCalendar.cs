@@ -1,11 +1,19 @@
+using WheelWizard.Settings;
+
 namespace WheelWizard.Shared.Calendar;
 
 public interface ISeasonalCalendar
 {
     bool IsAprilFirst { get; }
+
+    /// <summary>All of December, whether or not the user wants the decorations.</summary>
+    bool IsChristmasSeason { get; }
+
+    /// <summary>Miis wear Santa hats and the app is decorated: it's December and the user hasn't turned that off.</summary>
+    bool IsChristmas { get; }
 }
 
-public sealed class SeasonalCalendar(TimeProvider timeProvider) : ISeasonalCalendar
+public sealed class SeasonalCalendar(TimeProvider timeProvider, ISettingsManager settings) : ISeasonalCalendar
 {
     private static readonly TimeZoneInfo LondonTimeZone = GetLondonTimeZone();
 
@@ -22,6 +30,10 @@ public sealed class SeasonalCalendar(TimeProvider timeProvider) : ISeasonalCalen
             return londonNow.Month == 4 && londonNow.Day == 1;
         }
     }
+
+    public bool IsChristmas => IsChristmasSeason && settings.CHRISTMAS_DECORATIONS.Get();
+
+    public bool IsChristmasSeason => TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), timeProvider.LocalTimeZone).Month == 12;
 
     private static TimeZoneInfo GetLondonTimeZone()
     {

@@ -9,6 +9,7 @@ using WheelWizard.Models.Enums;
 using WheelWizard.RewindWrapped;
 using WheelWizard.RewindWrapped.Views;
 using WheelWizard.Settings;
+using WheelWizard.Shared.Calendar;
 using WheelWizard.Views.Components;
 using WheelWizard.Views.Shell.Controls;
 using WheelWizard.Views.Shell.Navigation;
@@ -43,7 +44,8 @@ public partial class HomePage : UserControl
         IRewindRecapService rewind,
         IGameLicenseSingletonService licenses,
         ISettingsManager settings,
-        INavigationService navigation
+        INavigationService navigation,
+        ISeasonalCalendar calendar
     )
     {
         Model = model;
@@ -61,6 +63,8 @@ public partial class HomePage : UserControl
         DataContext = Model;
         if (Model.IsDolphinVisible)
             ApplyDolphinTrailColors();
+        if (calendar.IsChristmas)
+            Decorate();
     }
 
     protected override async void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -119,6 +123,26 @@ public partial class HomePage : UserControl
         RecolorTrail(HomeTrail3, "Blue200", "Blue600");
         RecolorTrail(HomeTrail4, "Blue400", "Blue700");
         RecolorTrail(HomeTrail5, "Blue600", "Blue800");
+    }
+
+    private void Decorate()
+    {
+        Snow.IsVisible = Model.AnimationsEnabled;
+        PlayButtonSnow.IsVisible = true;
+        foreach (
+            var (trail, background, foreground) in new[]
+            {
+                (HomeTrail1, "#C70E2F", "#881429"),
+                (HomeTrail2, "#1F7A3D", "#14532B"),
+                (HomeTrail3, "#EDEDF1", "#C70E2F"),
+                (HomeTrail4, "#1F7A3D", "#14532B"),
+                (HomeTrail5, "#C70E2F", "#881429"),
+            }
+        )
+        {
+            trail.Background = SolidColorBrush.Parse(background);
+            trail.Foreground = SolidColorBrush.Parse(foreground);
+        }
     }
 
     private void RecolorTrail(WheelTrail trail, string backgroundKey, string foregroundKey)

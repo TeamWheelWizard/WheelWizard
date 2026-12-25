@@ -15,4 +15,13 @@ public sealed class Mii3DRender : MiiImageControl
         get => GetValue(InteractiveProperty);
         set => SetValue(InteractiveProperty, value);
     }
+
+    public static readonly StyledProperty<bool> BareHeadProperty = AvaloniaProperty.Register<Mii3DRender, bool>(nameof(BareHead));
+
+    /// <summary>Leaves the Santa hat off in December; takes effect the next time the Mii is set or refreshed.</summary>
+    public bool BareHead
+    {
+        get => GetValue(BareHeadProperty);
+        set => SetValue(BareHeadProperty, value);
+    }
 }

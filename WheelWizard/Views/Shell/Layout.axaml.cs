@@ -20,6 +20,7 @@ using WheelWizard.RrRooms.Views;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
 using WheelWizard.Settings.Views;
+using WheelWizard.Shared.Calendar;
 using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Shared.Polling;
 using WheelWizard.Views.Components;
@@ -88,6 +89,8 @@ public partial class Layout : BaseWindow, IPollingListener
 
     private ICrashReportDialog Reports { get; }
 
+    private ISeasonalCalendar Calendar { get; }
+
     public Layout(
         INavigationService navigation,
         LiveRoomsService liveRooms,
@@ -99,11 +102,13 @@ public partial class Layout : BaseWindow, IPollingListener
         IModManager modManagerService,
         IAutoUpdaterSingletonService autoUpdater,
         IOnboardingService onboarding,
-        ICrashReportDialog reports
+        ICrashReportDialog reports,
+        ISeasonalCalendar calendar
     )
     {
         Onboarding = onboarding;
         Reports = reports;
+        Calendar = calendar;
         Navigation = navigation;
         LiveRooms = liveRooms;
         LiveStatus = liveStatus;
@@ -132,6 +137,9 @@ public partial class Layout : BaseWindow, IPollingListener
         OnSettingChanged(SettingsService.SAVED_WINDOW_SCALE);
         _settingsSignalSubscription = SettingsSignalBus.Subscribe(OnSettingSignal);
         UpdateTestingButtonVisibility();
+
+        FairyLights.IsVisible = Calendar.IsChristmas;
+        FairyLights.Twinkle = SettingsService.ENABLE_ANIMATIONS.Get();
 
         UpdateMadeByText();
         LocalizationProvider.LanguageChanged += OnLanguageChanged;
@@ -255,6 +263,16 @@ public partial class Layout : BaseWindow, IPollingListener
             CompleteGrid.Margin = new(marginXCorrection, marginYCorrection);
             //ExtendClientAreaToDecorationsHint = scaleFactor <= 1.2f;
             return;
+        }
+
+        if (setting == SettingsService.ENABLE_ANIMATIONS)
+            FairyLights.Twinkle = SettingsService.ENABLE_ANIMATIONS.Get();
+
+        if (setting == SettingsService.CHRISTMAS_DECORATIONS)
+        {
+            FairyLights.IsVisible = Calendar.IsChristmas;
+            // Every other Mii is on a page, which is made anew when it's opened.
+            SidebarMii.RefreshCurrentMii();
         }
 
         if (setting == SettingsService.TESTING_MODE_ENABLED)

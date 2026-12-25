@@ -323,6 +323,38 @@ public sealed partial class NativeMiiRenderer(IMiiFaceLibrary faceLibrary) : IMi
 
     #region Heads
 
+    private const string EmbeddedHatResource = "WheelWizard.Features.MiiRendering.Resources.santa_hat.rmdl";
+    private static readonly MaterialInfo HatMaterial = new(new(0.75f), new(0.75f), new(0.05f), 6f, new(0.15f));
+    private static readonly Vector4 HatRed = new(0.80f, 0.09f, 0.12f, 1f);
+    private static readonly Vector4 HatWhite = new(0.93f, 0.93f, 0.95f, 1f);
+
+    /// <summary>The Santa hat's cloth and fur, in the model's own space (see <see cref="SantaHat"/>).</summary>
+    private static readonly Lazy<HeadMeshData[]> HatMeshes = new(
+        () =>
+            TryReadEmbeddedRioModel(EmbeddedHatResource, out var model)
+                ?
+                [
+                    .. model.Meshes.Select(
+                        (mesh, index) =>
+                            new HeadMeshData
+                            {
+                                Shape = HeadShape.Hat,
+                                Positions = [.. mesh.Vertices.Select(vertex => vertex.Position)],
+                                Normals = [.. mesh.Vertices.Select(vertex => vertex.Normal)],
+                                Texcoords = new Vector2[mesh.Vertices.Length],
+                                Indices = mesh.Indices,
+                                Color = index == 0 ? HatRed : HatWhite,
+                                Ambient = HatMaterial.Ambient,
+                                Diffuse = HatMaterial.Diffuse,
+                                Specular = HatMaterial.Specular,
+                                SpecularPower = HatMaterial.SpecularPower,
+                                RimColor = HatMaterial.RimColor,
+                            }
+                    ),
+                ]
+                : []
+    );
+
     private readonly record struct HeadKey(RflResource Resource, string StudioData, int Expression, int Resolution);
 
     /// <summary>The head of a Mii with an expression, built from the face library the first time it's asked for.</summary>
@@ -369,6 +401,8 @@ public sealed partial class NativeMiiRenderer(IMiiFaceLibrary faceLibrary) : IMi
                 };
             })
             .ToList();
+        if (charInfo.HatStyle != 0)
+            head = SantaHat.PutOn(head, HatMeshes.Value, charInfo.HatStyle);
 
         lock (_headCacheLock)
         {

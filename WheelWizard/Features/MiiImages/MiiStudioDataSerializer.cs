@@ -1,5 +1,7 @@
 using System.Text;
+using WheelWizard.MiiRendering;
 using WheelWizard.Shared.Binary;
+using WheelWizard.Shared.Calendar;
 using WheelWizard.WiiManagement;
 using WheelWizard.WiiManagement.MiiManagement;
 using WheelWizard.WiiManagement.MiiManagement.Domain.Mii;
@@ -16,13 +18,15 @@ public class MiiStudioDataSerializer
 
     /// <summary>
     /// Serialize the Mii in t the encoded data string required by the Nintendo Mii Image URL.
+    /// With a <paramref name="calendar"/> the Mii is dressed for the day: the April Fools look, or a Santa hat in
+    /// December (an extra byte only our own renderer reads, see <see cref="SantaHat"/>).
     /// </summary>
-    public static OperationResult<string> Serialize(Mii? mii, bool useAprilFirstAppearance = false)
+    public static OperationResult<string> Serialize(Mii? mii, ISeasonalCalendar? calendar = null)
     {
         if (mii == null)
             return Fail("Mii cannot be null.");
 
-        if (useAprilFirstAppearance)
+        if (calendar?.IsAprilFirst == true)
         {
             var aprilFirstMiiResult = MiiSerializer.Deserialize(AprilFirstMiiData);
             if (aprilFirstMiiResult.IsFailure)
@@ -56,6 +60,8 @@ public class MiiStudioDataSerializer
             return serialized.Error;
 
         var bytes = GenerateStudioDataArray(serialized.Value);
+        if (calendar?.IsChristmas == true)
+            bytes = [.. bytes, SantaHat.StyleFor(mii.Name.ToString())];
         return Ok(EncodeStudioData(bytes));
     }
 

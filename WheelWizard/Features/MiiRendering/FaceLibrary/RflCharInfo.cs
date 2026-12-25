@@ -49,6 +49,9 @@ public readonly record struct RflCharInfo
     public int Height { get; init; }
     public int Build { get; init; }
 
+    /// <summary>How the Mii wears its <see cref="SantaHat"/>, or 0 without one. Not something the Wii knows.</summary>
+    public byte HatStyle { get; init; }
+
     // Studio data splits the Wii's face texture into make-up and wrinkles (see MiiStudioDataSerializer); this undoes it.
     private static readonly (int Makeup, int Wrinkles)[] FaceTexParts =
     [
@@ -124,6 +127,7 @@ public readonly record struct RflCharInfo
             FavoriteColor = Math.Min((int)s[0x15], 11),
             Height = Math.Min((int)s[0x1E], 127),
             Build = Math.Min((int)s[0x02], 127),
+            HatStyle = s.Length > StudioDataLength ? s[StudioDataLength] : (byte)0,
         };
     }
 
@@ -136,12 +140,15 @@ public readonly record struct RflCharInfo
             _ => 0,
         };
 
+    private const int StudioDataLength = 46;
+
     private static OperationResult<byte[]> DecodeStudioData(string studioHex)
     {
         if (string.IsNullOrWhiteSpace(studioHex))
             return Fail("Studio data is empty.");
-        if (studioHex.Length != 47 * 2)
-            return Fail($"Studio data must decode to 47 bytes but got {studioHex.Length / 2}.");
+        // One more byte when the Mii wears a hat.
+        if (studioHex.Length is not ((StudioDataLength + 1) * 2 or (StudioDataLength + 2) * 2))
+            return Fail($"Studio data must decode to 47 or 48 bytes but got {studioHex.Length / 2}.");
 
         byte[] encoded;
         try
@@ -154,7 +161,7 @@ public readonly record struct RflCharInfo
         }
 
         // Each byte is obfuscated with the one before it (see MiiStudioDataSerializer.EncodeStudioData).
-        var decoded = new byte[46];
+        var decoded = new byte[encoded.Length - 1];
         for (var i = 1; i < encoded.Length; i++)
             decoded[i - 1] = (byte)(((encoded[i] - 7 + 256) & 0xFF) ^ encoded[i - 1]);
         return decoded;

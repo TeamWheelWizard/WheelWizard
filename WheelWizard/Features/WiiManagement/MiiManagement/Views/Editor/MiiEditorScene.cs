@@ -312,7 +312,7 @@ public sealed class MiiEditorScene : Grid
 
         async Task ShowAtCueAsync(Actor actor, Mii mii)
         {
-            actor.View.Prewarm(mii);
+            actor.View.Prewarm(mii, Studio(mii));
             await actor.Director.WhenReached(MiiEditorCues.Randomize);
             ShowOn(actor, mii);
         }
@@ -394,7 +394,7 @@ public sealed class MiiEditorScene : Grid
         if (showAtCue is not null && IsRealtime && director?.WhenReached(showAtCue) is { IsCompleted: false } reached)
         {
             _pending = (copy, showAtCue);
-            _actors[0].View.Prewarm(copy);
+            _actors[0].View.Prewarm(copy, Studio(copy));
             _ = ShowPendingAsync(copy, reached);
             return;
         }
@@ -449,6 +449,7 @@ public sealed class MiiEditorScene : Grid
         _shown = mii;
         if (_fallback is { } fallback)
         {
+            fallback.BareHead = _bareHead;
             fallback.Mii = mii;
             fallback.RefreshCurrentMii();
             return;
@@ -468,8 +469,22 @@ public sealed class MiiEditorScene : Grid
         actor.View.SetMii(mii, studio, change);
     }
 
+    /// <summary>Takes the Santa hat off, to see the hair that's being picked.</summary>
+    public void SetBareHead(bool bare)
+    {
+        if (_bareHead == bare)
+            return;
+        _bareHead = bare;
+        if (_calendar.IsChristmas && _shown is { } shown && _pending is null)
+            Show(shown, null);
+    }
+
+    private bool _bareHead;
+
     private string? Studio(Mii mii) =>
-        MiiStudioDataSerializer.Serialize(mii, _calendar.IsAprilFirst) is { IsSuccess: true } studio ? studio.Value : null;
+        MiiStudioDataSerializer.Serialize(mii, _bareHead && _calendar.IsChristmas ? null : _calendar) is { IsSuccess: true } studio
+            ? studio.Value
+            : null;
 
     #endregion
 
@@ -988,7 +1003,8 @@ public sealed class MiiEditorScene : Grid
         if (_actors.Count != 1 || _framing != MiiEditorFraming.Head)
             return null;
         var view = _actors[0].View;
-        var hits = view.PickHead(ToView(view, point));
+        // A Santa hat isn't part of the Mii: clicks go to the hair under it.
+        var hits = view.PickHead(ToView(view, point)).Where(h => h.Shape != HeadShape.Hat).ToList();
 
         // Brows and eyes win over the glasses and hair in front of them, which would otherwise hide them.
         if (hits.Count > 0 && hits[0].Shape is HeadShape.Glass or HeadShape.Hair or HeadShape.Cap)

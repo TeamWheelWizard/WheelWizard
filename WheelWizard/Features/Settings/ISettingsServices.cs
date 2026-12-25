@@ -68,6 +68,12 @@ public interface ISettingsProperties
     Setting<int> FOCUSED_USER { get; }
     Setting<bool> ENABLE_ANIMATIONS { get; }
     Setting<bool> LOADING_MIIS { get; }
+
+    /// <summary>Santa hats, snow and lights in December.</summary>
+    Setting<bool> CHRISTMAS_DECORATIONS { get; }
+
+    /// <summary>Whether the Mii editor shows the Santa hat too (only matters with <see cref="CHRISTMAS_DECORATIONS"/> on).</summary>
+    Setting<bool> MII_EDITOR_HAT { get; }
     Setting<bool> SIDEBAR_COLLAPSED { get; }
     Setting<bool> TESTING_MODE_ENABLED { get; }
     Setting<double> SAVED_WINDOW_SCALE { get; }

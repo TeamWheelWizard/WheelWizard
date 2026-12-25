@@ -155,6 +155,7 @@ nl:
   helper_text:
     30_fps: Met deze instelling wordt het spel gedwongen om te draaien op 30 FPS (standaard
       is 60).
+    christmas_decorations: Kerstmutsen, sneeuw en lichtjes in december
     enable_animations: Dit schakelt de animaties in de Wheel Wizard-app in.
     end_with_exe: Locatie moet eindigen met ".exe".
     end_with_x: 'Locatie kan eindigen met:'
@@ -291,6 +292,7 @@ nl:
           Er zijn mogelijk netwerkproblemen.
       title: Wheel Wizard kan niet worden geüpdatet.
   option:
+    christmas_decorations: Kerstversiering
     dolphin_emulator_exe: Dolphin-emulator-executable
     dolphin_user_path: Dolphin-gebruiker-map
     enable_animations: Animaties inschakelen

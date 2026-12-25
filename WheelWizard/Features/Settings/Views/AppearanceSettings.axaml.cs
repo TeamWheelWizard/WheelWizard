@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
+using WheelWizard.Shared.Calendar;
 using WheelWizard.Views.Dialogs;
 using WheelWizard.Views.Shell;
 
@@ -22,13 +23,19 @@ public partial class AppearanceSettings : UserControl
         public override string ToString() => DisplayName;
     }
 
-    public AppearanceSettings(ISettingsManager settingsService, ISettingsLocalizationService localizationService)
+    public AppearanceSettings(
+        ISettingsManager settingsService,
+        ISettingsLocalizationService localizationService,
+        ISeasonalCalendar calendar
+    )
     {
         SettingsService = settingsService;
         LocalizationService = localizationService;
         InitializeComponent();
         EnableAnimations.IsChecked = SettingsService.ENABLE_ANIMATIONS.Get();
         LoadingMiis.IsChecked = SettingsService.LOADING_MIIS.Get();
+        ChristmasRow.IsVisible = calendar.IsChristmasSeason;
+        ChristmasDecorations.IsChecked = SettingsService.CHRISTMAS_DECORATIONS.Get();
         LoadSettings();
         _pageLoaded = true;
         WhWzLanguageDropdown.SelectionChanged += WhWzLanguageDropdown_OnSelectionChanged;
@@ -39,6 +46,9 @@ public partial class AppearanceSettings : UserControl
 
     private void LoadingMiis_OnClick(object sender, RoutedEventArgs e) =>
         SettingsEditing.Set(SettingsService, SettingsService.LOADING_MIIS, LoadingMiis.IsChecked == true);
+
+    private void ChristmasDecorations_OnClick(object sender, RoutedEventArgs e) =>
+        SettingsEditing.Set(SettingsService, SettingsService.CHRISTMAS_DECORATIONS, ChristmasDecorations.IsChecked == true);
 
     private void LoadSettings()
     {

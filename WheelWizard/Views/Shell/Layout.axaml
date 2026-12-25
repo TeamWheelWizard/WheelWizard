@@ -36,6 +36,9 @@
                                           Margin="5,0,5,0" AutomationProperties.Name="Wheel Wizard"
                                           PointerPressed="TitleLabel_OnPointerPressed" />
                 </StackPanel>
+                <!-- In December; clear of the wheel icon and the window buttons -->
+                <shellControls:FairyLights x:Name="FairyLights" IsVisible="False" Height="20" VerticalAlignment="Top"
+                                           Margin="{OnPlatform Default='40,0,150,0', macOS='84,0,14,0'}" />
             </Grid>
         </Border>
     <Grid Grid.Row="1" ColumnDefinitions="221,*" RowDefinitions="0,17,18,96,*,80" x:Name="CompleteGrid"

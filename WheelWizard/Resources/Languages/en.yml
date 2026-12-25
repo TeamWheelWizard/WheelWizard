@@ -257,6 +257,7 @@ en:
     name_must_between: Names must be between 3 and 10 characters long.
   helper_text:
     30_fps: This setting will force the game to run in 30 FPS (default is 60)
+    christmas_decorations: Santa hats, snow and lights during December
     enable_animations: This enables the animations in the Wheel Wizard app
     enable_recomp: Uses WiiCompiled as the home-page launcher. Turn this off to use
       Dolphin and Retro Rewind instead.
@@ -319,6 +320,8 @@ en:
       bigger: Bigger
       color: Color
       flip: Flip
+      hat_off: Take the Santa hat off
+      hat_on: Put the Santa hat on
       next: Next
       previous: Previous
       remove: Remove %{part}
@@ -640,6 +643,7 @@ en:
     repair_game: "Wheel Wizard can't find your game file. Is the drive it's on connected?"
     repair_action: "Fix in Settings"
   option:
+    christmas_decorations: Christmas Decorations
     dolphin_emulator_exe: Dolphin Emulator executable
     dolphin_user_path: Dolphin User Folder
     enable_animations: Enable Animations

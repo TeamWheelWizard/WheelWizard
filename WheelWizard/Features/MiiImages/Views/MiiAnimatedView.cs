@@ -48,6 +48,7 @@ public sealed class MiiAnimatedView : BaseMiiImage
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Grid _host = new();
     private readonly MiiImageView _still;
+    private string? _stillStudio;
 
     private MiiRealtimeView? _live;
     private MiiPerformer? _performer;
@@ -243,7 +244,7 @@ public sealed class MiiAnimatedView : BaseMiiImage
     {
         _mii = newMii;
         _studio =
-            newMii is not null && MiiStudioDataSerializer.Serialize(newMii, _calendar.IsAprilFirst) is { IsSuccess: true } serialized
+            newMii is not null && MiiStudioDataSerializer.Serialize(newMii, _calendar) is { IsSuccess: true } serialized
                 ? serialized.Value
                 : null;
         if (!IsImageAttached)
@@ -386,7 +387,11 @@ public sealed class MiiAnimatedView : BaseMiiImage
     private void ShowStill()
     {
         _still.ImageVariant = StillVariant ?? ImageVariant;
+        // The same Mii can look different now, e.g. when the Christmas decorations are switched off.
+        if (_mii is not null && _still.Mii == _mii && _stillStudio != _studio)
+            _still.RefreshCurrentMii();
         _still.Mii = _mii;
+        _stillStudio = _studio;
         _still.IsVisible = true;
         HeadMoved?.Invoke(null);
     }
@@ -423,7 +428,7 @@ public sealed class MiiAnimatedView : BaseMiiImage
         _leaving = true;
         _live!.IsPlaying = true;
         if (_mii is { } next)
-            _live!.Prewarm(next);
+            _live!.Prewarm(next, _studio);
         _performer!.Play(
             exit,
             ExitFadeSeconds,

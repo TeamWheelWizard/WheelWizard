@@ -103,6 +103,30 @@
                 </Border>
             </StackPanel>
 
+            <!-- Only in December -->
+            <Border x:Name="ChristmasRow" Classes="SettingsBlockStyle SettingsRowSingle" Margin="0,0,0,7">
+                <Grid ColumnDefinitions="*,Auto" MinHeight="40">
+                    <StackPanel Grid.Column="0"
+                                Margin="0,0,16,0"
+                                Spacing="3"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center">
+                        <components1:FormFieldLabel Text="{loc:T option.christmas_decorations}" />
+                        <SelectableTextBlock Classes="TinyText"
+                                             Text="{loc:T helper_text.christmas_decorations}"
+                                             TextAlignment="Left"
+                                             TextWrapping="Wrap" />
+                    </StackPanel>
+                    <components1:ToggleCheckBox Grid.Column="1"
+                              x:Name="ChristmasDecorations"
+                              Variant="Switch"
+                              IsChecked="True"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Center"
+                              Click="ChristmasDecorations_OnClick" />
+                </Grid>
+            </Border>
+
             <Border Classes="SettingsBottomSpacer" />
         </StackPanel>
     </ScrollViewer>
