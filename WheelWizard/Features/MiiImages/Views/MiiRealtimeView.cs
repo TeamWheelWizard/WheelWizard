@@ -340,9 +340,9 @@ public sealed partial class MiiRealtimeView : OpenGlControlBase
     /// Builds the heads of a Mii you're about to show (e.g. the other gender for a swap_gender event) so switching
     /// to it is instant. The last <see cref="RecentMiiCount"/> Miis stay cached.
     /// </summary>
-    public void Prewarm(Mii mii)
+    public void Prewarm(Mii mii, string? studioData = null)
     {
-        if (Serialize(mii) is { } studio)
+        if ((studioData ?? Serialize(mii)) is { } studio)
             Remember(studio, prewarm: true);
     }
 

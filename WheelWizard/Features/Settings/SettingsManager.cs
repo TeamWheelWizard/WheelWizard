@@ -233,6 +233,8 @@ public class SettingsManager : ISettingsManager, IDisposable
 
         ENABLE_ANIMATIONS = RegisterWhWz("EnableAnimations", true);
         LOADING_MIIS = RegisterWhWz("LoadingMiis", true);
+        CHRISTMAS_DECORATIONS = RegisterWhWz("ChristmasDecorations", true);
+        MII_EDITOR_HAT = RegisterWhWz("MiiEditorHat", true);
         SIDEBAR_COLLAPSED = RegisterWhWz("SidebarCollapsed", false);
         TESTING_MODE_ENABLED = RegisterWhWz("TestingModeEnabled", false);
         SAVED_WINDOW_SCALE = RegisterWhWz("WindowScale", 1.0, SettingValues.IsValidWindowScale);
@@ -356,6 +358,8 @@ public class SettingsManager : ISettingsManager, IDisposable
     public Setting<int> FOCUSED_USER { get; }
     public Setting<bool> ENABLE_ANIMATIONS { get; }
     public Setting<bool> LOADING_MIIS { get; }
+    public Setting<bool> CHRISTMAS_DECORATIONS { get; }
+    public Setting<bool> MII_EDITOR_HAT { get; }
     public Setting<bool> SIDEBAR_COLLAPSED { get; }
     public Setting<bool> TESTING_MODE_ENABLED { get; }
     public Setting<double> SAVED_WINDOW_SCALE { get; }

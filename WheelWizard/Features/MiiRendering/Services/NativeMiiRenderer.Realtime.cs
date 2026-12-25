@@ -49,6 +49,9 @@ public enum HeadShape
     Mask = 6,
     NoseLine = 7,
     Glass = 8,
+
+    /// <summary>The <see cref="SantaHat"/> of December: several meshes, one per colour.</summary>
+    Hat = 9,
 }
 
 /// <summary>How sharp a head's textures are. Small heads (lists, cards) don't need the full-size face texture.</summary>

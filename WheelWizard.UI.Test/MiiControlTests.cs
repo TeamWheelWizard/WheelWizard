@@ -30,6 +30,7 @@ public class MiiControlTests
         InstallThemes();
         var settings = Substitute.For<ISettingsManager>();
         settings.ENABLE_ANIMATIONS.Returns(new WhWzSetting<bool>("EnableAnimations", false));
+        settings.MII_EDITOR_HAT.Returns(new WhWzSetting<bool>("MiiEditorHat", true));
         var page = new WheelWizard.WiiManagement.MiiManagement.Views.Editor.MiiEditorPage(
             Substitute.For<WheelWizard.Views.Shell.Navigation.INavigationService>(),
             Substitute.For<IMiiDbService>(),
@@ -325,6 +326,64 @@ public class MiiControlTests
     }
 
     [AvaloniaFact]
+    public async Task StillMii_ReloadsWhenTheDecorationsAreSwitched()
+    {
+        var calendar = Substitute.For<ISeasonalCalendar>();
+        calendar.IsChristmas.Returns(true);
+        var images = InstallThemes(calendar: calendar);
+        var mii = MiiFactory.CreateDefaultMale();
+        var control = new MiiAnimatedImage
+        {
+            Width = 100,
+            Height = 100,
+            Mii = mii,
+            Performance = MiiPerformances.SidebarPlayer,
+        };
+        using var window = new UiTestWindow { Content = control };
+        window.Show();
+        window.UpdateLayout();
+        images.ClearReceivedCalls();
+
+        calendar.IsChristmas.Returns(false);
+        control.RefreshCurrentMii();
+        await images.Received(1).GetImageAsync(mii, Arg.Any<MiiImageSpecifications>());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InteractiveRendering_LeavesTheHatOffABareHead(bool bareHead)
+    {
+        var renderer = Substitute.For<IMiiNativeRenderer>();
+        var rendered = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        renderer
+            .RenderBufferAsync(Arg.Any<Mii>(), Arg.Any<string>(), Arg.Any<MiiImageSpecifications>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                rendered.TrySetResult(call.Arg<string>());
+                return Task.FromResult((OperationResult<NativeMiiPixelBuffer>)new OperationError { Message = "Rendering unavailable" });
+            });
+        var calendar = Substitute.For<ISeasonalCalendar>();
+        calendar.IsChristmas.Returns(true);
+        InstallThemes(renderer, calendar: calendar);
+        var mii = MiiFactory.CreateDefaultMale();
+        using var window = new UiTestWindow
+        {
+            Content = new Mii3DRender
+            {
+                Width = 100,
+                Height = 100,
+                BareHead = bareHead,
+                Mii = mii,
+            },
+        };
+        window.Show();
+        window.UpdateLayout();
+        var expected = MiiStudioDataSerializer.Serialize(mii, bareHead ? null : calendar).Value;
+        Assert.Equal(expected, await rendered.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [AvaloniaFact]
     public void AnimatedMiis_OnlyStartTheirLiveViewOnceScrolledIntoView()
     {
         InstallThemes(animate: true);
@@ -378,7 +437,11 @@ public class MiiControlTests
         Assert.Same(live, cards[0].GetVisualDescendants().OfType<MiiRealtimeView>().Single());
     }
 
-    private static IMiiImagesSingletonService InstallThemes(IMiiNativeRenderer? nativeRenderer = null, bool animate = false)
+    private static IMiiImagesSingletonService InstallThemes(
+        IMiiNativeRenderer? nativeRenderer = null,
+        bool animate = false,
+        ISeasonalCalendar? calendar = null
+    )
     {
         var images = Substitute.For<IMiiImagesSingletonService>();
         images
@@ -388,7 +451,7 @@ public class MiiControlTests
         settings.ENABLE_ANIMATIONS.Returns(new WhWzSetting<bool>("EnableAnimations", animate));
         new MiiControlThemes(
             images,
-            Substitute.For<ISeasonalCalendar>(),
+            calendar ?? Substitute.For<ISeasonalCalendar>(),
             nativeRenderer ?? Substitute.For<IMiiNativeRenderer>(),
             Substitute.For<IMiiAnimationLibrary>(),
             new RealRandomSystem(),

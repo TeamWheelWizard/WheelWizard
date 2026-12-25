@@ -18,6 +18,7 @@ using WheelWizard.MiiImages.Views;
 using WheelWizard.MiiRendering.Realtime;
 using WheelWizard.MiiRendering.Services;
 using WheelWizard.Settings;
+using WheelWizard.Settings.Views;
 using WheelWizard.Shared.Calendar;
 using WheelWizard.Views.Components;
 using WheelWizard.Views.Dialogs;
@@ -64,6 +65,7 @@ public partial class MiiEditorPage : UserControl, INavigationGuard, ILockedSideb
     private Section? _section;
     private MiiHeadGroup? _group;
     private MiiEditPart? _part;
+    private readonly bool _christmas;
 
     private Mii? _dragStart;
     private bool _colorOpen;
@@ -120,6 +122,8 @@ public partial class MiiEditorPage : UserControl, INavigationGuard, ILockedSideb
 
         _scene = new MiiEditorScene(renderer, animations, calendar, random.Random.Shared, _animate);
         StageHost.Children.Add(_scene);
+        _christmas = calendar.IsChristmas;
+        UpdateHat();
         _scene.Picked += girl => _ = PickAsync(girl);
         _scene.BodyClicked += part =>
         {
@@ -138,7 +142,7 @@ public partial class MiiEditorPage : UserControl, INavigationGuard, ILockedSideb
             _arrowAnchorDirty = true;
         };
         _scene.FrameDrawn += PositionOverlay;
-        _scene.FellBackToImages += () => PositionOverlay();
+        _scene.FellBackToImages += PositionOverlay;
         _scene.PointerWheelChanged += Scene_OnPointerWheelChanged;
 
         _previousButton = RoundButton("Chevron", "hover.mii_editor.previous", "Arrow", (_, _) => Cycle(-1));
@@ -417,6 +421,7 @@ public partial class MiiEditorPage : UserControl, INavigationGuard, ILockedSideb
         if (_session is null)
             return;
         var mii = _session.Mii;
+        UpdateHat();
         RebuildSidebar();
         UpdateTopActions(_session);
 
@@ -810,6 +815,24 @@ public partial class MiiEditorPage : UserControl, INavigationGuard, ILockedSideb
         if (_session is null)
             return;
         UpdateTopActions(_session);
+    }
+
+    /// <summary>The Santa hat is off when the user took it off, and while picking hair, which it would cover.</summary>
+    private void UpdateHat()
+    {
+        var wanted = _settings.MII_EDITOR_HAT.Get();
+        var pickingHair = _part == MiiEditPart.Hair;
+        _scene.SetBareHead(!wanted || pickingHair);
+        HatButton.IsVisible = _christmas;
+        HatButton.IsEnabled = !pickingHair;
+        HatButton.Tone = wanted ? ActionButtonTone.Brand : ActionButtonTone.Secondary;
+        ToolTip.SetTip(HatButton, t(wanted ? "hover.mii_editor.hat_off" : "hover.mii_editor.hat_on"));
+    }
+
+    private void HatButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        SettingsEditing.Set(_settings, _settings.MII_EDITOR_HAT, !_settings.MII_EDITOR_HAT.Get());
+        UpdateHat();
     }
 
     /// <summary>Undo/redo follow the history; save is only worth pressing for a new Mii or one that differs from what's stored.</summary>

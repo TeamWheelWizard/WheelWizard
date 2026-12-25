@@ -76,6 +76,14 @@ public partial class MiiRenderView : BaseMiiImage
         set => SetValue(InteractiveProperty, value);
     }
 
+    public static readonly StyledProperty<bool> BareHeadProperty = Mii3DRender.BareHeadProperty.AddOwner<MiiRenderView>();
+
+    public bool BareHead
+    {
+        get => GetValue(BareHeadProperty);
+        set => SetValue(BareHeadProperty, value);
+    }
+
     public MiiRenderView(IMiiImagesSingletonService images, ISeasonalCalendar calendar, IMiiNativeRenderer nativeRenderer)
         : base(images)
     {
@@ -150,7 +158,7 @@ public partial class MiiRenderView : BaseMiiImage
             return;
         }
 
-        var serialized = MiiStudioDataSerializer.Serialize(_currentMii, Calendar.IsAprilFirst);
+        var serialized = MiiStudioDataSerializer.Serialize(_currentMii, BareHead && Calendar.IsChristmas ? null : Calendar);
         if (serialized.IsFailure)
         {
             _studioData = null;

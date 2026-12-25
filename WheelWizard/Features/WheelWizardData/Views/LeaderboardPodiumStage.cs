@@ -287,9 +287,7 @@ public sealed class LeaderboardPodiumStage : Panel
     private Actor CreateLive(int place, Mii mii)
     {
         var actor = new Actor(place, mii);
-        var studio = MiiStudioDataSerializer.Serialize(mii, _calendar?.IsAprilFirst ?? false) is { IsSuccess: true } serialized
-            ? serialized.Value
-            : null;
+        var studio = MiiStudioDataSerializer.Serialize(mii, _calendar) is { IsSuccess: true } serialized ? serialized.Value : null;
         var view = new MiiRealtimeView(_renderer!)
         {
             IsHitTestVisible = false,

@@ -43,7 +43,7 @@ public class MiiImagesSingletonService : IMiiImagesSingletonService, IDisposable
         if (mii == null)
             return Fail("Mii cannot be null.");
 
-        var data = MiiStudioDataSerializer.Serialize(mii, _calendar.IsAprilFirst);
+        var data = MiiStudioDataSerializer.Serialize(mii, _calendar);
         if (data.IsFailure)
         {
             _logger.LogWarning(
