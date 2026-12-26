@@ -55,6 +55,7 @@ public interface IRecompDolphinDataService
 
     /// <summary>Apply a confirmed settings change even if the same NAND mode was already selected.</summary>
     OperationResult ApplySelectedNand();
+    OperationResult SwitchToPrivateNand();
     NandRepair? CheckNandForRepair();
     OperationResult RepairNand(NandRepair repair, string? backupPath);
 }
@@ -397,13 +398,14 @@ public sealed class RecompDolphinDataService(
 
     public OperationResult ApplyPathsToRecompConfig() => ApplyPathsToRecompConfig(explicitChoice: false);
 
-    private OperationResult ApplyPathsToRecompConfig(bool explicitChoice)
+    public OperationResult SwitchToPrivateNand() => ApplyPathsToRecompConfig(explicitChoice: true, disableSharing: true);
+
+    private OperationResult ApplyPathsToRecompConfig(bool explicitChoice, bool disableSharing = false)
     {
-        var nandFolderPath = NandFolderPath is { } nand ? NormalizeFolder(nand) : null;
         try
         {
-            // an interrupted swap can leave the player's only copy under its backup name.
-            if (nandFolderPath is null && !IsSharingEnabled && CopyEnabled)
+            // check before changing the preference, since wii data tools follow it immediately.
+            if ((disableSharing || !IsSharingEnabled) && CopyEnabled && !fileSystem.Directory.Exists(paths.NandCopyFolderPath))
             {
                 var parent = fileSystem.Path.GetDirectoryName(paths.NandCopyFolderPath)!;
                 if (fileSystem.Directory.Exists(parent) && fileSystem.Directory.EnumerateDirectories(parent, "Nand.backup-*").Any())
@@ -412,6 +414,14 @@ public sealed class RecompDolphinDataService(
                     );
             }
 
+            if (disableSharing)
+            {
+                SetSharingEnabled(false);
+                if (IsSharingEnabled)
+                    return Fail("Wheel Wizard could not turn off Dolphin data sharing.");
+            }
+
+            var nandFolderPath = NandFolderPath is { } nand ? NormalizeFolder(nand) : null;
             // The backend owns creating Config.toml, so reread first: right after an install the
             // file is brand new and this manager may never have seen it. Without a file there is
             // nothing to configure yet, and the next successful install applies this again.

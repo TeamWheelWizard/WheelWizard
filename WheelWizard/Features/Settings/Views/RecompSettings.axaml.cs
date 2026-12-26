@@ -217,8 +217,7 @@ public partial class RecompSettings : UserControl
 
         if (ShareDolphinData.IsChecked != true)
         {
-            DolphinData.SetSharingEnabled(false);
-            await ApplyNandSettingAsync();
+            await ApplyNandSettingAsync(DolphinData.SwitchToPrivateNand);
             LoadSettings();
             return;
         }
@@ -258,7 +257,7 @@ public partial class RecompSettings : UserControl
         }
         else
         {
-            await ApplyNandSettingAsync();
+            await ApplyNandSettingAsync(DolphinData.ApplySelectedNand);
         }
         LoadSettings();
     }
@@ -311,7 +310,7 @@ public partial class RecompSettings : UserControl
             // A clone is private data, so completing one also leaves direct sharing mode.
             DolphinData.SetCopyEnabled(true);
             DolphinData.SetSharingEnabled(false);
-            if (await ApplyNandSettingAsync())
+            if (await ApplyNandSettingAsync(DolphinData.ApplySelectedNand))
                 ViewUtils.ShowSnackbar(t("status.recomp_dolphin_data_cloned"));
         }
         finally
@@ -326,13 +325,9 @@ public partial class RecompSettings : UserControl
     /// The runtime reads <c>paths.nand_root</c> from its Config.toml at launch, so a changed sharing
     /// choice takes effect on the next launch without reinstalling anything.
     /// </summary>
-    private async Task<bool> ApplyNandSettingAsync()
+    private static async Task<bool> ApplyNandSettingAsync(Func<OperationResult> apply)
     {
-        var dolphinData = DolphinData;
-        if (dolphinData is null)
-            return false;
-
-        var result = await Task.Run(dolphinData.ApplySelectedNand);
+        var result = await Task.Run(apply);
         if (result.IsFailure)
             MessageTranslationHelper.ShowMessage(result.Error);
         return result.IsSuccess;

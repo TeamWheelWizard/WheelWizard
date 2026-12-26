@@ -598,6 +598,38 @@ public class RecompConfigPathsTests
     }
 
     [Fact]
+    public void InterruptedSwap_LeavesWiiDataToolsOnTheSharedNandUntilTheCopyIsRestored()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Service.SetCopyEnabled(true);
+        var backup = Clone + ".backup-20261226-000000";
+        fixture.Fs.Directory.CreateDirectory(backup);
+
+        Assert.True(fixture.Service.SwitchToPrivateNand().IsFailure);
+        Assert.True(fixture.Service.IsSharingEnabled);
+        Assert.Equal(Shared, fixture.Service.NandFolderPath);
+        Assert.Equal(Shared, fixture.NandRoot.Get());
+
+        fixture.Fs.Directory.Move(backup, Clone);
+        Assert.True(fixture.Service.SwitchToPrivateNand().IsSuccess);
+        Assert.False(fixture.Service.IsSharingEnabled);
+        Assert.Equal(Clone, fixture.Service.NandFolderPath);
+        Assert.Equal(Clone, fixture.NandRoot.Get());
+    }
+
+    [Fact]
+    public void SwitchToPrivateNand_WithoutACopyUsesTheRuntimeNand()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Clone + ".backup-20261226-000000");
+
+        Assert.True(fixture.Service.SwitchToPrivateNand().IsSuccess);
+        Assert.False(fixture.Service.IsSharingEnabled);
+        Assert.Null(fixture.Service.NandFolderPath);
+        Assert.Equal("", fixture.NandRoot.Get());
+    }
+
+    [Fact]
     public void InterruptedSwap_DoesNotSwitchToAnEmptyNandWhenSharingIsDisabled()
     {
         var fixture = WithSettings(Shared, new byte[256]);
