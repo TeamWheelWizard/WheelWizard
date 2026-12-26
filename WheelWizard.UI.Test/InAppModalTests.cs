@@ -12,6 +12,8 @@ using WheelWizard.CrashReporting;
 using WheelWizard.CrashReporting.Presentation;
 using WheelWizard.CustomDistributions;
 using WheelWizard.CustomDistributions.Presentation;
+using WheelWizard.Recomp;
+using WheelWizard.Recomp.Presentation;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
 using WheelWizard.Shared;
@@ -29,6 +31,32 @@ namespace WheelWizard.UI.Test;
 
 public class InAppModalTests
 {
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task NandRepair_RequiresExplicitConsentToGenerateSettings(bool blank, bool accept)
+    {
+        using var owner = new ModalTestWindow();
+        owner.Resources[WindowAppearance.ControlAnimationDurationResourceKey] = TimeSpan.Zero;
+        owner.Show();
+        var presentation = new RecompPresentation(Substitute.For<IFilePickerService>());
+        var choice = presentation.ChooseNandRepairAsync(new NandRepair("/dolphin/Wii", true, blank));
+        Layout(owner);
+        var prompt = Assert.IsType<YesNoWindow>(owner.Modals.TopModal);
+        Assert.Contains("private copy", prompt.FindControl<SelectableTextBlock>("ExtraTextBlock")!.Text);
+        Click(owner, prompt.FindControl<ActionButton>("NoButton")!);
+        if (blank)
+        {
+            var warning = Assert.IsType<YesNoWindow>(owner.Modals.TopModal);
+            Assert.Contains("online play", warning.FindControl<SelectableTextBlock>("ExtraTextBlock")!.Text);
+            Click(owner, warning.FindControl<ActionButton>(accept ? "YesButton" : "NoButton")!);
+        }
+        var result = await choice.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(accept, result is not null);
+        Assert.Null(result?.BackupPath);
+    }
+
     [AvaloniaTheory]
     [InlineData(CrashReportSource.WiiCompiled, PatchStatus.Present, true)]
     [InlineData(CrashReportSource.Dolphin, PatchStatus.Indexed, true)]

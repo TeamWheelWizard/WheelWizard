@@ -8,6 +8,8 @@ using WheelWizard.Shared.IO;
 
 namespace WheelWizard.Recomp;
 
+public sealed record NandRepair(string Folder, bool Shared, bool CanRegenerate);
+
 public interface IRecompDolphinDataService
 {
     bool IsSharingEnabled { get; }
@@ -53,6 +55,8 @@ public interface IRecompDolphinDataService
 
     /// <summary>Apply a confirmed settings change even if the same NAND mode was already selected.</summary>
     OperationResult ApplySelectedNand();
+    NandRepair? CheckNandForRepair();
+    OperationResult RepairNand(NandRepair repair, string? backupPath);
 }
 
 public sealed class RecompDolphinDataService(
@@ -158,12 +162,116 @@ public sealed class RecompDolphinDataService(
 
     public void ForgetNandChoice() => settings.Set(settings.RECOMP_NAND_CHOICE_MADE, false);
 
-    public OperationResult CopyNandForRecomp()
+    public NandRepair? CheckNandForRepair()
     {
-        var source = SourceNandFolderPath;
-        if (source is null)
-            return Fail("No Dolphin Wii data folder was found to copy.");
+        try
+        {
+            if (NandFolderPath is not { } root || !SamePath(settings.Get(settings.RECOMP_NAND_ROOT), root))
+                return null;
 
+            var path = NandSettings.FilePath(fileSystem, root);
+            if (!fileSystem.File.Exists(path) || NandSettings.Read(fileSystem, path) is not { } bytes)
+                return null;
+
+            return NandSettings.CanRegenerate(bytes) is { } regenerate ? new(root, IsSharingEnabled, regenerate) : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // leave unreadable files to the runtime's existing diagnostics.
+            return null;
+        }
+    }
+
+    public OperationResult RepairNand(NandRepair repair, string? backupPath)
+    {
+        try
+        {
+            recompSettings.ReloadSettings(paths.ConfigFilePath);
+            if (!fileSystem.File.Exists(paths.ConfigFilePath) || CheckNandForRepair() != repair)
+                return Fail("The selected Wii data changed. Try launching again.");
+
+            byte[]? replacement = null;
+            if (backupPath is not null)
+            {
+                replacement = NandSettings.Read(fileSystem, backupPath);
+                if (replacement is null || !NandSettings.IsValidBackup(replacement))
+                    return Fail("This backup does not contain valid Wii settings. Select setting.txt from this console's backup.");
+            }
+            else if (!repair.CanRegenerate)
+                return Fail("Restore this console's settings from a backup.");
+
+            // moving the copy can also break links pointing into it from dolphin.
+            if (SourceNandFolderPath is { } source && (Overlaps(source, paths.NandCopyFolderPath) || HasLinkedData(source)))
+                return Fail("Dolphin's Wii data contains links or overlaps the WiiCompiled copy. Repair stopped to protect both folders.");
+
+            if (!repair.Shared)
+            {
+                RepairCopy(repair, replacement);
+                return Ok();
+            }
+
+            var result = CopyNandForRecomp(repair.Folder, () => RepairCopy(repair, replacement));
+            if (result.IsFailure)
+                return result;
+
+            if (!settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, true) || !settings.Set(settings.RECOMP_USE_DOLPHIN_DATA, false))
+                return Fail("Wheel Wizard could not switch to the repaired copy.");
+            return ApplySelectedNand();
+        }
+        catch (Exception exception)
+        {
+            return Fail($"Could not repair the Wii settings: {exception.Message}");
+        }
+    }
+
+    private bool HasLinkedData(string folder)
+    {
+        foreach (var entry in fileSystem.DirectoryInfo.New(folder).EnumerateFileSystemInfos())
+        {
+            if (entry.LinkTarget is not null || (entry is IDirectoryInfo directory && HasLinkedData(directory.FullName)))
+                return true;
+        }
+        return false;
+    }
+
+    private void RepairCopy(NandRepair repair, byte[]? replacement)
+    {
+        var path = NandSettings.FilePath(fileSystem, paths.NandCopyFolderPath);
+        var parent = fileSystem.Path.GetDirectoryName(path)!;
+        var resolvedRoot = fileSystem.ResolveLinkedFolder(paths.NandCopyFolderPath);
+        var expectedParent = fileSystem.Path.GetDirectoryName(NandSettings.FilePath(fileSystem, resolvedRoot))!;
+        if (
+            fileSystem.DirectoryInfo.New(paths.NandCopyFolderPath).LinkTarget is not null
+            || !SamePath(fileSystem.ResolveLinkedFolder(parent), expectedParent)
+            || fileSystem.IsSymlink(path)
+        )
+            throw new IOException("Cannot repair linked Wii settings.");
+        if (NandSettings.Read(fileSystem, path) is not { } current || NandSettings.CanRegenerate(current) != repair.CanRegenerate)
+            throw new IOException("The Wii settings changed. Try launching again.");
+
+        var backup = $"{path}.backup-{fileSystem.Path.GetRandomFileName()}";
+        if (replacement is null)
+        {
+            // wiicompiled creates missing settings on first boot.
+            fileSystem.File.Move(path, backup);
+            return;
+        }
+
+        // a fixed .bak could be the user's only good backup.
+        var staged = $"{path}.{fileSystem.Path.GetRandomFileName()}";
+        using (var stream = fileSystem.File.Open(staged, FileMode.CreateNew, FileAccess.Write))
+        {
+            stream.Write(replacement);
+            stream.Flush(flushToDisk: true);
+        }
+        fileSystem.File.Replace(staged, path, backup, ignoreMetadataErrors: true);
+    }
+
+    public OperationResult CopyNandForRecomp() =>
+        SourceNandFolderPath is { } source ? CopyNandForRecomp(source, null) : Fail("No Dolphin Wii data folder was found to copy.");
+
+    private OperationResult CopyNandForRecomp(string source, Action? repair)
+    {
         var destination = paths.NandCopyFolderPath;
         string? backup;
         try
@@ -185,6 +293,7 @@ public sealed class RecompDolphinDataService(
         try
         {
             CopyDirectory(source, destination);
+            repair?.Invoke();
         }
         catch (Exception exception)
         {

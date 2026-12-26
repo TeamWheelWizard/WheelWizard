@@ -173,6 +173,28 @@ public class RecompLauncherTests
         await fixture.Install.Received(1).LaunchAsync(CancellationToken.None);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Launch_OnlyStartsAfterConfirmedSuccessfulNandRepair(bool confirm, bool succeeds)
+    {
+        using var fixture = new Fixture();
+        var repair = new NandRepair("/dolphin/Wii", true, true);
+        fixture.Install.ReconcileForLaunchAsync(Arg.Any<IProgress<RecompInstallProgress>>(), fixture.Cancellation.Token).Returns(Ok());
+        fixture.Install.LaunchAsync(CancellationToken.None).Returns(Ok());
+        fixture.Nand.CheckNandForRepair().Returns(repair);
+        fixture.Presentation.ChooseNandRepairAsync(repair).Returns(confirm ? new NandRepairChoice("backup") : null);
+        fixture.Nand.RepairNand(repair, "backup").Returns(succeeds ? Ok() : (OperationResult)Fail("disk full"));
+
+        var result = await fixture.Launcher.Launch();
+
+        await fixture.Presentation.Received(1).ChooseNandRepairAsync(repair);
+        fixture.Nand.Received(confirm ? 1 : 0).RepairNand(repair, "backup");
+        await fixture.Install.Received(succeeds ? 1 : 0).LaunchAsync(CancellationToken.None);
+        Assert.Equal(succeeds, result.IsSuccess);
+    }
+
     [Fact]
     public async Task CrashedGame_ShowsTheCrashDialogInsteadOfTheExitCode()
     {

@@ -765,6 +765,18 @@ en:
     updating_dolphin: Updating Dolphin Emulator
     updating_recomp: Updating WiiCompiled
   question:
+    nand_repair:
+      title: WiiCompiled cannot read your Wii settings
+      blank: The Wii settings file is blank. If you have a backup of setting.txt from this console, select it to restore your original identity and launch.
+      serial: The serial number is too long for WiiCompiled. Select a working backup of setting.txt from this console to restore it and launch.
+      shared: Close Dolphin first. Wheel Wizard will switch to a private copy of your current saves and Miis. Dolphin stays unchanged and any older copy is backed up.
+      copy: Only the settings file in your private copy will change. Your saves and Miis will stay in place.
+      restore: Select backup
+      no_backup: No backup
+      select: Select setting.txt from this console's backup
+      generate: Create new Wii settings?
+      warning: WiiCompiled will generate a new console identity. This can affect online play. Your saves and Miis will be kept and the blank file will be backed up.
+      launch: Repair and launch
     apply_language_settings:
       extra: Do you want to apply the new language settings?
       title: This will close the current window and open a new one with the new language

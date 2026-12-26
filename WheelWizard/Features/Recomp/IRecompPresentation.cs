@@ -38,10 +38,13 @@ public sealed record RecompOperation(IProgress<RecompOperationProgress>? Progres
     }
 }
 
+public sealed record NandRepairChoice(string? BackupPath);
+
 public interface IRecompPresentation
 {
     Task<bool> ConfirmUseDolphinDataAsync();
     Task<bool> ConfirmCopyDolphinDataAsync();
     Task<bool> ConfirmOfflineInstallAsync();
+    Task<NandRepairChoice?> ChooseNandRepairAsync(NandRepair repair);
     Task<OperationResult> RunAsync(RecompOperationKind kind, Func<RecompOperation, Task<OperationResult>> operation);
 }
