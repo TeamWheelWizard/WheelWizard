@@ -477,6 +477,41 @@ public class RecompConfigPathsTests
     }
 
     [Fact]
+    public void RepairNand_AllowsUnrelatedDolphinLinksWhenRepairingOnlyTheCopy()
+    {
+        var fixture = WithSettings(Clone, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Shared);
+        fixture.Fs.Directory.CreateDirectory("/other");
+        fixture.Fs.File.WriteAllText("/other/miis", "original");
+        fixture.Fs.Directory.CreateSymbolicLink(Shared + "/shared2", "/other");
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+
+        var result = fixture.Service.RepairNand(repair, null);
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal("original", fixture.Fs.File.ReadAllText("/other/miis"));
+        Assert.False(fixture.Fs.File.Exists(Clone + SettingsFile));
+    }
+
+    [Fact]
+    public void RepairNand_FailedPreferenceSaveRestoresFlagsAndPreviousCopy()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Clone);
+        fixture.Fs.File.WriteAllText(Clone + "/rksys.dat", "previous");
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        fixture.UseDolphinData.SetValidation(value => value);
+
+        Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+
+        Assert.True(fixture.Service.IsSharingEnabled);
+        Assert.False(fixture.Service.CopyEnabled);
+        Assert.Equal(Shared, fixture.NandRoot.Get());
+        Assert.Equal("previous", fixture.Fs.File.ReadAllText(Clone + "/rksys.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+    }
+
+    [Fact]
     public void RepairNand_RefusesDolphinTitleLinkedIntoCopy()
     {
         var fixture = WithSettings(Clone, new byte[256]);

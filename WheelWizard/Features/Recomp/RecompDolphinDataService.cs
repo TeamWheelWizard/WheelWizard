@@ -201,7 +201,7 @@ public sealed class RecompDolphinDataService(
                 return Fail("Restore this console's settings from a backup.");
 
             // moving the copy can also break links pointing into it from dolphin.
-            if (SourceNandFolderPath is { } source && (Overlaps(source, paths.NandCopyFolderPath) || HasLinkedData(source)))
+            if (SourceNandFolderPath is { } source && (Overlaps(source, paths.NandCopyFolderPath) || HasUnsafeLinks(source, repair.Shared)))
                 return Fail("Dolphin's Wii data contains links or overlaps the WiiCompiled copy. Repair stopped to protect both folders.");
 
             if (!repair.Shared)
@@ -210,13 +210,25 @@ public sealed class RecompDolphinDataService(
                 return Ok();
             }
 
-            var result = CopyNandForRecomp(repair.Folder, () => RepairCopy(repair, replacement));
-            if (result.IsFailure)
-                return result;
+            var result = CopyNandForRecomp(
+                repair.Folder,
+                () =>
+                {
+                    RepairCopy(repair, replacement);
 
-            if (!settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, true) || !settings.Set(settings.RECOMP_USE_DOLPHIN_DATA, false))
-                return Fail("Wheel Wizard could not switch to the repaired copy.");
-            return ApplySelectedNand();
+                    // saving the sharing preference writes both flags in one config.json update.
+                    var previous = CopyEnabled;
+                    if (
+                        !settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, true, skipSave: true)
+                        || !settings.Set(settings.RECOMP_USE_DOLPHIN_DATA, false)
+                    )
+                    {
+                        settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, previous, skipSave: true);
+                        throw new IOException("Wheel Wizard could not switch to the repaired copy.");
+                    }
+                }
+            );
+            return result.IsFailure ? result : ApplySelectedNand();
         }
         catch (Exception exception)
         {
@@ -224,11 +236,20 @@ public sealed class RecompDolphinDataService(
         }
     }
 
-    private bool HasLinkedData(string folder)
+    private bool HasUnsafeLinks(string folder, bool copying)
     {
         foreach (var entry in fileSystem.DirectoryInfo.New(folder).EnumerateFileSystemInfos())
         {
-            if (entry.LinkTarget is not null || (entry is IDirectoryInfo directory && HasLinkedData(directory.FullName)))
+            if (entry.LinkTarget is not null)
+            {
+                if (
+                    copying
+                    || entry.ResolveLinkTarget(returnFinalTarget: true) is not { } target
+                    || Overlaps(target.FullName, paths.NandCopyFolderPath)
+                )
+                    return true;
+            }
+            else if (entry is IDirectoryInfo directory && HasUnsafeLinks(directory.FullName, copying))
                 return true;
         }
         return false;
