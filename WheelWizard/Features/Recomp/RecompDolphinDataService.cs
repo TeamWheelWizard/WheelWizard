@@ -214,7 +214,16 @@ public sealed class RecompDolphinDataService(
             }
 
             var result = CopyNandForRecomp(repair.Folder, repair, replacement);
-            return result.IsFailure ? result : ApplySelectedNand();
+            if (result.IsFailure)
+                return result;
+
+            var applied = ApplySelectedNand();
+            if (applied.IsFailure || !fileSystem.File.Exists(paths.ConfigFilePath))
+            {
+                var reason = applied.IsFailure ? applied.Error.Message : "Config.toml is missing.";
+                return Fail($"The repaired private copy is selected, but configuration failed. {reason} Try launching again.");
+            }
+            return Ok();
         }
         catch (Exception exception)
         {
@@ -282,12 +291,21 @@ public sealed class RecompDolphinDataService(
 
         // a fixed .bak could be the user's only good backup.
         var staged = $"{path}.{fileSystem.Path.GetRandomFileName()}";
-        using (var stream = fileSystem.File.Open(staged, FileMode.CreateNew, FileAccess.Write))
+        var stream = fileSystem.File.Open(staged, FileMode.CreateNew, FileAccess.Write);
+        try
         {
-            stream.Write(replacement);
-            stream.Flush(flushToDisk: true);
+            using (stream)
+            {
+                stream.Write(replacement);
+                stream.Flush(flushToDisk: true);
+            }
+            fileSystem.File.Replace(staged, path, backup, ignoreMetadataErrors: true);
         }
-        fileSystem.File.Replace(staged, path, backup, ignoreMetadataErrors: true);
+        catch
+        {
+            fileSystem.TryDeleteFile(staged);
+            throw;
+        }
     }
 
     public OperationResult CopyNandForRecomp() =>
@@ -384,6 +402,16 @@ public sealed class RecompDolphinDataService(
         var nandFolderPath = NandFolderPath is { } nand ? NormalizeFolder(nand) : null;
         try
         {
+            // an interrupted swap can leave the player's only copy under its backup name.
+            if (nandFolderPath is null && !IsSharingEnabled && CopyEnabled)
+            {
+                var parent = fileSystem.Path.GetDirectoryName(paths.NandCopyFolderPath)!;
+                if (fileSystem.Directory.Exists(parent) && fileSystem.Directory.EnumerateDirectories(parent, "Nand.backup-*").Any())
+                    return Fail(
+                        $"The selected Wii data copy is missing. Restore your Nand.backup-* folder as Nand in {parent} before launching."
+                    );
+            }
+
             // The backend owns creating Config.toml, so reread first: right after an install the
             // file is brand new and this manager may never have seen it. Without a file there is
             // nothing to configure yet, and the next successful install applies this again.
