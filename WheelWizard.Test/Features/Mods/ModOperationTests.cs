@@ -236,6 +236,37 @@ public class ModOperationTests
     }
 
     [Fact]
+    public async Task LaunchAfterReloadThrew_LoadsTheModsAgain()
+    {
+        var fixture = new Fixture();
+        fixture.Write("Custom/custom.bin", "mod");
+        var target = Path.Combine(fixture.Paths.RootFolderPath, "Target");
+        var installation = Substitute.For<IModInstallationService>();
+        installation
+            .LoadModsAsync()
+            .Returns(
+                _ => throw new IOException("unreadable"),
+                _ => new ObservableCollection<Mod>
+                {
+                    new() { Title = "Custom", IsEnabled = true },
+                }
+            );
+        var manager = new ModManager(
+            installation,
+            Substitute.For<IModPatchConversionService>(),
+            fixture.Fs,
+            fixture.Paths,
+            Substitute.For<IProcessLauncher>(),
+            NullLogger<ModManager>.Instance
+        );
+        await Assert.ThrowsAsync<IOException>(manager.ReloadAsync);
+
+        Assert.True((await new ModsLaunchService(manager, fixture.Fs, fixture.Paths).PrepareModsForLaunch(target)).IsSuccess);
+
+        Assert.Equal("mod", fixture.Fs.File.ReadAllText(Path.Combine(target, "custom.bin")));
+    }
+
+    [Fact]
     public async Task ArchiveInstallation_RoundTripsMetadataAndNestedContentsWithoutUi()
     {
         var fixture = new Fixture();

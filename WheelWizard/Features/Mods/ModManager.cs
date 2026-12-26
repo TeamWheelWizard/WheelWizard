@@ -20,7 +20,7 @@ public interface IModManager : INotifyPropertyChanged
 
     Task<OperationResult> ReloadAsync();
 
-    /// <summary>Waits for a reload that is still running, so <see cref="Mods"/> is not read before it is filled.</summary>
+    /// <summary>Waits for a reload that is still running, so <see cref="Mods"/> is not read before it is filled. Retries one that threw.</summary>
     Task WaitForReloadAsync();
 
     Task<OperationResult> SaveModsAsync();
@@ -119,7 +119,7 @@ public sealed class ModManager : IModManager
 
     public Task<OperationResult> ReloadAsync() => _reload = LoadModsAsync();
 
-    public Task WaitForReloadAsync() => _reload;
+    public Task WaitForReloadAsync() => _reload.IsFaulted ? ReloadAsync() : _reload;
 
     private async Task<OperationResult> LoadModsAsync()
     {
