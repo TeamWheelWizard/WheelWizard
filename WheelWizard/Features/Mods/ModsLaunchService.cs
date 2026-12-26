@@ -7,7 +7,7 @@ namespace WheelWizard.Mods;
 
 public interface IModsLaunchService
 {
-    bool ShouldAskToClearTargetFolder(string targetFolderPath);
+    Task<bool> ShouldAskToClearTargetFolderAsync(string targetFolderPath);
 
     Task<OperationResult> PrepareModsForLaunch(
         string targetFolderPath,
@@ -28,8 +28,9 @@ public sealed class ModsLaunchService(IModManager modManager, IFileSystem fileSy
         Func<OperationResult>? onValidated = null
     )
     {
+        await modManager.WaitForReloadAsync();
         var mods = modManager.Mods.Where(mod => mod.IsEnabled).Reverse().ToArray();
-        var clear = mods.Length == 0 && clearTargetFolderWhenNoEnabledMods && ShouldAskToClearTargetFolder(targetFolderPath);
+        var clear = mods.Length == 0 && clearTargetFolderWhenNoEnabledMods && HasPatchesWithoutEnabledMods(targetFolderPath);
 
         // Build the final file list
         var finalFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // relative path -> source file path
@@ -126,7 +127,13 @@ public sealed class ModsLaunchService(IModManager modManager, IFileSystem fileSy
         );
     }
 
-    public bool ShouldAskToClearTargetFolder(string targetFolderPath) =>
+    public async Task<bool> ShouldAskToClearTargetFolderAsync(string targetFolderPath)
+    {
+        await modManager.WaitForReloadAsync();
+        return HasPatchesWithoutEnabledMods(targetFolderPath);
+    }
+
+    private bool HasPatchesWithoutEnabledMods(string targetFolderPath) =>
         !modManager.Mods.Any(mod => mod.IsEnabled)
         && fileSystem.Directory.Exists(targetFolderPath)
         && fileSystem.Directory.EnumerateFiles(targetFolderPath).Any();

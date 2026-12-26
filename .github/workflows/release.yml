@@ -30,6 +30,7 @@ jobs:
       - name: Run tests
         run: dotnet test WheelWizard.sln --configuration Release --no-restore --verbosity normal
 
+      # for a fast startup the app is precompiled, and unpacked to disk once instead of into memory on every launch
       - name: Publish Windows x64
         run: >
           dotnet publish WheelWizard/WheelWizard.csproj
@@ -39,7 +40,8 @@ jobs:
           --self-contained true
           /p:UseAppHost=true
           /p:PublishSingleFile=true
-          /p:IncludeNativeLibrariesForSelfExtract=true
+          /p:PublishReadyToRun=true
+          /p:IncludeAllContentForSelfExtract=true
           /p:EnableCompressionInSingleFile=true
 
       - name: Publish Linux x64
@@ -51,7 +53,8 @@ jobs:
           --self-contained true
           /p:UseAppHost=true
           /p:PublishSingleFile=true
-          /p:IncludeNativeLibrariesForSelfExtract=true
+          /p:PublishReadyToRun=true
+          /p:IncludeAllContentForSelfExtract=true
           /p:EnableCompressionInSingleFile=true
 
       - name: Publish Linux ARM64
@@ -63,7 +66,8 @@ jobs:
           --self-contained true
           /p:UseAppHost=true
           /p:PublishSingleFile=true
-          /p:IncludeNativeLibrariesForSelfExtract=true
+          /p:PublishReadyToRun=true
+          /p:IncludeAllContentForSelfExtract=true
           /p:EnableCompressionInSingleFile=true
 
       - name: Stage release assets

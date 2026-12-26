@@ -27,7 +27,7 @@ public class RecompLauncher(
         try
         {
             var target = distributionPaths.PatchesFolderPath;
-            var clear = modsLaunchService.ShouldAskToClearTargetFolder(target) && await launchPrompts.ConfirmPatchCleanupAsync();
+            var clear = await modsLaunchService.ShouldAskToClearTargetFolderAsync(target) && await launchPrompts.ConfirmPatchCleanupAsync();
             var modsResult = await modPresentation.RunAsync(
                 (progress, _) => modsLaunchService.PrepareModsForLaunch(target, clear, progress)
             );

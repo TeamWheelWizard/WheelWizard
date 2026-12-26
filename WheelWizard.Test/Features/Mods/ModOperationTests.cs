@@ -191,11 +191,48 @@ public class ModOperationTests
         manager.Mods.Returns(new ObservableCollection<Mod>());
         var service = new ModsLaunchService(manager, fixture.Fs, fixture.Paths);
         var target = Path.GetDirectoryName(file)!;
-        Assert.True(service.ShouldAskToClearTargetFolder(target));
+        Assert.True(await service.ShouldAskToClearTargetFolderAsync(target));
 
         Assert.True((await service.PrepareModsForLaunch(target, clear)).IsSuccess);
 
         Assert.Equal(!clear, fixture.Fs.File.Exists(file));
+    }
+
+    [Fact]
+    public async Task LaunchWhileModsAreLoading_WaitsForThemInsteadOfTreatingThemAsMissing()
+    {
+        var fixture = new Fixture();
+        fixture.Write("Custom/custom.bin", "mod");
+        var target = Path.GetDirectoryName(fixture.Write("Target/old.bin", "old"))!;
+        var loading = new TaskCompletionSource<OperationResult<ObservableCollection<Mod>>>();
+        var installation = Substitute.For<IModInstallationService>();
+        installation.LoadModsAsync().Returns(loading.Task);
+        var manager = new ModManager(
+            installation,
+            Substitute.For<IModPatchConversionService>(),
+            fixture.Fs,
+            fixture.Paths,
+            Substitute.For<IProcessLauncher>(),
+            NullLogger<ModManager>.Instance
+        );
+        var service = new ModsLaunchService(manager, fixture.Fs, fixture.Paths);
+
+        var reload = manager.ReloadAsync();
+        var asking = service.ShouldAskToClearTargetFolderAsync(target);
+        var preparing = service.PrepareModsForLaunch(target);
+        Assert.False(asking.IsCompleted);
+        Assert.False(preparing.IsCompleted);
+        loading.SetResult(
+            new ObservableCollection<Mod>
+            {
+                new() { Title = "Custom", IsEnabled = true },
+            }
+        );
+
+        Assert.True((await reload).IsSuccess);
+        Assert.False(await asking);
+        Assert.True((await preparing).IsSuccess);
+        Assert.Equal("mod", fixture.Fs.File.ReadAllText(Path.Combine(target, "custom.bin")));
     }
 
     [Fact]

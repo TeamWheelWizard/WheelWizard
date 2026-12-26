@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Logging;
+using Avalonia.Threading;
 using Serilog;
 using Testably.Abstractions;
 using WheelWizard.ApplicationData;
@@ -23,6 +24,7 @@ public class Program : IDesignerEntryPoint
 {
     // Long enough for a copy that an update or an elevation restart replaces to finish exiting.
     private static readonly TimeSpan InstanceWaitTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan CompositionWaitTimeout = TimeSpan.FromSeconds(5);
 
     [STAThread]
     public static void Main(string[] args)
@@ -36,30 +38,20 @@ public class Program : IDesignerEntryPoint
             return;
         }
 
-        ServiceProvider? serviceProvider = null;
+        // Runs while Avalonia starts the window system and graphics on this thread.
+        var composition = Task.Run(() => ComposeServices(instance));
         try
         {
             var builder = CreateWheelWizardApp(async () =>
             {
-                serviceProvider = await Task.Run(() =>
-                {
-                    // Resolve paths before any application-data or logging work.
-                    SetupWorkingDirectory();
-                    var applicationData = ApplicationDataComposition.CreateLocation(new RealFileSystem(), new RuntimeEnvironment());
-                    var logFiles = new ApplicationLogFiles(applicationData, new LogFileFactory(new RealFileSystem()));
-                    Log.Logger = CreateLoggerWithRecovery(applicationData, logFiles);
-                    ApplicationLogging.LogStartup(Log.Logger);
-                    RegisterGlobalExceptionLogging();
-                    var services = new ServiceCollection();
-                    services.AddSingleton<IInstanceActivations>(instance);
-                    services.AddWheelWizardServices(applicationData);
-                    services.AddSingleton(logFiles);
-                    return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
-                });
+                var serviceProvider = await composition;
+                // The UI thread has a culture of its own. Set it in a separate call, since an async method loses it again on return.
+                await Dispatcher.UIThread.InvokeAsync(
+                    serviceProvider.GetRequiredService<ISettingsLocalizationService>().ApplyCurrentLanguage
+                );
                 Logger.Sink = serviceProvider.GetRequiredService<AvaloniaLoggerAdapter>();
                 var app = (App)Application.Current!;
                 app.LoadVisualResources();
-                Setup(serviceProvider);
                 serviceProvider.GetRequiredService<MiiControlThemes>().Install(app.Resources);
                 serviceProvider.GetRequiredService<WindowAppearance>().Install(app.Resources);
                 return serviceProvider.GetRequiredService<IDesktopStartup>();
@@ -70,13 +62,34 @@ public class Program : IDesignerEntryPoint
         }
         catch (Exception e)
         {
+            // The log opens during composition.
+            Task.WaitAny([composition], CompositionWaitTimeout);
             Log.Error(e, "Application start failed");
         }
         finally
         {
-            serviceProvider?.Dispose();
+            if (composition.IsCompletedSuccessfully)
+                composition.Result.Dispose();
             Log.CloseAndFlush();
         }
+    }
+
+    private static ServiceProvider ComposeServices(IInstanceActivations instance)
+    {
+        // Resolve paths before any application-data or logging work.
+        SetupWorkingDirectory();
+        var applicationData = ApplicationDataComposition.CreateLocation(new RealFileSystem(), new RuntimeEnvironment());
+        var logFiles = new ApplicationLogFiles(applicationData, new LogFileFactory(new RealFileSystem()));
+        Log.Logger = CreateLoggerWithRecovery(applicationData, logFiles);
+        ApplicationLogging.LogStartup(Log.Logger);
+        RegisterGlobalExceptionLogging();
+        var services = new ServiceCollection();
+        services.AddSingleton(instance);
+        services.AddWheelWizardServices(applicationData);
+        services.AddSingleton(logFiles);
+        var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        Setup(serviceProvider);
+        return serviceProvider;
     }
 
     private static void ShowAlreadyRunning(string[] args)

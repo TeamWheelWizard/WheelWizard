@@ -22,7 +22,7 @@ public class RetroRewindLaunchServiceTests
     public async Task Launch_UsesSelectedDistribution_AndOneSuccessfulPreflight(bool beta, string patches, string xml)
     {
         var fixture = new Fixture();
-        fixture.Mods.ShouldAskToClearTargetFolder(patches).Returns(true);
+        fixture.Mods.ShouldAskToClearTargetFolderAsync(patches).Returns(true);
         fixture.Prompts.ConfirmPatchCleanupAsync().Returns(true);
 
         Assert.True((await fixture.Service.LaunchAsync(beta)).IsSuccess);

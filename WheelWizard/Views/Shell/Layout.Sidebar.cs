@@ -42,7 +42,7 @@ public partial class Layout
         // Leaving the page brings back how you had the sidebar.
         var collapsed = locked || SettingsService.SIDEBAR_COLLAPSED.Get();
         if (collapsed != _sidebarCollapsed)
-            await SetSidebarCollapsedAsync(collapsed, SettingsService.ENABLE_ANIMATIONS.Get());
+            await SetSidebarCollapsedAsync(collapsed, IsVisible && SettingsService.ENABLE_ANIMATIONS.Get());
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

@@ -30,6 +30,7 @@ using WheelWizard.Views.Shell;
 using WheelWizard.Views.Shell.Controls;
 using WheelWizard.Views.Shell.Navigation;
 using WheelWizard.Views.Shell.Startup;
+using WheelWizard.Views.Shell.ViewModels;
 using WheelWizard.Views.Shell.Views;
 using WheelWizard.WheelWizardData.Views;
 using WheelWizard.WiiManagement.MiiManagement.Views;
@@ -38,11 +39,19 @@ namespace WheelWizard.UI.Test;
 
 public class ApplicationCompositionTests
 {
+    [Fact]
+    public async Task ShutdownBeforeTheWindowOpens_NeverCreatesIt()
+    {
+        var desktop = Substitute.For<IClassicDesktopStyleApplicationLifetime>();
+        var windows = new MainWindowService(() => throw new InvalidOperationException("The window should not be created."));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => windows.ShowAsync(desktop, new CancellationToken(canceled: true)));
+    }
+
     [AvaloniaTheory]
-    [InlineData("ready")]
-    [InlineData("timeout")]
-    [InlineData("shutdown")]
-    public async Task MainWindowAndPages_ConstructWithoutStaticServiceInitialization_AndChangeLanguageInPlace(string completion)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MainWindowAndPages_ConstructWithoutStaticServiceInitialization_AndChangeLanguageInPlace(bool shutdownWhileOpening)
     {
         var previousLocalization = LocalizationProvider.Current;
         var previousCulture = CultureInfo.CurrentCulture;
@@ -57,27 +66,14 @@ public class ApplicationCompositionTests
         var registrations = new ServiceCollection();
         registrations.AddWheelWizardServices(location);
         registrations.AddSingleton<IFileSystem>(fileSystem);
-        registrations.AddTransient(typeof(IApiCaller<>), typeof(OfflineApiCaller<>));
+        registrations.AddTransient(typeof(IApiCaller<>), typeof(PendingApiCaller<>));
+        var network = new TaskCompletionSource();
+        registrations.AddSingleton(network);
         var modsLoaded = new TaskCompletionSource<OperationResult>();
         var mods = Substitute.For<IModManager>();
         mods.Mods.Returns([]);
         mods.ReloadAsync().Returns(modsLoaded.Task);
         registrations.AddSingleton(mods);
-        TimerCallback? expire = null;
-        object? timerState = null;
-        var time = Substitute.For<System.TimeProvider>();
-        time.CreateTimer(Arg.Any<TimerCallback>(), Arg.Any<object?>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>())
-            .Returns(call =>
-            {
-                expire = call.ArgAt<TimerCallback>(0);
-                timerState = call.ArgAt<object?>(1);
-                Assert.Equal(TimeSpan.FromSeconds(10), call.ArgAt<TimeSpan>(2));
-                return Substitute.For<ITimer>();
-            });
-        registrations.AddSingleton<IMainWindowService>(provider => new MainWindowService(
-            () => provider.GetRequiredService<Layout>(),
-            time
-        ));
         using var services = registrations.BuildServiceProvider(
             new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }
         );
@@ -102,41 +98,36 @@ public class ApplicationCompositionTests
             var opening = windows.ShowAsync(desktop, shutdown.Token);
             if (opening.IsFaulted)
                 await opening;
+            // The splash covers for the main window until that has drawn its first page.
             Assert.False(opening.IsCompleted);
             Assert.True(splash.IsVisible);
-            Assert.Equal(0, desktop.MainWindow!.Opacity);
-            Assert.False(desktop.MainWindow.ShowInTaskbar);
-            if (completion == "shutdown")
+            var original = Assert.IsType<Layout>(desktop.MainWindow);
+            var navigation = services.GetRequiredService<INavigationService>();
+            var home = Assert.IsType<HomePage>(navigation.CurrentPage);
+            if (shutdownWhileOpening)
             {
                 shutdown.Cancel();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening);
-                Assert.Equal(0, desktop.MainWindow.Opacity);
                 Assert.True(splash.IsVisible);
-                modsLoaded.SetResult(OperationResult.Ok());
                 splash.Close();
                 return;
             }
-            if (completion == "timeout")
-                expire!(timerState);
-            else
-                modsLoaded.SetResult(OperationResult.Ok());
-            await opening;
+            await opening.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.False(splash.IsVisible);
-            Assert.Equal(1, desktop.MainWindow.Opacity);
-            Assert.True(desktop.MainWindow.ShowInTaskbar);
-            if (completion == "timeout")
-            {
-                Assert.False(modsLoaded.Task.IsCompleted);
-                modsLoaded.SetResult(OperationResult.Ok());
-            }
-            var original = Assert.IsType<Layout>(desktop.MainWindow);
+            Assert.True(original.IsVisible);
+            Assert.Same(home, original.FindControl<TransitioningContentControl>("ContentArea")!.Content);
+            // Opening the window must not have detached the page, which would end its view model.
+            Assert.True(Assert.IsType<HomeViewModel>(home.DataContext).IsInteractable);
+            Assert.False(modsLoaded.Task.IsCompleted);
+            Assert.False(network.Task.IsCompleted);
+            modsLoaded.SetResult(OperationResult.Ok());
+            network.SetResult();
             // The shell is fixed-size on every platform, including Linux tiling desktops.
             Assert.False(original.CanResize);
             Assert.False(original.CanMaximize);
             original.UpdateLayout();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            var navigation = services.GetRequiredService<INavigationService>();
-            Assert.IsType<HomePage>(navigation.CurrentPage);
+            Assert.Same(home, navigation.CurrentPage);
             Type[] pages =
             [
                 typeof(FriendsPage),
@@ -281,6 +272,17 @@ public class ApplicationCompositionTests
         {
             ConfirmCount++;
             return Task.FromResult(false);
+        }
+    }
+
+    /// <summary>Answers nothing until the test lets it, then reports being offline.</summary>
+    public sealed class PendingApiCaller<TApi>(TaskCompletionSource network) : IApiCaller<TApi>
+        where TApi : class
+    {
+        public async Task<OperationResult<TResult>> CallApiAsync<TResult>(Expression<Func<TApi, Task<TResult>>> apiCall)
+        {
+            await network.Task;
+            return new OperationError { Message = "Offline UI test" };
         }
     }
 
