@@ -31,7 +31,8 @@ public abstract class BaseWindow : Window
         throw new InvalidOperationException("Open an application window before showing an in-app modal.");
     }
 
-    private void InstallModalHost()
+    /// <summary>Puts the content next to a host for modals. Opening does this too, for windows that did not do it before.</summary>
+    protected void InstallModalHost()
     {
         if (_modals != null)
             return;

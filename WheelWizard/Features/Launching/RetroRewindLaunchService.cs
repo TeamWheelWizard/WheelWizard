@@ -61,7 +61,7 @@ public sealed class RetroRewindLaunchService(
 
             var targetFolderPath = (beta ? paths.BetaPatchesFolderPath : paths.PatchesFolderPath);
             var clearTargetFolder = false;
-            if (mods.ShouldAskToClearTargetFolder(targetFolderPath))
+            if (await mods.ShouldAskToClearTargetFolderAsync(targetFolderPath))
             {
                 clearTargetFolder = await prompts.ConfirmPatchCleanupAsync();
             }

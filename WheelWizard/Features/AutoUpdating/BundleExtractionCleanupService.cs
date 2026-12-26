@@ -15,8 +15,8 @@ public interface IBundleExtractionCleanupService
 }
 
 /// <summary>
-/// WheelWizard is published as a self-extracting single-file executable. The .NET host extracts the bundled native
-/// libraries to <c>&lt;base&gt;/.net/&lt;executable name&gt;/&lt;bundle id&gt;</c> (e.g. <c>%TEMP%\.net\WheelWizard\...</c>
+/// WheelWizard is published as a self-extracting single-file executable. The .NET host extracts the bundled
+/// files to <c>&lt;base&gt;/.net/&lt;executable name&gt;/&lt;bundle id&gt;</c> (e.g. <c>%TEMP%\.net\WheelWizard\...</c>
 /// on Windows). Every release has a new bundle id, so every update leaves the previous extraction folder behind.
 /// The updater also downloads the new executable as <c>WheelWizard_new</c>, which gets its own extraction folder.
 /// This service deletes those stale folders while leaving the one used by the running process untouched.
@@ -56,7 +56,7 @@ public class BundleExtractionCleanupService(
 
                 logger.LogInformation("Running from single-file extraction folder: {Directory}", currentExtractionDirectory);
 
-                // Another (possibly older) WheelWizard instance might still be loading native libraries from its own
+                // Another (possibly older) WheelWizard instance might still be loading files from its own
                 // extraction folder. Deleting that folder from under it could break it, so leave the cleanup to a later start.
                 if (IsAnotherInstanceRunning(processPath!))
                 {

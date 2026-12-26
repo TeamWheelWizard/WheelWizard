@@ -20,6 +20,9 @@ public interface IModManager : INotifyPropertyChanged
 
     Task<OperationResult> ReloadAsync();
 
+    /// <summary>Waits for a reload that is still running, so <see cref="Mods"/> is not read before it is filled. Retries one that threw.</summary>
+    Task WaitForReloadAsync();
+
     Task<OperationResult> SaveModsAsync();
 
     Task<OperationResult> AddModAsync(Mod mod);
@@ -77,6 +80,7 @@ public sealed class ModManager : IModManager
     private readonly SemaphoreSlim _saveSemaphore = new(1, 1);
 
     private ObservableCollection<Mod> _mods;
+    private Task<OperationResult> _reload = Task.FromResult(Ok());
 
     public ObservableCollection<Mod> Mods
     {
@@ -113,7 +117,9 @@ public sealed class ModManager : IModManager
         return Mods.Any(mod => mod.ModID == modID);
     }
 
-    public async Task<OperationResult> ReloadAsync() => await LoadModsAsync();
+    public Task<OperationResult> ReloadAsync() => _reload = LoadModsAsync();
+
+    public Task WaitForReloadAsync() => _reload.IsFaulted ? ReloadAsync() : _reload;
 
     private async Task<OperationResult> LoadModsAsync()
     {

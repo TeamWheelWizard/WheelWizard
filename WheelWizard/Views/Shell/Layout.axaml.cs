@@ -5,12 +5,10 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using WheelWizard.AutoUpdating;
 using WheelWizard.Branding;
 using WheelWizard.CrashReporting;
 using WheelWizard.Localization;
-using WheelWizard.MiiImages.Views;
 using WheelWizard.Mods;
 using WheelWizard.Mods.Views;
 using WheelWizard.Onboarding;
@@ -68,7 +66,6 @@ public partial class Layout : BaseWindow, IPollingListener
     private bool _testerPromptOpen;
     private bool _devSuccessStatusIconOverride;
     private IDisposable? _settingsSignalSubscription;
-    private readonly Task _modsLoaded;
     private readonly TaskCompletionSource _loaded = new();
 
     private LiveRoomsService LiveRooms { get; }
@@ -148,7 +145,7 @@ public partial class Layout : BaseWindow, IPollingListener
         LiveRooms.Subscribe(this);
         GameLicenseService.Subscribe(this);
         ModManagerService.PropertyChanged += ModManager_PropertyChanged;
-        _modsLoaded = ReloadModsAndShowErrorsAsync();
+        _ = ReloadModsAndShowErrorsAsync();
         UpdateOtherSectionVisibility();
         if (SettingsService.SIDEBAR_COLLAPSED.Get())
             _ = SetSidebarCollapsedAsync(true, animate: false);
@@ -162,31 +159,29 @@ public partial class Layout : BaseWindow, IPollingListener
         UpdateModsButtonText();
         // UpdateModsActionIndicator();
 
+        OpenInitialPage();
+        LiveStatus.Start();
+        LiveRooms.Start();
+        _loaded.TrySetResult();
+    }
+
+    /// <summary>Opens the first page unless one is open already; call before showing the window so its first frame has content.</summary>
+    public void OpenInitialPage()
+    {
+        // Doing this on opening would take the page out of the window again, and Home does not survive that.
+        InstallModalHost();
         if (Navigation.CurrentPage is { } page)
-            Navigation_OnPageChanged(this, page);
+        {
+            if (ContentArea.Content != page)
+                Navigation_OnPageChanged(this, page);
+        }
         else if (Onboarding.IsRequired)
             Navigation.NavigateTo<OnboardingPage>();
         else
             Navigation.NavigateTo<HomePage>();
-        _loaded.TrySetResult();
     }
 
-    public async Task WaitForInitialContentAsync(CancellationToken cancellationToken)
-    {
-        await _loaded.Task.WaitAsync(cancellationToken);
-        LiveStatus.Start();
-        LiveRooms.Start();
-        var initialPageReady = Navigation.CurrentPage is HomePage home ? home.InitialContentReady : Task.CompletedTask;
-        await Task.WhenAll(_modsLoaded, initialPageReady, LiveStatus.InitialUpdate, LiveRooms.InitialUpdate).WaitAsync(cancellationToken);
-        UpdateLayout();
-        await Task.WhenAll(
-            this.GetVisualDescendants()
-                .OfType<BaseMiiImage>()
-                .Where(image => image.IsEffectivelyVisible)
-                .Select(image => image.WaitUntilLoadedAsync(cancellationToken))
-        );
-        await Dispatcher.UIThread.InvokeAsync(UpdateLayout, DispatcherPriority.Background, cancellationToken);
-    }
+    public Task WaitUntilLoadedAsync(CancellationToken cancellationToken) => _loaded.Task.WaitAsync(cancellationToken);
 
     protected override void OnClosed(EventArgs e)
     {
