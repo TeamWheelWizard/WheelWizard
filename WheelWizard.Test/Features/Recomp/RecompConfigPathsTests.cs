@@ -163,7 +163,7 @@ public class RecompConfigPathsTests
                 change =>
                     change.ChangeType == WatcherChangeTypes.Changed
                     && change.FileSystemType == FileSystemTypes.File
-                    && change.Path.StartsWith("/data/Recomp/Nand/", StringComparison.Ordinal)
+                    && change.Path.StartsWith("/data/Recomp/Nand.staging-", StringComparison.Ordinal)
             )
         )
         {
@@ -186,7 +186,8 @@ public class RecompConfigPathsTests
             fixture.Fs.Intercept.Event(
                 _ => throw cause,
                 change =>
-                    change.FileSystemType == FileSystemTypes.File && change.Path.StartsWith("/data/Recomp/Nand/", StringComparison.Ordinal)
+                    change.FileSystemType == FileSystemTypes.File
+                    && change.Path.StartsWith("/data/Recomp/Nand.staging-", StringComparison.Ordinal)
             )
         )
         {
@@ -340,6 +341,427 @@ public class RecompConfigPathsTests
         data.DidNotReceive().SetCopyEnabled(Arg.Any<bool>());
     }
 
+    private const string SettingsFile = "/title/00000001/00000002/data/setting.txt";
+    private const string Clone = "/data/Recomp/Nand";
+    private const string Shared = "/dolphin/Wii";
+
+    private static Fixture WithSettings(string root, byte[] bytes)
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory(root + "/title/00000001/00000002/data");
+        fixture.Fs.File.WriteAllBytes(root + SettingsFile, bytes);
+        fixture.Fs.File.WriteAllText(root + "/rksys.dat", "save");
+        fixture.Fs.File.WriteAllText(root + "/RFL_DB.dat", "miis");
+        fixture.Service.SetSharingEnabled(root == Shared);
+        fixture.Service.SetCopyEnabled(root == Clone);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        return fixture;
+    }
+
+    [Theory]
+    [InlineData(Shared)]
+    [InlineData(Clone)]
+    public void RepairNand_OnlySetsAsideBlankSettingsInTheCopy(string root)
+    {
+        var fixture = WithSettings(root, new byte[256]);
+        if (root == Shared)
+        {
+            fixture.Fs.Directory.CreateDirectory(Clone);
+            fixture.Fs.File.WriteAllText(Clone + "/rksys.dat", "older save");
+        }
+
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        Assert.True(fixture.Service.RepairNand(repair, null).IsSuccess);
+
+        Assert.True(fixture.Service.CopyEnabled);
+        Assert.False(fixture.Service.IsSharingEnabled);
+        Assert.Equal(Clone, fixture.NandRoot.Get());
+        Assert.Equal("save", fixture.Fs.File.ReadAllText(Clone + "/rksys.dat"));
+        Assert.Equal("miis", fixture.Fs.File.ReadAllText(Clone + "/RFL_DB.dat"));
+        Assert.False(fixture.Fs.File.Exists(Clone + SettingsFile));
+        var backup = Assert.Single(fixture.Fs.Directory.GetFiles(Clone, "setting.txt.backup-*", SearchOption.AllDirectories));
+        Assert.Equal(new byte[256], fixture.Fs.File.ReadAllBytes(backup));
+        Assert.Null(fixture.Service.CheckNandForRepair());
+        if (root == Shared)
+        {
+            Assert.Equal(new byte[256], fixture.Fs.File.ReadAllBytes(Shared + SettingsFile));
+            var previous = Assert.Single(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+            Assert.Equal("older save", fixture.Fs.File.ReadAllText(previous + "/rksys.dat"));
+        }
+    }
+
+    private static byte[] Settings(string serial)
+    {
+        var bytes = new byte[256];
+        var text = $"AREA=USA\r\nCODE=LU\r\nSERNO={serial}\r\nGAME=US\r\n";
+        for (var i = 0; i < text.Length; i++)
+            bytes[i] = (byte)(text[i] ^ System.Numerics.BitOperations.RotateLeft(0x73B5DBFAu, i));
+        return bytes;
+    }
+
+    [Theory]
+    [InlineData(Shared)]
+    [InlineData(Clone)]
+    public void RepairNand_RestoresBackupWithoutShorteningSerial(string root)
+    {
+        var original = Settings("1234567890");
+        var fixture = WithSettings(root, original);
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        Assert.False(repair.CanRegenerate);
+        Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+        Assert.Equal(original, fixture.Fs.File.ReadAllBytes(root + SettingsFile));
+
+        var valid = Settings("012345678");
+        fixture.Fs.File.WriteAllBytes("/backup", valid);
+        var result = fixture.Service.RepairNand(repair, "/backup");
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal(valid, fixture.Fs.File.ReadAllBytes(Clone + SettingsFile));
+        Assert.Equal(valid, fixture.Fs.File.ReadAllBytes("/backup"));
+        var backup = Assert.Single(fixture.Fs.Directory.GetFiles(Clone, "setting.txt.backup-*", SearchOption.AllDirectories));
+        Assert.Equal(original, fixture.Fs.File.ReadAllBytes(backup));
+        Assert.Null(fixture.Service.CheckNandForRepair());
+        if (root == Shared)
+            Assert.Equal(original, fixture.Fs.File.ReadAllBytes(Shared + SettingsFile));
+    }
+
+    [Fact]
+    public void RepairNand_RefusesInvalidBackupsAndChangedSettings()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        foreach (
+            var bytes in new[]
+            {
+                new byte[255],
+                new byte[256],
+                new byte[257],
+                Settings("000000000"),
+                Settings("12A"),
+                Settings("1234567890"),
+            }
+        )
+        {
+            fixture.Fs.File.WriteAllBytes("/backup", bytes);
+            Assert.True(fixture.Service.RepairNand(repair, "/backup").IsFailure);
+        }
+        fixture.Fs.File.WriteAllBytes(Shared + SettingsFile, Settings("123456789"));
+        Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+        Assert.True(fixture.Service.IsSharingEnabled);
+        Assert.False(fixture.Fs.Directory.Exists(Clone));
+    }
+
+    [Fact]
+    public void RepairNand_SkipsUnrelatedFilesAndCustomRoots()
+    {
+        var fixture = WithSettings(Clone, new byte[256]);
+        fixture.NandRoot.Set("/custom", skipSave: true);
+        Assert.Null(fixture.Service.CheckNandForRepair());
+        fixture.NandRoot.Set(Clone, skipSave: true);
+        foreach (var bytes in new[] { new byte[255], new byte[257], Settings("123456789"), Settings("000000000"), Settings("12A") })
+        {
+            fixture.Fs.File.WriteAllBytes(Clone + SettingsFile, bytes);
+            Assert.Null(fixture.Service.CheckNandForRepair());
+        }
+    }
+
+    [Fact]
+    public void RepairNand_RefusesLinkedSettingsAndPreservesDolphin()
+    {
+        var fixture = WithSettings(Clone, new byte[256]);
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        fixture.Fs.Directory.CreateDirectory(Shared);
+        fixture.Fs.Directory.Move(Clone + "/title", Shared + "/title");
+        fixture.Fs.Directory.CreateSymbolicLink(Clone + "/title", Shared + "/title");
+
+        Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+        Assert.Equal(new byte[256], fixture.Fs.File.ReadAllBytes(Shared + SettingsFile));
+    }
+
+    [Fact]
+    public void RepairNand_AllowsUnrelatedDolphinLinksWhenRepairingOnlyTheCopy()
+    {
+        var fixture = WithSettings(Clone, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Shared);
+        fixture.Fs.Directory.CreateDirectory("/other");
+        fixture.Fs.File.WriteAllText("/other/miis", "original");
+        fixture.Fs.Directory.CreateSymbolicLink(Shared + "/shared2", "/other");
+        fixture.Fs.Directory.CreateSymbolicLink("/other/back", Shared);
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+
+        var result = fixture.Service.RepairNand(repair, null);
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal("original", fixture.Fs.File.ReadAllText("/other/miis"));
+        Assert.False(fixture.Fs.File.Exists(Clone + SettingsFile));
+    }
+
+    [Fact]
+    public void CopyNand_RefusesMovingTheTargetOfDolphinsMiiLink()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Clone + "/StoredMiis");
+        fixture.Fs.File.WriteAllText(Clone + "/StoredMiis/RFL_DB.dat", "miis");
+        fixture.Fs.Directory.CreateDirectory(Shared + "/shared2/menu");
+        fixture.Fs.Directory.CreateSymbolicLink(Shared + "/shared2/menu/Face", Clone + "/StoredMiis");
+
+        Assert.True(fixture.Service.CopyNandForRecomp().IsFailure);
+        Assert.Equal("miis", fixture.Fs.File.ReadAllText(Clone + "/StoredMiis/RFL_DB.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+    }
+
+    [Fact]
+    public void RepairNand_AllowsDolphinMiisLinkedIntoTheCopy()
+    {
+        var fixture = WithSettings(Clone, new byte[256]);
+        const string face = "/shared2/menu/Face";
+        fixture.Fs.Directory.CreateDirectory(Clone + face);
+        fixture.Fs.File.WriteAllText(Clone + face + "/RFL_DB.dat", "miis");
+        fixture.Fs.Directory.CreateDirectory(Shared + "/shared2/menu");
+        fixture.Fs.Directory.CreateSymbolicLink(Shared + face, Clone + face);
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+
+        var result = fixture.Service.RepairNand(repair, null);
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal("miis", fixture.Fs.File.ReadAllText(Clone + face + "/RFL_DB.dat"));
+        Assert.False(fixture.Fs.File.Exists(Clone + SettingsFile));
+    }
+
+    [Fact]
+    public void RepairNand_RefusesNestedLinksBackToThePrivateSettings()
+    {
+        var fixture = WithSettings(Clone, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Shared);
+        fixture.Fs.Directory.CreateDirectory("/other");
+        fixture.Fs.Directory.CreateSymbolicLink(Shared + "/title", "/other");
+        fixture.Fs.Directory.CreateSymbolicLink("/other/00000001", Clone + "/title/00000001");
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+
+        Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+        Assert.Equal(new byte[256], fixture.Fs.File.ReadAllBytes(Clone + SettingsFile));
+    }
+
+    [Fact]
+    public void RepairNand_LeavesThePreviousCopyInPlaceUntilTheReplacementIsReady()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Service.SetCopyEnabled(true);
+        fixture.Fs.Directory.CreateDirectory(Clone);
+        fixture.Fs.File.WriteAllText(Clone + "/rksys.dat", "previous");
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        string? activeSave = null;
+        using (
+            fixture.Fs.Intercept.Event(
+                _ =>
+                {
+                    activeSave = fixture.Fs.File.ReadAllText(Clone + "/rksys.dat");
+                    throw new IOException("interrupted");
+                },
+                change => change.FileSystemType == FileSystemTypes.File && change.ChangeType == WatcherChangeTypes.Renamed
+            )
+        )
+        {
+            Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+        }
+
+        Assert.Equal("previous", activeSave);
+        Assert.Equal("previous", fixture.Fs.File.ReadAllText(Clone + "/rksys.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.staging-*"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+    }
+
+    [Fact]
+    public void RepairNand_FailedPublishRestoresPreviousCopy()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Clone);
+        fixture.Fs.File.WriteAllText(Clone + "/rksys.dat", "previous");
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        var moves = 0;
+        using (
+            fixture.Fs.Intercept.Event(
+                _ =>
+                {
+                    if (++moves == 2)
+                        throw new IOException("locked");
+                },
+                change => change.FileSystemType == FileSystemTypes.Directory && change.ChangeType == WatcherChangeTypes.Renamed
+            )
+        )
+        {
+            Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+        }
+        Assert.True(fixture.Service.IsSharingEnabled);
+        Assert.Equal("previous", fixture.Fs.File.ReadAllText(Clone + "/rksys.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.staging-*"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+    }
+
+    [Fact]
+    public void InterruptedSwap_LeavesWiiDataToolsOnTheSharedNandUntilTheCopyIsRestored()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Service.SetCopyEnabled(true);
+        var backup = Clone + ".backup-20261226-000000";
+        fixture.Fs.Directory.CreateDirectory(backup);
+
+        Assert.True(fixture.Service.SwitchToPrivateNand().IsFailure);
+        Assert.True(fixture.Service.IsSharingEnabled);
+        Assert.Equal(Shared, fixture.Service.NandFolderPath);
+        Assert.Equal(Shared, fixture.NandRoot.Get());
+
+        fixture.Fs.Directory.Move(backup, Clone);
+        Assert.True(fixture.Service.SwitchToPrivateNand().IsSuccess);
+        Assert.False(fixture.Service.IsSharingEnabled);
+        Assert.Equal(Clone, fixture.Service.NandFolderPath);
+        Assert.Equal(Clone, fixture.NandRoot.Get());
+    }
+
+    [Fact]
+    public void SwitchToPrivateNand_WithoutACopyUsesTheRuntimeNand()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Clone + ".backup-20261226-000000");
+
+        Assert.True(fixture.Service.SwitchToPrivateNand().IsSuccess);
+        Assert.False(fixture.Service.IsSharingEnabled);
+        Assert.Null(fixture.Service.NandFolderPath);
+        Assert.Equal("", fixture.NandRoot.Get());
+    }
+
+    [Fact]
+    public void InterruptedSwap_DoesNotSwitchToAnEmptyNandWhenSharingIsDisabled()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Service.SetCopyEnabled(true);
+        var backup = Clone + ".backup-20261226-000000";
+        fixture.Fs.Directory.CreateDirectory(backup);
+        fixture.Fs.File.WriteAllText(backup + "/rksys.dat", "previous");
+        fixture.Fs.Directory.CreateDirectory(Clone + ".staging-test");
+        fixture.Service.SetSharingEnabled(false);
+
+        Assert.True(fixture.Service.ApplySelectedNand().IsFailure);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsFailure);
+        fixture.RecompSettings.DidNotReceive().RemoveTomlSetting(fixture.ConfigPath, "paths", "nand_root");
+        Assert.Equal(Shared, fixture.NandRoot.Get());
+
+        fixture.Fs.Directory.Move(backup, Clone);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(Clone, fixture.NandRoot.Get());
+    }
+
+    [Fact]
+    public void RepairNand_ReportsSelectedCopyWhenConfigWriteFailsAndRetriesOnLaunch()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        fixture.NandRoot.SetValidation(path => path != Clone);
+
+        var result = fixture.Service.RepairNand(repair, null);
+
+        Assert.True(result.IsFailure);
+        Assert.Contains("selected", result.Error.Message);
+        Assert.True(fixture.Service.CopyEnabled);
+        Assert.False(fixture.Service.IsSharingEnabled);
+        fixture.NandRoot.SetValidation(_ => true);
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal(Clone, fixture.NandRoot.Get());
+        Assert.Null(fixture.Service.CheckNandForRepair());
+    }
+
+    [Fact]
+    public void RepairNand_FailedSettingsWriteLeavesOnlyTheOriginal()
+    {
+        var fixture = WithSettings(Clone, new byte[256]);
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        fixture.Fs.File.WriteAllBytes("/backup", Settings("123456789"));
+        using (
+            fixture.Fs.Intercept.Event(
+                _ => throw new IOException("disk full"),
+                change =>
+                    change.ChangeType == WatcherChangeTypes.Changed
+                    && change.Path.StartsWith(Clone + SettingsFile + ".", StringComparison.Ordinal)
+            )
+        )
+        {
+            Assert.True(fixture.Service.RepairNand(repair, "/backup").IsFailure);
+        }
+
+        Assert.Equal(new byte[256], fixture.Fs.File.ReadAllBytes(Clone + SettingsFile));
+        Assert.Single(fixture.Fs.Directory.GetFiles(Clone, "setting.txt*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void RepairNand_FailedPreferenceSaveRestoresFlagsAndPreviousCopy()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Clone);
+        fixture.Fs.File.WriteAllText(Clone + "/rksys.dat", "previous");
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+        fixture.UseDolphinData.SetValidation(value => value);
+
+        Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+
+        Assert.True(fixture.Service.IsSharingEnabled);
+        Assert.False(fixture.Service.CopyEnabled);
+        Assert.Equal(Shared, fixture.NandRoot.Get());
+        Assert.Equal("previous", fixture.Fs.File.ReadAllText(Clone + "/rksys.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+    }
+
+    [Fact]
+    public void RepairNand_RefusesDolphinTitleLinkedIntoCopy()
+    {
+        var fixture = WithSettings(Clone, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Shared);
+        fixture.Fs.Directory.CreateSymbolicLink(Shared + "/title", Clone + "/title");
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+
+        Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+        Assert.Equal(new byte[256], fixture.Fs.File.ReadAllBytes(Clone + SettingsFile));
+    }
+
+    [Fact]
+    public void RepairNand_RefusesDolphinMiisLinkedIntoPreviousCopy()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        const string face = "/shared2/menu/Face";
+        fixture.Fs.Directory.CreateDirectory(Clone + face);
+        fixture.Fs.File.WriteAllText(Clone + face + "/RFL_DB.dat", "miis");
+        fixture.Fs.Directory.CreateDirectory(Shared + "/shared2/menu");
+        fixture.Fs.Directory.CreateSymbolicLink(Shared + face, Clone + face);
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+
+        Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+        Assert.Equal("miis", fixture.Fs.File.ReadAllText(Clone + face + "/RFL_DB.dat"));
+        Assert.Empty(fixture.Fs.Directory.GetDirectories("/data/Recomp", "Nand.backup-*"));
+        Assert.True(fixture.Service.IsSharingEnabled);
+    }
+
+    [Fact]
+    public void RepairNand_FailedCloneKeepsSharingAndRestoresPreviousCopy()
+    {
+        var fixture = WithSettings(Shared, new byte[256]);
+        fixture.Fs.Directory.CreateDirectory(Clone);
+        fixture.Fs.File.WriteAllText(Clone + "/rksys.dat", "previous");
+        var repair = Assert.IsType<NandRepair>(fixture.Service.CheckNandForRepair());
+
+        using (
+            fixture.Fs.Intercept.Event(
+                _ => throw new IOException("locked"),
+                change => change.ChangeType == WatcherChangeTypes.Renamed && change.FileSystemType == FileSystemTypes.File
+            )
+        )
+        {
+            Assert.True(fixture.Service.RepairNand(repair, null).IsFailure);
+        }
+
+        Assert.True(fixture.Service.IsSharingEnabled);
+        Assert.Equal(Shared, fixture.NandRoot.Get());
+        Assert.Equal("previous", fixture.Fs.File.ReadAllText(Clone + "/rksys.dat"));
+        Assert.Equal(new byte[256], fixture.Fs.File.ReadAllBytes(Shared + SettingsFile));
+    }
+
     private sealed class Fixture
     {
         public string ConfigPath => "/data/Recomp/UserData/Config.toml";
@@ -369,6 +791,7 @@ public class RecompConfigPathsTests
             settings.RECOMP_NAND_ROOT_APPLIED.Returns(NandRootApplied);
             settings.RECOMP_APPLIED_RETRO_REWIND_ROOT.Returns(new WhWzSetting<string>("RecompAppliedRetroRewindRoot", ""));
             settings.USER_FOLDER_PATH.Returns(userFolder);
+            settings.DOLPHIN_LOCATION.Returns(new WhWzSetting<string>("DolphinLocation", ""));
             settings.NAND_ROOT_PATH.Returns(NandOverride);
             settings.Get(Arg.Any<Setting<string>>()).Returns(call => call.Arg<Setting<string>>().Get());
             settings.Get(Arg.Any<Setting<bool>>()).Returns(call => call.Arg<Setting<bool>>().Get());

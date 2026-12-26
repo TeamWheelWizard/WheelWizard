@@ -52,6 +52,20 @@ public class RecompLauncher(
             if (pathsResult.IsFailure)
                 return pathsResult;
 
+            if (await Task.Run(dolphinData.CheckNandForRepair) is { } repair)
+            {
+                var choice = await presentation.ChooseNandRepairAsync(repair);
+                if (choice is null)
+                    return CancellationWarning("Wii data repair was cancelled.");
+
+                var result = await presentation.RunAsync(
+                    RecompOperationKind.CopyNand,
+                    _ => Task.Run(() => dolphinData.RepairNand(repair, choice.BackupPath))
+                );
+                if (result.IsFailure)
+                    return result;
+            }
+
             // The presentation scope closes before launching; the game session is not cancellable.
             var runsBefore = await Task.Run(crashReports.SnapshotWiiCompiledRuns);
             var launchResult = await installService.LaunchAsync(CancellationToken.None);

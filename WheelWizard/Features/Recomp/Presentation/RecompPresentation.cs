@@ -1,10 +1,38 @@
-using WheelWizard.Recomp;
+using Avalonia.Platform.Storage;
+using WheelWizard.Shared.Desktop.Storage;
 using WheelWizard.Views.Dialogs;
 
 namespace WheelWizard.Recomp.Presentation;
 
-public sealed class RecompPresentation : IRecompPresentation
+public sealed class RecompPresentation(IFilePickerService filePicker) : IRecompPresentation
 {
+    public async Task<NandRepairChoice?> ChooseNandRepairAsync(NandRepair repair)
+    {
+        var explanation = repair.CanRegenerate ? t("question.nand_repair.blank") : t("question.nand_repair.serial");
+        var target = repair.Shared ? t("question.nand_repair.shared") : t("question.nand_repair.copy");
+        var dialog = new YesNoWindow()
+            .SetMainText(t("question.nand_repair.title"))
+            .SetExtraText($"{explanation} {target}")
+            .SetButtonText(
+                t("question.nand_repair.restore"),
+                repair.CanRegenerate ? t("question.nand_repair.no_backup") : t("action.cancel")
+            );
+        if (await dialog.AwaitAnswer())
+        {
+            var path = await filePicker.OpenSingleFileAsync(t("question.nand_repair.select"), [FilePickerFileTypes.All]);
+            return path is null ? null : new NandRepairChoice(path);
+        }
+        if (!dialog.NoButtonClicked || !repair.CanRegenerate)
+            return null;
+
+        var confirmed = await new YesNoWindow()
+            .SetMainText(t("question.nand_repair.generate"))
+            .SetExtraText(t("question.nand_repair.warning"))
+            .SetButtonText(t("question.nand_repair.launch"), t("action.cancel"))
+            .AwaitAnswer();
+        return confirmed ? new NandRepairChoice(null) : null;
+    }
+
     public Task<bool> ConfirmUseDolphinDataAsync() =>
         new YesNoWindow()
             .SetMainText(t("question.recomp_use_dolphin_nand.title"))

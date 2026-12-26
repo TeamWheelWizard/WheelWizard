@@ -8,6 +8,8 @@ using WheelWizard.Shared.IO;
 
 namespace WheelWizard.Recomp;
 
+public sealed record NandRepair(string Folder, bool Shared, bool CanRegenerate);
+
 public interface IRecompDolphinDataService
 {
     bool IsSharingEnabled { get; }
@@ -53,6 +55,9 @@ public interface IRecompDolphinDataService
 
     /// <summary>Apply a confirmed settings change even if the same NAND mode was already selected.</summary>
     OperationResult ApplySelectedNand();
+    OperationResult SwitchToPrivateNand();
+    NandRepair? CheckNandForRepair();
+    OperationResult RepairNand(NandRepair repair, string? backupPath);
 }
 
 public sealed class RecompDolphinDataService(
@@ -158,57 +163,216 @@ public sealed class RecompDolphinDataService(
 
     public void ForgetNandChoice() => settings.Set(settings.RECOMP_NAND_CHOICE_MADE, false);
 
-    public OperationResult CopyNandForRecomp()
+    public NandRepair? CheckNandForRepair()
     {
-        var source = SourceNandFolderPath;
-        if (source is null)
-            return Fail("No Dolphin Wii data folder was found to copy.");
-
-        var destination = paths.NandCopyFolderPath;
-        string? backup;
         try
         {
-            if (Overlaps(source, destination))
+            if (NandFolderPath is not { } root || !SamePath(settings.Get(settings.RECOMP_NAND_ROOT), root))
+                return null;
+
+            var path = NandSettings.FilePath(fileSystem, root);
+            if (!fileSystem.File.Exists(path) || NandSettings.Read(fileSystem, path) is not { } bytes)
+                return null;
+
+            return NandSettings.CanRegenerate(bytes) is { } regenerate ? new(root, IsSharingEnabled, regenerate) : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // leave unreadable files to the runtime's existing diagnostics.
+            return null;
+        }
+    }
+
+    public OperationResult RepairNand(NandRepair repair, string? backupPath)
+    {
+        try
+        {
+            recompSettings.ReloadSettings(paths.ConfigFilePath);
+            if (!fileSystem.File.Exists(paths.ConfigFilePath) || CheckNandForRepair() != repair)
+                return Fail("The selected Wii data changed. Try launching again.");
+
+            byte[]? replacement = null;
+            if (backupPath is not null)
+            {
+                replacement = NandSettings.Read(fileSystem, backupPath);
+                if (replacement is null || !NandSettings.IsValidBackup(replacement))
+                    return Fail("This backup does not contain valid Wii settings. Select setting.txt from this console's backup.");
+            }
+            else if (!repair.CanRegenerate)
+                return Fail("Restore this console's settings from a backup.");
+
+            if (!repair.Shared)
+            {
+                var copy = paths.NandCopyFolderPath;
+                if (
+                    SourceNandFolderPath is { } source
+                    && (Overlaps(source, copy) || HasUnsafeLinks(source, NandSettings.FilePath(fileSystem, copy)))
+                )
+                    return Fail("Dolphin also uses the settings in this copy. Repair stopped to protect both folders.");
+
+                RepairCopy(copy, repair, replacement);
+                return Ok();
+            }
+
+            var result = CopyNandForRecomp(repair.Folder, repair, replacement);
+            if (result.IsFailure)
+                return result;
+
+            var applied = ApplySelectedNand();
+            if (applied.IsFailure || !fileSystem.File.Exists(paths.ConfigFilePath))
+            {
+                var reason = applied.IsFailure ? applied.Error.Message : "Config.toml is missing.";
+                return Fail($"The repaired private copy is selected, but configuration failed. {reason} Try launching again.");
+            }
+            return Ok();
+        }
+        catch (Exception exception)
+        {
+            return Fail($"Could not repair the Wii settings: {exception.Message}");
+        }
+    }
+
+    private bool HasUnsafeLinks(string folder, string? protectedPath)
+    {
+        var pending = new Stack<string>();
+        var visited = new HashSet<string>(
+            fileSystem.Path.DirectorySeparatorChar == '\\' ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal
+        );
+        pending.Push(fileSystem.ResolveLinkedFolder(folder));
+        while (pending.TryPop(out var current))
+        {
+            if (!visited.Add(current))
+                continue;
+
+            foreach (var entry in fileSystem.DirectoryInfo.New(current).EnumerateFileSystemInfos())
+            {
+                if (entry.LinkTarget is null)
+                {
+                    if (entry is IDirectoryInfo)
+                        pending.Push(entry.FullName);
+                    continue;
+                }
+
+                if (
+                    protectedPath is null
+                    || entry.ResolveLinkTarget(returnFinalTarget: true) is not { } target
+                    || Overlaps(target.FullName, protectedPath)
+                )
+                    return true;
+
+                if (fileSystem.Directory.Exists(target.FullName))
+                    pending.Push(fileSystem.ResolveLinkedFolder(target.FullName));
+            }
+        }
+        return false;
+    }
+
+    private void RepairCopy(string root, NandRepair repair, byte[]? replacement)
+    {
+        var path = NandSettings.FilePath(fileSystem, root);
+        var parent = fileSystem.Path.GetDirectoryName(path)!;
+        var resolvedRoot = fileSystem.ResolveLinkedFolder(root);
+        var expectedParent = fileSystem.Path.GetDirectoryName(NandSettings.FilePath(fileSystem, resolvedRoot))!;
+        if (
+            fileSystem.DirectoryInfo.New(root).LinkTarget is not null
+            || !SamePath(fileSystem.ResolveLinkedFolder(parent), expectedParent)
+            || fileSystem.IsSymlink(path)
+        )
+            throw new IOException("Cannot repair linked Wii settings.");
+        if (NandSettings.Read(fileSystem, path) is not { } current || NandSettings.CanRegenerate(current) != repair.CanRegenerate)
+            throw new IOException("The Wii settings changed. Try launching again.");
+
+        var backup = $"{path}.backup-{fileSystem.Path.GetRandomFileName()}";
+        if (replacement is null)
+        {
+            // wiicompiled creates missing settings on first boot.
+            fileSystem.File.Move(path, backup);
+            return;
+        }
+
+        // a fixed .bak could be the user's only good backup.
+        var staged = $"{path}.{fileSystem.Path.GetRandomFileName()}";
+        var stream = fileSystem.File.Open(staged, FileMode.CreateNew, FileAccess.Write);
+        try
+        {
+            using (stream)
+            {
+                stream.Write(replacement);
+                stream.Flush(flushToDisk: true);
+            }
+            fileSystem.File.Replace(staged, path, backup, ignoreMetadataErrors: true);
+        }
+        catch
+        {
+            fileSystem.TryDeleteFile(staged);
+            throw;
+        }
+    }
+
+    public OperationResult CopyNandForRecomp() =>
+        SourceNandFolderPath is { } source ? CopyNandForRecomp(source) : Fail("No Dolphin Wii data folder was found to copy.");
+
+    private OperationResult CopyNandForRecomp(string source, NandRepair? repair = null, byte[]? replacement = null)
+    {
+        var destination = paths.NandCopyFolderPath;
+        var stage = $"{destination}.staging-{fileSystem.Path.GetRandomFileName()}";
+        string? backup = null;
+        var published = false;
+        try
+        {
+            if (Overlaps(source, destination) || Overlaps(source, stage))
                 return Fail(
                     "Wheel Wizard could not copy the Dolphin Wii data folder because it overlaps the folder WiiCompiled keeps its copy in."
                 );
 
-            backup = SetAsideExistingCopy(destination);
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(exception, "Could not move the earlier WiiCompiled Wii data copy aside");
-            // The earlier copy is still in place, so there is nothing of this attempt to clean up.
-            return Fail($"Wheel Wizard could not move the earlier WiiCompiled Wii data copy aside: {exception.Message}");
-        }
+            // cloning moves the entire old copy. shared recovery also requires a self-contained source.
+            if (HasUnsafeLinks(source, repair is null ? destination : null))
+                return Fail("Wheel Wizard cannot safely copy this linked Wii data folder.");
 
-        try
-        {
-            CopyDirectory(source, destination);
+            // settings can activate the copy at any time, so only publish a complete folder.
+            CopyDirectory(source, stage);
+            if (repair is not null)
+                RepairCopy(stage, repair, replacement);
+
+            backup = SetAsideExistingCopy(destination);
+            fileSystem.Directory.Move(stage, destination);
+            published = true;
+            if (repair is not null)
+                SelectRepairedCopy();
+            return Ok();
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Could not copy the Dolphin Wii data folder for WiiCompiled");
-            // A half-written copy must not survive: NandFolderPath would hand the recomp a NAND with
-            // silently missing saves. Only this attempt's own files are removed; the earlier copy comes back.
             try
             {
-                if (fileSystem.Directory.Exists(destination))
-                    fileSystem.Directory.Delete(destination, recursive: true);
+                if (published)
+                    fileSystem.Directory.Move(destination, stage);
                 if (backup is not null && !fileSystem.Directory.Exists(destination))
                     fileSystem.Directory.Move(backup, destination);
+                if (fileSystem.Directory.Exists(stage))
+                    fileSystem.Directory.Delete(stage, recursive: true);
             }
             catch (Exception cleanupException)
             {
-                // The partial copy could not be removed either; the validation on read still guards it, and
-                // the earlier copy is still in its backup folder.
-                logger.LogWarning(cleanupException, "Could not remove the partial WiiCompiled Wii data copy");
+                logger.LogWarning(cleanupException, "Could not roll back the WiiCompiled Wii data copy");
             }
 
             return Fail($"Wheel Wizard could not copy the Dolphin Wii data folder: {exception.Message}");
         }
+    }
 
-        return Ok();
+    private void SelectRepairedCopy()
+    {
+        // saving the sharing preference writes both flags in one config.json update.
+        var previous = CopyEnabled;
+        if (
+            !settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, true, skipSave: true) || !settings.Set(settings.RECOMP_USE_DOLPHIN_DATA, false)
+        )
+        {
+            settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, previous, skipSave: true);
+            throw new IOException("Wheel Wizard could not switch to the repaired copy.");
+        }
     }
 
     /// <summary>Moves a non-empty earlier copy to <c>Nand.backup-yyyyMMdd-HHmmss</c> next to it; returns where it went.</summary>
@@ -234,11 +398,30 @@ public sealed class RecompDolphinDataService(
 
     public OperationResult ApplyPathsToRecompConfig() => ApplyPathsToRecompConfig(explicitChoice: false);
 
-    private OperationResult ApplyPathsToRecompConfig(bool explicitChoice)
+    public OperationResult SwitchToPrivateNand() => ApplyPathsToRecompConfig(explicitChoice: true, disableSharing: true);
+
+    private OperationResult ApplyPathsToRecompConfig(bool explicitChoice, bool disableSharing = false)
     {
-        var nandFolderPath = NandFolderPath is { } nand ? NormalizeFolder(nand) : null;
         try
         {
+            // check before changing the preference, since wii data tools follow it immediately.
+            if ((disableSharing || !IsSharingEnabled) && CopyEnabled && !fileSystem.Directory.Exists(paths.NandCopyFolderPath))
+            {
+                var parent = fileSystem.Path.GetDirectoryName(paths.NandCopyFolderPath)!;
+                if (fileSystem.Directory.Exists(parent) && fileSystem.Directory.EnumerateDirectories(parent, "Nand.backup-*").Any())
+                    return Fail(
+                        $"The selected Wii data copy is missing. Restore your Nand.backup-* folder as Nand in {parent} before launching."
+                    );
+            }
+
+            if (disableSharing)
+            {
+                SetSharingEnabled(false);
+                if (IsSharingEnabled)
+                    return Fail("Wheel Wizard could not turn off Dolphin data sharing.");
+            }
+
+            var nandFolderPath = NandFolderPath is { } nand ? NormalizeFolder(nand) : null;
             // The backend owns creating Config.toml, so reread first: right after an install the
             // file is brand new and this manager may never have seen it. Without a file there is
             // nothing to configure yet, and the next successful install applies this again.
