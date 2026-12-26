@@ -200,34 +200,20 @@ public sealed class RecompDolphinDataService(
             else if (!repair.CanRegenerate)
                 return Fail("Restore this console's settings from a backup.");
 
-            // moving the copy can also break links pointing into it from dolphin.
-            if (SourceNandFolderPath is { } source && (Overlaps(source, paths.NandCopyFolderPath) || HasUnsafeLinks(source, repair.Shared)))
-                return Fail("Dolphin's Wii data contains links or overlaps the WiiCompiled copy. Repair stopped to protect both folders.");
-
             if (!repair.Shared)
             {
-                RepairCopy(repair, replacement);
+                var copy = paths.NandCopyFolderPath;
+                if (
+                    SourceNandFolderPath is { } source
+                    && (Overlaps(source, copy) || HasUnsafeLinks(source, NandSettings.FilePath(fileSystem, copy)))
+                )
+                    return Fail("Dolphin also uses the settings in this copy. Repair stopped to protect both folders.");
+
+                RepairCopy(copy, repair, replacement);
                 return Ok();
             }
 
-            var result = CopyNandForRecomp(
-                repair.Folder,
-                () =>
-                {
-                    RepairCopy(repair, replacement);
-
-                    // saving the sharing preference writes both flags in one config.json update.
-                    var previous = CopyEnabled;
-                    if (
-                        !settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, true, skipSave: true)
-                        || !settings.Set(settings.RECOMP_USE_DOLPHIN_DATA, false)
-                    )
-                    {
-                        settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, previous, skipSave: true);
-                        throw new IOException("Wheel Wizard could not switch to the repaired copy.");
-                    }
-                }
-            );
+            var result = CopyNandForRecomp(repair.Folder, repair, replacement);
             return result.IsFailure ? result : ApplySelectedNand();
         }
         catch (Exception exception)
@@ -236,33 +222,49 @@ public sealed class RecompDolphinDataService(
         }
     }
 
-    private bool HasUnsafeLinks(string folder, bool copying)
+    private bool HasUnsafeLinks(string folder, string? protectedPath)
     {
-        foreach (var entry in fileSystem.DirectoryInfo.New(folder).EnumerateFileSystemInfos())
+        var pending = new Stack<string>();
+        var visited = new HashSet<string>(
+            fileSystem.Path.DirectorySeparatorChar == '\\' ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal
+        );
+        pending.Push(fileSystem.ResolveLinkedFolder(folder));
+        while (pending.TryPop(out var current))
         {
-            if (entry.LinkTarget is not null)
+            if (!visited.Add(current))
+                continue;
+
+            foreach (var entry in fileSystem.DirectoryInfo.New(current).EnumerateFileSystemInfos())
             {
+                if (entry.LinkTarget is null)
+                {
+                    if (entry is IDirectoryInfo)
+                        pending.Push(entry.FullName);
+                    continue;
+                }
+
                 if (
-                    copying
+                    protectedPath is null
                     || entry.ResolveLinkTarget(returnFinalTarget: true) is not { } target
-                    || Overlaps(target.FullName, paths.NandCopyFolderPath)
+                    || Overlaps(target.FullName, protectedPath)
                 )
                     return true;
+
+                if (fileSystem.Directory.Exists(target.FullName))
+                    pending.Push(fileSystem.ResolveLinkedFolder(target.FullName));
             }
-            else if (entry is IDirectoryInfo directory && HasUnsafeLinks(directory.FullName, copying))
-                return true;
         }
         return false;
     }
 
-    private void RepairCopy(NandRepair repair, byte[]? replacement)
+    private void RepairCopy(string root, NandRepair repair, byte[]? replacement)
     {
-        var path = NandSettings.FilePath(fileSystem, paths.NandCopyFolderPath);
+        var path = NandSettings.FilePath(fileSystem, root);
         var parent = fileSystem.Path.GetDirectoryName(path)!;
-        var resolvedRoot = fileSystem.ResolveLinkedFolder(paths.NandCopyFolderPath);
+        var resolvedRoot = fileSystem.ResolveLinkedFolder(root);
         var expectedParent = fileSystem.Path.GetDirectoryName(NandSettings.FilePath(fileSystem, resolvedRoot))!;
         if (
-            fileSystem.DirectoryInfo.New(paths.NandCopyFolderPath).LinkTarget is not null
+            fileSystem.DirectoryInfo.New(root).LinkTarget is not null
             || !SamePath(fileSystem.ResolveLinkedFolder(parent), expectedParent)
             || fileSystem.IsSymlink(path)
         )
@@ -289,56 +291,69 @@ public sealed class RecompDolphinDataService(
     }
 
     public OperationResult CopyNandForRecomp() =>
-        SourceNandFolderPath is { } source ? CopyNandForRecomp(source, null) : Fail("No Dolphin Wii data folder was found to copy.");
+        SourceNandFolderPath is { } source ? CopyNandForRecomp(source) : Fail("No Dolphin Wii data folder was found to copy.");
 
-    private OperationResult CopyNandForRecomp(string source, Action? repair)
+    private OperationResult CopyNandForRecomp(string source, NandRepair? repair = null, byte[]? replacement = null)
     {
         var destination = paths.NandCopyFolderPath;
-        string? backup;
+        var stage = $"{destination}.staging-{fileSystem.Path.GetRandomFileName()}";
+        string? backup = null;
+        var published = false;
         try
         {
-            if (Overlaps(source, destination))
+            if (Overlaps(source, destination) || Overlaps(source, stage))
                 return Fail(
                     "Wheel Wizard could not copy the Dolphin Wii data folder because it overlaps the folder WiiCompiled keeps its copy in."
                 );
 
-            backup = SetAsideExistingCopy(destination);
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(exception, "Could not move the earlier WiiCompiled Wii data copy aside");
-            // The earlier copy is still in place, so there is nothing of this attempt to clean up.
-            return Fail($"Wheel Wizard could not move the earlier WiiCompiled Wii data copy aside: {exception.Message}");
-        }
+            // cloning moves the entire old copy. shared recovery also requires a self-contained source.
+            if (HasUnsafeLinks(source, repair is null ? destination : null))
+                return Fail("Wheel Wizard cannot safely copy this linked Wii data folder.");
 
-        try
-        {
-            CopyDirectory(source, destination);
-            repair?.Invoke();
+            // settings can activate the copy at any time, so only publish a complete folder.
+            CopyDirectory(source, stage);
+            if (repair is not null)
+                RepairCopy(stage, repair, replacement);
+
+            backup = SetAsideExistingCopy(destination);
+            fileSystem.Directory.Move(stage, destination);
+            published = true;
+            if (repair is not null)
+                SelectRepairedCopy();
+            return Ok();
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Could not copy the Dolphin Wii data folder for WiiCompiled");
-            // A half-written copy must not survive: NandFolderPath would hand the recomp a NAND with
-            // silently missing saves. Only this attempt's own files are removed; the earlier copy comes back.
             try
             {
-                if (fileSystem.Directory.Exists(destination))
-                    fileSystem.Directory.Delete(destination, recursive: true);
+                if (published)
+                    fileSystem.Directory.Move(destination, stage);
                 if (backup is not null && !fileSystem.Directory.Exists(destination))
                     fileSystem.Directory.Move(backup, destination);
+                if (fileSystem.Directory.Exists(stage))
+                    fileSystem.Directory.Delete(stage, recursive: true);
             }
             catch (Exception cleanupException)
             {
-                // The partial copy could not be removed either; the validation on read still guards it, and
-                // the earlier copy is still in its backup folder.
-                logger.LogWarning(cleanupException, "Could not remove the partial WiiCompiled Wii data copy");
+                logger.LogWarning(cleanupException, "Could not roll back the WiiCompiled Wii data copy");
             }
 
             return Fail($"Wheel Wizard could not copy the Dolphin Wii data folder: {exception.Message}");
         }
+    }
 
-        return Ok();
+    private void SelectRepairedCopy()
+    {
+        // saving the sharing preference writes both flags in one config.json update.
+        var previous = CopyEnabled;
+        if (
+            !settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, true, skipSave: true) || !settings.Set(settings.RECOMP_USE_DOLPHIN_DATA, false)
+        )
+        {
+            settings.Set(settings.RECOMP_COPY_DOLPHIN_NAND, previous, skipSave: true);
+            throw new IOException("Wheel Wizard could not switch to the repaired copy.");
+        }
     }
 
     /// <summary>Moves a non-empty earlier copy to <c>Nand.backup-yyyyMMdd-HHmmss</c> next to it; returns where it went.</summary>
