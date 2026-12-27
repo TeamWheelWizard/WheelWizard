@@ -149,6 +149,66 @@ public sealed class MiiRepositoryServiceTests
         Assert.True(_fileSystem.File.Exists(DbPath(_sourceNand)));
     }
 
+    [Fact]
+    public void SharedDatabase_RejectsConcurrentWritesAndReleasesTheLock()
+    {
+        var file = new FileMiiDatabase(_fileSystem, DbPath(_sourceNand));
+        using (file.AcquireWriteLock())
+            Assert.True(_repository.ForceCreateDatabase().IsFailure);
+
+        Assert.True(_repository.ForceCreateDatabase().IsSuccess);
+        Assert.True(_repository.AddMiiToBlocks(Block(1)).IsSuccess);
+        using (file.AcquireWriteLock())
+        {
+            Assert.True(_repository.AddMiiToBlocks(Block(2)).IsFailure);
+            Assert.True(_repository.UpdateBlockByClientId(1, Block(3)).IsFailure);
+            Assert.True(_repository.SaveAllBlocks([]).IsFailure);
+        }
+
+        Assert.True(_repository.AddMiiToBlocks(Block(2)).IsSuccess);
+        Assert.NotNull(_repository.GetRawBlockByAvatarId(1));
+        Assert.NotNull(_repository.GetRawBlockByAvatarId(2));
+        Assert.True(_repository.HasValidChecksum());
+    }
+
+    [Fact]
+    public void TwoLaunchersAddingInTheSameTick_GetDistinctIds()
+    {
+        Assert.True(_repository.ForceCreateDatabase().IsSuccess);
+        var other = new MiiRepositoryServiceService(_fileSystem, _settings, _recompPaths, _dolphinPaths, _dolphinData);
+        var clock = Substitute.For<System.TimeProvider>();
+        clock.GetUtcNow().Returns(new DateTimeOffset(2026, 12, 27, 0, 0, 0, TimeSpan.Zero));
+        var first = MiiFactory.CreateDefaultMale();
+        var second = MiiFactory.CreateDefaultFemale();
+        const string mac = "02:01:02:03:04:05";
+        Assert.True(new MiiDbService(_repository, clock).AddToDatabase(first, mac).IsSuccess);
+        Assert.True(new MiiDbService(other, clock).AddToDatabase(second, mac).IsSuccess);
+
+        Assert.NotEqual(first.MiiId, second.MiiId);
+        Assert.NotNull(other.GetRawBlockByAvatarId(first.MiiId));
+        Assert.NotNull(_repository.GetRawBlockByAvatarId(second.MiiId));
+        Assert.True(_repository.HasValidChecksum());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(78)]
+    [InlineData(7404)]
+    [InlineData(0x1F1DF)]
+    public void TruncatedDatabase_RejectsEditsWithoutChangingTheFile(int size)
+    {
+        Assert.True(_repository.ForceCreateDatabase().IsSuccess);
+        Assert.True(_repository.AddMiiToBlocks(Block(1)).IsSuccess);
+        var path = DbPath(_sourceNand);
+        var truncated = _fileSystem.File.ReadAllBytes(path)[..size];
+        _fileSystem.File.WriteAllBytes(path, truncated);
+
+        Assert.True(_repository.AddMiiToBlocks(Block(2)).IsFailure);
+        Assert.True(_repository.UpdateBlockByClientId(1, Block(3)).IsFailure);
+        Assert.True(_repository.SaveAllBlocks([]).IsFailure);
+        Assert.Equal(truncated, _fileSystem.File.ReadAllBytes(path));
+    }
+
     private static byte[] Block(byte id)
     {
         var block = new byte[74];

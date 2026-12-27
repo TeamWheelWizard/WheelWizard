@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:components="clr-namespace:WheelWizard.Views.Components"
+             xmlns:components="using:WheelWizard.Views.Components"
              x:Class="WheelWizard.Views.DesignTime.KitchenSinkPage">
     <UserControl.Styles>
         <Style Selector="Border.KitchenSinkSectionBlock">

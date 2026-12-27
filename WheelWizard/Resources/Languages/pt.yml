@@ -1,24 +1,13 @@
 ---
 pt:
   action:
-    apply: Aplicar
-    back: Voltar
-    browse: Procurar
-    cancel: Cancelar
     convert_to_patches: Converter para patches
     copy_friend_code: Copiar código de amigo
-    delete: Apagar
     disable_all: Desativar tudo
     do_manually: Fazer manualmente
     download_and_install: Fazer Download e Instalar
-    duplicate: Duplicar
-    edit: Editar
     enable_all: Ativar tudo
-    export: Exportar
-    favorite: Adicionar aos favoritos
     gamebanana_page: Página do GameBanana
-    import: Importar
-    install: Instalar
     keep: Manter
     launch_dolphin: Iniciar o Dolphin
     link:
@@ -26,26 +15,17 @@ pt:
       github: Código-fonte
       support: Apoia-nos!
     maybe_later: Talvez mais tarde
-    'no': Não
-    ok: Ok
-    open_folder: Abrir pasta
-    play: Jogar
     play_offline: Jogar offline
-    randomize: Aleatorizar
     rename: Mudar o nome
     report: Reportar
     revert: Reverter
-    save: Guardar
     save_external_mii: Adicionar Mii aos "Meus Miis"
     submit: Submeter
     un_install: Desinstalar
-    unfavorite: Tirar dos favoritos
-    update: Atualizar
     upload_crash_log: "Enviar registro do erro"
     view_custom_chars: Ver Personagens Customizadas
     view_mod: Ver Mod
     view_room: Ver sala
-    'yes': Sim
   attribute:
     all: Tudo
     average_room_vr: CV Médio
@@ -64,48 +44,6 @@ pt:
     likes: Gostos
     losses: Derrotas
     message: Mensagem
-    mii:
-      beard_type: Tipo de Barba
-      creator_name: Nome do Criador
-      default_name: Novo Mii
-      eyebrow_type: Tipo de Sobrancelhas
-      facial_feature: Características Faciais
-      fav_color: Cor Favorita
-      gender: Género
-      gender_female: Mulher
-      gender_male: Homem
-      glasses_color: Cor dos óculos
-      glasses_type: Tipo de óculos
-      hair_color: Cor de Cabelo
-      hair_type: Tipo de Cabelo
-      head_shape: Formato da Cabeça
-      height: Altura
-      horizontal_position: Posição Horizontal (Esquerda/Direita)
-      irish_color: Cor dos olhos
-      mirror_hair: Espelhar o Cabelo
-      mouth_type: Tipo de Boca
-      mustache_size: Tamanho de Bigode
-      mustache_type: Tipo de Bigode
-      mustache_vertical_position: Posição Vertical do Bigode (Cima/Baixo)
-      name: Nome do Mii
-      nose_type: Tipo de Nariz
-      rotation: Rotação (Rodar Esquerda/Direita)
-      size: Tamanho
-      skin_color: Cor da Pele
-      space_between: Espaçamento entre
-      vertical_position: Posição Vertical (Cima/Baixo)
-      width: Largura
-    mii_section:
-      eyebrows: Sobrancelhas
-      eyes: Olhos
-      face: Cara
-      facial_hair: Pelos Faciais
-      general: Geral
-      glasses: Óculos
-      hair: Cabelo
-      lips: Lábios
-      mole: Verruga
-      nose: Nariz
     mod_name: Nome dos Mods
     name: Nome
     player_count: Jogadores
@@ -133,9 +71,6 @@ pt:
   empty_content:
     no_friends: Podes adicionar amigos dentro do jogo
     no_friends_title: Ainda não adicionaste amigos!
-    no_miis: Não conseguimos ler os dados Mii do teu sistema. Certifica-te que já
-      iniciaste o jogo pelo menos uma vez.
-    no_miis_title: Sem Miis ainda!
     no_mod_selected: Seleciona um modo na lista para ver os seus detalhes
     no_mod_selected_title: Nenhum mod selecionado
     no_mods: Mods podem alterar o funcionamento do jogo.Começa a importar o teu primeiro
@@ -147,7 +82,6 @@ pt:
     no_rooms_title: Não se encontraram salas.
   helper_note:
     creator_name_less10: Nome de criador tem de ter menos de 10 caracteres.
-    name_must_between: Nomes tem de ter entre 3 a 10 caracteres.
   helper_text:
     30_fps: Esta definição vai forçar o jogo a correr a 30 FPS (normalmente é 60)
     enable_animations: Isto ativa as animações na app Wheel Wizard
@@ -159,7 +93,6 @@ pt:
       jogo
     must_set_paths: Precisas de configurar estes 3 caminhos antes de começar a jogar
       Retro Rewind.
-    optional: Opcional
     recommended: Esta definição vai alterar algumas definições do dolphin para reduzir
       stutters e picos de lag
     resolution_scale: 1x a resolução nativa
@@ -207,8 +140,6 @@ pt:
       title: Falha ao alterar o Mii
     failed_change_name:
       title: Falha ao alterar o nome
-    failed_create_mii_db:
-      title: Falha ao criar a base de dados de Miis
     failed_install_dolphin:
       extra: A instalação do Dolphin Emulator falhou. Por favor tenta instalar manualmente
         o Flatpak Dolphin.
@@ -252,10 +183,6 @@ pt:
     settings_saved:
       title: Definições guardadas com sucesso
   message_warning:
-    cannot_delete_fav_mii:
-      extra: Um ou mais dos Mii(s) selecionados é um favorito. Miis só podem ser apagados
-        se não forem favoritos de forma a prevenir que sejam apagados por engano.
-      title: Não é possível apagar Mii(s) favoritos
     cant_view_mod:
       extra:
         not_from_browser: Não é possível ver um mod que não foi instalado a partir
@@ -335,22 +262,18 @@ pt:
     home: Casa
     leaderboard: Tabela de Ranking
     mods: My stuff
-    my_miis: Meus Miis
     my_profiles: Os meus perfis
     patches: Patches
     room_details: Detalhes da sala
     rooms: Salas
     settings: Definições
   placeholder:
-    enter_mii_name: Introduzir nome do Mii...
     enter_mod_name: Introduzir nome do mod...
     enter_path: Introduz aqui o caminho desejado...
     enter_text_here: Introduzir texto...
     search_for_players: Pesquisa Por Jogadores...
     search_mod: Pesquisa por mods...
   popup_title:
-    mii_editor: Editor Mii
-    mii_selector: Seletor Mii
     mod_browser: Navegador de mods
     mod_details: Detalhes do mod
   progress:
@@ -432,10 +355,6 @@ pt:
         de reinstalar o Retro Rewind
       title: A versão do Retro Rewind é muito antiga.
     search_mod: Procura por mods...
-    sure_delete:
-      extra: A eliminação é permanente e não pode ser revertida.
-      title: Tens a certeza que desejas apagar %{name}?
-      title_miis: Tem a certeza de que deseja apagar %{amount} Miis?
     update_admin:
       extra: Às vezes uma atualização requere direitos de administrador. Desejas usar
         direitos de administrador para esteja atualização?
@@ -459,28 +378,10 @@ pt:
     resolution: Resolução
     wh_wz_appearance: Aparência do Wheel Wizard
     wii: Definições da Wii
-  snackbar_error:
-    mii_failure_create: Falha ao criar o Mii '%{error}'
-    mii_failure_deserialize: Falha ao desserializar o Mii '%{error}'
-    mii_failure_duplicate: Falha ao duplicar Mii(s) '%{error}'
-    mii_failure_get: Falha ao obter Mii '%{error}'
-    mii_failure_save: Falha ao guardar Mii '%{error}'
-    mii_failure_serialize: Falha ao serializar o Mii '%{error}'
-    mii_failure_update: Falha ao atualizar o Mii '%{error}'
   snackbar_success:
     copied_fc: Código de amigo copiado para a área de transferência
-    created_duplicate: Duplica de '%{name}' criada
-    created_duplicates_miis: Criados '%{amount}' Miis duplicados
-    deleted: Apagado '%{name}'
-    deleted_miis: "%{amount} Miis apagados"
-    mii_added: Mii foi adicionado aos teus Miis
     name_change: Nome alterado com sucesso para '%{name}'
     profile_set_primary: Definir perfil como principal
-    saved_mii: Mii '%{name}' salvado para o ficheiro '%{fileName}'
-  snackbar_warning:
-    cant_save_mii: Não é possível guardar o Mii
-    no_mii_delete: Parece que não havia Miis para apagar
-    no_mii_export: Parece que não havia Miis para exportar
   state:
     config_not_finished: Config Não Terminada
     custom: Personalizado
@@ -488,7 +389,6 @@ pt:
     extracting: A extrair ficheiros...
     installed: Instalado
     installing: A instalar...
-    loading: A carregar...
     no_license: Sem licença
     no_name: Sem nome
     no_profiles: Sem perfil
@@ -521,35 +421,6 @@ pt:
     wh_wz_translation_percentage: Traduções para esta língua estão %{percentage}%
       completas
     whole_file_override: Substituição do arquivo inteiro
-  time:
-    days:
-      one: 1 dia
-      other: "%{count} dias"
-    hours:
-      one: 1 hora
-      other: "%{count} horas"
-    minutes:
-      one: 1 minuto
-      other: "%{count} minutos"
-    seconds:
-      one: 1 segundo
-      other: "%{count} segundos"
   value:
     language:
-      arabic: Árabe
-      chinese: Chinês
-      czech: Checo
-      dutch: Holandês
-      english: Inglês
-      finnish: Finlandês
-      france: Francês
-      german: Alemão
-      italian: Italiano
-      japanese: Japonês
-      korean: Coreano
-      norwegian: Norueguês
-      portuguese: Português
-      russian: Russo
-      spanish: Espanhol
-      turkish: Turco
       z_translators: JMM,  Gui_C__Tuga, bubble

@@ -1,26 +1,14 @@
 ---
 es:
   action:
-    apply: Aplicar
-    back: Atrás
-    browse: Buscar
-    cancel: Cancelar
-    change: Cambiar
     clone: Clonar
     convert_to_patches: Convertir a parches
     copy_friend_code: Copiar clave de amigo
-    delete: Borrar
     disable_all: Desactivar todo
     do_manually: Hacer manualmente
     download_and_install: Descargar e Instalar
-    duplicate: Duplicar
-    edit: Editar
     enable_all: Activar todo
-    export: Exportar
-    favorite: Añadir a Favoritos
     gamebanana_page: Página de Gamebanana
-    import: Importar
-    install: Instalar
     keep: Mantener
     launch_dolphin: Lanzar Dolphin
     link:
@@ -28,31 +16,21 @@ es:
       github: Código fuente
       support: "¡Apóyanos!"
     maybe_later: Quizás más tarde
-    'no': 'No'
-    ok: Ok
-    open: Abrir
-    open_folder: Abrir carpeta
-    play: Jugar
     play_anyway: Jugar de todos modos
     play_offline: Jugar sin internet
-    randomize: Aleatorizar
     recomp_install_offline: Instalar modo sin internet
     recomp_nand_copy: Crear una copia
     recomp_nand_share: Usar directamente
     rename: Renombrar
     report: Reportar
     revert: Deshacer
-    save: Guardar
     save_external_mii: Añadir Mii a "Mis Miis"
     submit: Enviar
     un_install: Desinstalar
-    unfavorite: Quitar de Favoritos
-    update: Actualizar
     upload_crash_log: "Subir registro del fallo"
     view_custom_chars: Ver Personajes Customizados
     view_mod: Ver Mod
     view_room: Ver sala
-    'yes': Sí
   attribute:
     all: Todo
     average_room_vr: PC Promedio
@@ -74,48 +52,6 @@ es:
     losses: Derrotas
     match: Partida
     message: Mensaje
-    mii:
-      beard_type: Tipo de Barba
-      creator_name: Nombre de Creador
-      default_name: Nuevo Mii
-      eyebrow_type: Tipo de Cejas
-      facial_feature: Rasgo Facial
-      fav_color: Color Favorito
-      gender: Género
-      gender_female: Mujer
-      gender_male: Hombre
-      glasses_color: Color de Gafas
-      glasses_type: Tipo de Gafas
-      hair_color: Color de Pelo
-      hair_type: Tipo de Pelo
-      head_shape: Forma de la Cabeza
-      height: Altura
-      horizontal_position: Posición Horizontal (Izq/Der)
-      irish_color: Color de los Ojos
-      mirror_hair: Voltear Pelo
-      mouth_type: Tipo de Boca
-      mustache_size: Tamaño del Bigote
-      mustache_type: Tipo de Bigote
-      mustache_vertical_position: Posición Vertical del Bigote (Arriba/Abajo)
-      name: Nombre de Mii
-      nose_type: Tipo de Nariz
-      rotation: Rotación (Rotar Izquierda/Derecha)
-      size: Tamaño
-      skin_color: Color de Piel
-      space_between: Espacio Intermedio
-      vertical_position: Posición Vertical (Arriba/Abajo)
-      width: Ancho
-    mii_section:
-      eyebrows: Cejas
-      eyes: Ojos
-      face: Cara
-      facial_hair: Vello Facial
-      general: General
-      glasses: Gafas
-      hair: Pelo
-      lips: Labios
-      mole: Lunar
-      nose: Nariz
     mod_name: Nombre de Mods
     name: Nombre
     net_change: Variación Neta
@@ -147,9 +83,6 @@ es:
   empty_content:
     no_friends: Puedes añadir amigos dentro del juego
     no_friends_title: "¡Aún no has agregado amigos!"
-    no_miis: No podemos leer la información de Miis de tu sistema. Asegúrate que hayas
-      lanzado el juego al menos una vez.
-    no_miis_title: "¡No hay Miis todavía!"
     no_mod_selected: Selecciona un mod de la lista para ver sus detalles
     no_mod_selected_title: Ningún mod seleccionado
     no_mods: Los mods pueden alterar el funcionamiento del juego. Importa tus mods
@@ -166,8 +99,6 @@ es:
     select_mod_file: Seleccionar Archivo de Mod
   helper_note:
     creator_name_less10: El nombre del creador tiene que tener menos de 10 caracteres.
-    creator_name_less11: El nombre del creador tiene que tener menos de 11 caracteres.
-    name_must_between: Los nombres tienen que tener entre 3 y 10 caracteres.
   helper_text:
     30_fps: Este ajuste forzará al juego a ejecutarse a 30 FPS (por defecto es 60)
     enable_animations: Esto activa las animaciones en la aplicación Wheel Wizard
@@ -184,7 +115,6 @@ es:
     must_set_game_path: Debes seleccionar tu archivo de juego Mario Kart Wii antes
       de empezar a jugar WiiCompiled
     must_set_paths: Debes establecer estas 3 rutas antes de poder jugar a Retro Rewind
-    optional: Opcional
     recommended: Este ajuste cambiará ciertos ajustes de Dolphin para reducir caídas
       de FPS (stuttering) y picos de lag.
     recomp_clone_dolphin_data: Copia los datos guardados, Miis y ajustes de Wii actuales
@@ -260,8 +190,6 @@ es:
       title: Se produjo un error al cambiar el Mii
     failed_change_name:
       title: Se produjo un error al cambiar el nombre
-    failed_create_mii_db:
-      title: Se produjo un error al crear la base de datos de Miis
     failed_install_dolphin:
       extra: No se pudo instalar el Emulador Dolphin. Por favor intenta instalar Flatpak
         Dolphin manualmente.
@@ -306,10 +234,6 @@ es:
     settings_saved:
       title: Se guardaron correctamente los ajustes.
   message_warning:
-    cannot_delete_fav_mii:
-      extra: Uno o más de los Miis está en favoritos. Los Miis solo pueden ser borrados
-        si no están en favoritos para prevenir borrar Miis accidentalmente.
-      title: No se pueden borrar Miis en favoritos
     cant_view_mod:
       extra:
         not_from_browser: No se puede ver mod que no fue instalado a través del navegador
@@ -412,7 +336,6 @@ es:
     home: Inicio
     leaderboard: Ranking
     mods: My Stuff
-    my_miis: Mis Miis
     my_profiles: Mis Perfiles
     patches: Parches
     room_details: Detalles de la sala
@@ -425,15 +348,12 @@ es:
         Considera convertirlo a parches haciendo click derecho en el mod.
       title: MOD INCOMPATIBLE
   placeholder:
-    enter_mii_name: Introducir nombre de Mii...
     enter_mod_name: Introducir nombre de mod...
     enter_path: Introducir la ruta deseada...
     enter_text_here: Introducir texto aquí...
     search_for_players: Buscar jugadores...
     search_mod: Buscar mods...
   popup_title:
-    mii_editor: Editor de Miis
-    mii_selector: Selector de Miis
     mod_browser: Buscador de Mods
     mod_details: Detalles del Mod
   progress:
@@ -573,10 +493,6 @@ es:
         Retro Rewind?
       title: La versión de Retro Rewind es demasiado antigua.
     search_mod: Buscar mods...
-    sure_delete:
-      extra: Borrar es permanente y no se puede revertir.
-      title: "¿Estás seguro que deseas borrar %{name}?"
-      title_miis: "¿Estás seguro que deseas borrar %{amount} Miis?"
     update_admin:
       extra: A veces una actualización requiere derechos de administrador. ¿Deseas
         activarlo para esta actualización?
@@ -605,29 +521,11 @@ es:
     setup: Configuración
     wh_wz_appearance: Apariencia de Wheel Wizard
     wii: Ajustes de Wii
-  snackbar_error:
-    mii_failure_create: Se produjo un error al crear Mii '%{error}'
-    mii_failure_deserialize: Se produjo un error al deserializar Mii '%{error}'
-    mii_failure_duplicate: Se produjo un error al duplicar Mii(s) '%{error}'
-    mii_failure_get: Se produjo un error al recibir Mii '%{error}'
-    mii_failure_save: Se produjo un error al guardar Mii '%{error}'
-    mii_failure_serialize: Se produjo un error al serializar Mii '%{error}'
-    mii_failure_update: Se produjo un error al actualizar Mii '%{error}'
   snackbar_success:
     copied_fc: Clave de amigo copiado al portapapeles
-    created_duplicate: Se duplicó '%{name}'
-    created_duplicates_miis: Se duplicaron %{amount} Miis.
-    deleted: Se borró '%{name}'
-    deleted_miis: Se borraron %{amount} Miis
     dolphin_updated: Emulador Dolphin ha sido actualizado
-    mii_added: Mii ha sido añadido a tus Miis
     name_change: Se cambió el nombre a '%{name}' con éxito
     profile_set_primary: Establecer perfil como principal
-    saved_mii: Se guardó Mii '%{name}' a archivo '%{fileName}'
-  snackbar_warning:
-    cant_save_mii: No se pudo guardar el Mii
-    no_mii_delete: Parace que no hay Miis para borrar
-    no_mii_export: Parece que no hay Miis para exportar
   state:
     config_not_finished: Ajustes sin terminar
     custom: Personalizado
@@ -635,7 +533,6 @@ es:
     extracting: Extrayendo archivos...
     installed: Instalado
     installing: Instalando...
-    loading: Cargando...
     no_license: Sin licencia
     no_name: Sin nombre
     no_profiles: Sin perfiles
@@ -680,45 +577,8 @@ es:
     thanks_translators: 'Muchas gracias a todos los traductores:'
     wh_wz_translation_percentage: La traducción de este idioma está a un %{percentage}%.
     whole_file_override: Sobreescritura de archivo completa
-  time:
-    days:
-      one: 1 día
-      other: "%{count} días"
-    hours:
-      one: 1 hora
-      other: "%{count} horas"
-    last_24_hours: Últimas 24 horas
-    last_30_days: Últimos 30 días
-    last_60_days: Últimos 60 días
-    last_7_days: Últimos 7 días
-    lifetime: Desde siempre
-    lifetime_history: Historial completo
-    minutes:
-      one: 1 minuto
-      other: "%{count} minutos"
-    past_n_days_with_range: Pasados %{days} días (%{fromDate} a %{toDate})
-    seconds:
-      one: 1 segundo
-      other: "%{count} segundos"
   value:
     language:
-      arabic: Árabe
-      chinese: Chino
-      czech: Checo
-      dutch: Neerlandés
-      english: Inglés
-      finnish: Finlandés
-      france: Francés
-      german: Alemán
-      italian: Italiano
-      japanese: Japonés
-      korean: Coreano
-      norwegian: Noruego
-      polish: Polaco
-      portuguese: Portugués
-      russian: Ruso
-      spanish: Español
-      turkish: Turco
       z_translators: SpartaYoshi, Frix, JGavidia
   warning:
     brsar_external_count: "%{amount} entradas en el archivo BRSAR son referencias

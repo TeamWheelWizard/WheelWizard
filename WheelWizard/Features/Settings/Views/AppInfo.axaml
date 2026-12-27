@@ -3,7 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="444" d:DesignHeight="716"
-             xmlns:components="clr-namespace:WheelWizard.Views.Components"
+             xmlns:components="using:WheelWizard.Views.Components"
              x:Class="WheelWizard.Settings.Views.AppInfo"
         xmlns:communityControls="clr-namespace:WheelWizard.WheelWizardData.Views">
     <UserControl.Styles>

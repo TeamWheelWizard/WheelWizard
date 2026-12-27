@@ -2,73 +2,43 @@
 en:
   action:
     add_friend: Add Friend
-    apply: Apply
-    back: Back
-    browse: Browse
-    cancel: Cancel
-    change: Change
     change_mii: Change Mii
     clone: Clone
     convert_to_patches: Convert to patches
     copy_friend_code: Copy Friend Code
     create_issue: Create issue
-    delete: Delete
     disable_all: Disable All
     do_manually: Do manually
     download_and_install: Download and Install
-    duplicate: Duplicate
-    edit: Edit
     enable_all: Enable All
-    export: Export
-    favorite: Favorite
     gamebanana_page: Gamebanana page
-    import: Import
-    install: Install
     keep: Keep
-    keep_editing: Keep editing
     keep_installing: Keep installing
     launch_dolphin: Launch Dolphin
-    leave: Leave
     link:
       discord: Talk to us!
       github: Source code
       support: Support us!
     maybe_later: Maybe Later
-    more_actions: More actions
-    'no': 'No'
-    ok: Ok
-    open: Open
-    open_folder: Open Folder
-    play: Play
     play_anyway: Play anyway
     play_offline: Play Offline
     quit: Quit
-    randomize: Randomize
     recomp_install_offline: Install offline-only
     recomp_nand_copy: Make a copy
     recomp_nand_share: Use directly
-    redo: Redo
-    refresh: Refresh
     rename: Rename
     report: Report
     report_problem: Report a problem
-    retry: Retry
     revert: Revert
-    save: Save
     save_external_mii: Add Mii to "My Miis"
     submit: Submit
-    surprise_me: Surprise me
     un_install: Uninstall
-    undo: Undo
-    unfavorite: Unfavorite
-    update: Update
     upload_crash_log: "Upload crash log"
     view_custom_chars: View Custom Characters
     view_mod: View Mod
     view_player_rwfc: View player on RWFC
     view_profile: View Profile
     view_room: View Room
-    'yes': 'Yes'
   attribute:
     all: All
     average_room_vr: Average VR
@@ -91,64 +61,6 @@ en:
     losses: Losses
     match: Match
     message: Message
-    mii:
-      beard_type: Beard Type
-      creator_name: Creator Name
-      default_name: New Mii
-      eyebrow_type: Eyebrow Type
-      facial_feature: Facial Feature
-      fav_color: Favorite Color
-      gender: Gender
-      gender_female: Female
-      gender_male: Male
-      glasses_color: Glasses Color
-      glasses_type: Glasses Type
-      hair_color: Hair Color
-      hair_type: Hair Type
-      head_shape: Head Shape
-      height: Height
-      horizontal_position: Horizontal Position (Left/Right)
-      irish_color: Eye Color
-      mirror_hair: Mirror Hair
-      mouth_type: Mouth Type
-      mustache_size: Mustache Size
-      mustache_type: Mustache Type
-      mustache_vertical_position: Mustache Vertical Position (Up/Down)
-      name: Mii Name
-      nose_type: Nose Type
-      rotation: Rotation (Rotate Left/Right)
-      size: Size
-      skin_color: Skin Color
-      space_between: Spacing in between
-      vertical_position: Vertical Position (Up/Down)
-      width: Width
-    mii_feature:
-      baggy_eyes: Baggy eyes
-      cheeks: Rosy cheeks
-      cheeks_and_eyes: Rosy cheeks and eyes
-      chin: Chin line
-      chiseled: Chiseled
-      eye_shadow: Eye shadow
-      freckles: Freckles
-      mouth_corners: Mouth lines
-      none: None
-      stubble: Stubble
-      tired: Tired
-      wrinkles: Wrinkles
-    mii_section:
-      body: Body
-      eyebrows: Eyebrows
-      eyes: Eyes
-      face: Face
-      facial_hair: Facial Hair
-      general: General
-      glasses: Glasses
-      hair: Hair
-      head: Head
-      info: Info
-      lips: Lips
-      mole: Mole
-      nose: Nose
     mod_name: Mods Name
     name: Name
     net_change: Net Change
@@ -179,22 +91,11 @@ en:
     graphics: Graphics
     other: Other
     video: Video
-  component:
-    dropdown:
-      empty: No options found
-      remove: Remove %{option}
-      search_placeholder: Search...
-    input:
-      invalid_number: Enter a number
   empty_content:
     no_friends: You can add friends in-game
     no_friends_title: No friends yet!
     no_leaderboard: There are no ranked players available right now.
     no_leaderboard_title: No leaderboard data
-    no_mii_name: Unknown Player
-    no_miis: We can't read the Mii data from your system. Make sure you started the
-      game at least once
-    no_miis_title: No Miis yet!
     no_mod_selected: Select a mod in the list to view its details
     no_mod_selected_title: No mod selected
     no_mods: Mods can alter how the game works. Start importing your first mod by
@@ -253,8 +154,6 @@ en:
     wtp_tt: WTP Time Trial
   helper_note:
     creator_name_less10: Creator name must be less than 10 characters long.
-    creator_name_less11: Creator name must be less than 11 characters long.
-    name_must_between: Names must be between 3 and 10 characters long.
   helper_text:
     30_fps: This setting will force the game to run in 30 FPS (default is 60)
     christmas_decorations: Santa hats, snow and lights during December
@@ -273,7 +172,6 @@ en:
       start playing WiiCompiled
     must_set_paths: You must set these 3 paths before you can start playing Retro
       Rewind
-    optional: Optional
     recommended: This setting will change certain dolphin settings to reduce stuttering
       and lag spikes
     recomp_clone_dolphin_data: Copies Dolphin's current saves, Miis, and Wii settings
@@ -315,19 +213,6 @@ en:
       one: There is currently 1 friend online
       other: There are currently %{count} friends online
     friends_page_disclaimer: To add friends you need to add them in-game.
-    mii_editor:
-      add: Add %{part}
-      bigger: Bigger
-      color: Color
-      flip: Flip
-      hat_off: Take the Santa hat off
-      hat_on: Put the Santa hat on
-      next: Next
-      previous: Previous
-      remove: Remove %{part}
-      rotate_left: Rotate left
-      rotate_right: Rotate right
-      smaller: Smaller
     players_online:
       none: There are currently no players online
       one: There is currently 1 player online
@@ -364,8 +249,6 @@ en:
       title: Failed to Change Mii
     failed_change_name:
       title: Failed to change name
-    failed_create_mii_db:
-      title: Failed to create Mii database
     failed_install_dolphin:
       extra: The installation of Dolphin Emulator failed. Please try manually installing
         Flatpak Dolphin.
@@ -435,10 +318,6 @@ en:
         Move each file listed below out of the Patches folder, then launch again. You can keep your other patches.
 
         %{files}
-    cannot_delete_fav_mii:
-      extra: One or more of the selected Mii(s) is a favorite. Miis can only be deleted
-        if they are not favorites to prevent accidental deletions.
-      title: Cannot delete favorite Mii(s)
     cant_view_mod:
       extra:
         not_from_browser: Cannot view mod that was not installed through the mod browser.
@@ -683,7 +562,6 @@ en:
     home: Home
     leaderboard: Leaderboard
     mods: My Stuff
-    my_miis: My Miis
     my_profiles: My profiles
     patches: Patches
     room_details: Room Details
@@ -696,7 +574,6 @@ en:
         by right-clicking the mod.
       title: INCOMPATIBLE MOD
   placeholder:
-    enter_mii_name: Enter Mii name...
     enter_mod_name: Enter mod name...
     enter_path: Enter desired path here...
     enter_text_here: Enter text here...
@@ -708,8 +585,6 @@ en:
     second: 2nd Place
     third: 3rd Place
   popup_title:
-    mii_editor: Mii Editor
-    mii_selector: Mii Selector
     mod_browser: Mod Browser
     mod_details: Mod Details
   problem_report:
@@ -824,9 +699,6 @@ en:
       extra: You are about to launch the game without mods. Do you want to clear your
         Patches folder? Launching your game anyways will launch it with the current
         patches folder still active!
-    leave_mii_editor:
-      extra: Your changes to this Mii will be lost.
-      title: Leave without saving?
     move_data:
       extra: |-
         Wheel Wizard will move its files to:
@@ -892,10 +764,6 @@ en:
         reinstall Retro Rewind?
       title: The Retro Rewind version is too old.
     search_mod: Search for mods...
-    sure_delete:
-      extra: Deleting is permanent and cannot be undone.
-      title: Are you sure you want to delete %{name}?
-      title_miis: Are you sure you want to delete %{amount} Miis?
     update_admin:
       extra: Sometimes an update requires admin rights, do you want to active them
         for this update?
@@ -1116,40 +984,22 @@ en:
     setup: Setup
     wh_wz_appearance: Wheel Wizard appearance
     wii: Wii Settings
-  snackbar_error:
-    mii_failure_create: Failed to create Mii '%{error}'
-    mii_failure_deserialize: Failed to deserialize Mii '%{error}'
-    mii_failure_duplicate: Failed to duplicate Mii(s) '%{error}'
-    mii_failure_get: Failed to get Mii '%{error}'
-    mii_failure_save: Failed to save Mii '%{error}'
-    mii_failure_serialize: Failed to serialize Mii '%{error}'
-    mii_failure_update: Failed to update Mii '%{error}'
   snackbar_success:
     copied_fc: Copied friend code to clipboard
-    created_duplicate: Created duplicate of '%{name}'
-    created_duplicates_miis: Created %{amount} duplicate Miis
-    deleted: Deleted '%{name}'
-    deleted_miis: Deleted %{amount} Miis
     dolphin_updated: Dolphin Emulator has been updated
     friend_added: Added %{name} to your friend list.
     link_opened: Opened link
-    mii_added: Mii has been added to your Miis
     name_change: Successfully changed name to '%{name}'
     profile_set_primary: Set profile as primary
-    saved_mii: Saved Mii '%{name}' to file '%{fileName}'
   snackbar_warning:
     add_existing_friend: This friend is already in your list.
     add_own_fc: You cannot add your own friend code.
-    cant_save_mii: Can't Save Mii
     empty_fc: Friend code cannot be empty.
     friend_list_full: Your friend list is full.
     invalid_fc: Friend code must be exactly 12 digits.
     license_invalid: Invalid license selected.
     license_invalid_self: Select a valid license before adding friends.
-    mii_invalid: This player has no valid Mii data.
     no_active_room: Could not find an active room for this player.
-    no_mii_delete: It seems there where no Miis to delete
-    no_mii_export: It seems there where no Miis to export
     nonexisting_fc: Nonexisting friend code.
   state:
     config_not_finished: Config Not Finished
@@ -1159,7 +1009,6 @@ en:
     waiting_for_retro_rewind: Waiting for Retro Rewind or a data folder move to finish...
     installed: Installed
     installing: Installing...
-    loading: Loading...
     loading_leaderboard: Loading leaderboard...
     no_dolphin_extension: No Dolphin Extension
     no_license: No license
@@ -1205,53 +1054,14 @@ en:
       And %{secondAuthor}
     modified_archive_member: Modified archive member
     new_archive_member: New archive member
-    pick_your_mii: Pick your Mii
-    pick_your_mii_extra: Click one to start, or roll the dice.
     powered_gamebanana: Powered By GameBanana
     thanks_translators: 'Thanks a lot to all the translators:'
     top_3_podium: Top 3 Podium
     wh_wz_translation_percentage: Translations for this language are %{percentage}%
       complete
     whole_file_override: Whole-file override
-  time:
-    days:
-      one: 1 day
-      other: "%{count} days"
-    hours:
-      one: 1 hour
-      other: "%{count}  hours"
-    last_24_hours: Last 24 hours
-    last_30_days: Last 30 days
-    last_60_days: Last 60 days
-    last_7_days: Last 7 days
-    lifetime: Lifetime
-    lifetime_history: Lifetime history
-    minutes:
-      one: 1 minute
-      other: "%{count} minutes"
-    past_n_days_with_range: Past %{days} days (%{fromDate} to %{toDate})
-    seconds:
-      one: 1 second
-      other: "%{count} seconds"
   value:
     language:
-      arabic: Arabic
-      chinese: Chinese
-      czech: Czech
-      dutch: Dutch
-      english: English
-      finnish: Finnish
-      france: French
-      german: German
-      italian: Italian
-      japanese: Japanese
-      korean: Korean
-      norwegian: Norwegian
-      polish: Polish
-      portuguese: Portuguese
-      russian: Russian
-      spanish: Spanish
-      turkish: Turkish
       z_translators: "-"
   warning:
     brsar_external_count: "%{amount} BRSAR file entries are external references and

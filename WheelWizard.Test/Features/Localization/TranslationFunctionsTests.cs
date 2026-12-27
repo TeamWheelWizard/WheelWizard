@@ -5,6 +5,33 @@ namespace WheelWizard.Test.Features.Localization;
 public class TranslationFunctionsTests
 {
     [Fact]
+    public void AppAndSharedLabelsUseTheSameLanguage()
+    {
+        var shared = new YamlLocalizationService();
+        var app = new EmbeddedYamlLocalizationService();
+        app.SetLanguage("nl-NL");
+
+        Assert.False(shared.TryTranslateForLanguage("page_title.home", "nl", out _));
+        Assert.True(app.TryTranslateForLanguage("page_title.home", "nl", out var home));
+        Assert.Equal(home, app.Translate("page_title.home"));
+        foreach (var key in new[] { "attribute.mii.default_name", "action.more_actions" })
+        {
+            Assert.True(shared.TryTranslateForLanguage(key, "nl", out var text));
+            Assert.Equal(text, app.Translate(key));
+        }
+    }
+
+    [Fact]
+    public void AnExplicitResourceAssemblyIsIsolatedFromBothCatalogs()
+    {
+        var service = new EmbeddedYamlLocalizationService(typeof(TranslationFunctionsTests).Assembly);
+
+        Assert.True(service.TryTranslateForLanguage("plain", "en", out _));
+        Assert.False(service.TryTranslateForLanguage("component.dropdown.empty", "en", out _));
+        Assert.False(service.TryTranslateForLanguage("page_title.home", "en", out _));
+    }
+
+    [Fact]
     public void CountIsReservedEvenWithoutAnExplicitCountArgument()
     {
         Assert.Throws<ArgumentException>(() => TranslationFunctions.tFormat("%{count}", new { count = 99 }));

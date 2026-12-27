@@ -1,9 +1,9 @@
 <UserControl x:Class="WheelWizard.Mods.Views.Dialogs.ModContent"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:loc="clr-namespace:WheelWizard.Localization"
+             xmlns:loc="using:WheelWizard.Localization"
              xmlns:html="clr-namespace:TheArtOfDev.HtmlRenderer.Avalonia;assembly=Avalonia.HtmlRenderer"
-             xmlns:components="clr-namespace:WheelWizard.Views.Components"
+             xmlns:components="using:WheelWizard.Views.Components"
              xmlns:modViews="clr-namespace:WheelWizard.Mods.Views"
              xmlns:viewModels="clr-namespace:WheelWizard.Mods.ViewModels">
     <UserControl.Styles>

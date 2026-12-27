@@ -1,26 +1,14 @@
 ---
 fi:
   action:
-    apply: Käytä
-    back: Takaisin
-    browse: Selaa
-    cancel: Peruuta
-    change: Muuta
     clone: Kloonaa
     convert_to_patches: Muunna paikkauksiksi
     copy_friend_code: Kopioi kaverikoodi
-    delete: Poista
     disable_all: Poista kaikki
     do_manually: Tee manuaalisesti
     download_and_install: Lataa ja asenna
-    duplicate: Monista
-    edit: Muokkaa
     enable_all: Ota kaikki käyttöön
-    export: Vie
-    favorite: Suosikki
     gamebanana_page: Gamebanana-sivusto
-    import: Tuo
-    install: Asenna
     keep: Säilytä
     launch_dolphin: Käynnistä Dolphin
     link:
@@ -28,31 +16,21 @@ fi:
       github: Lähdekoodi
       support: Tue meitä!
     maybe_later: Myöhemmin
-    'no': Ei
-    ok: Ok
-    open: Avoin
-    open_folder: Avaa kansio
-    play: Pelaa
     play_anyway: Pelaa silti
     play_offline: Pelaa offline-tilassa
-    randomize: Satunnaista
     recomp_install_offline: Asenna vain offline-tilassa
     recomp_nand_copy: Luo kopio
     recomp_nand_share: Käytä suoraan
     rename: Nimeä uudelleen
     report: Ilmoita
     revert: Palauta
-    save: Tallenna
     save_external_mii: Lisää Mii omiin Mii-hahmoihin
     submit: Lähetä
     un_install: Poista asennus
-    unfavorite: Poista suosikeista
-    update: Päivitä
     upload_crash_log: "Lähetä kaatumisloki"
     view_custom_chars: Näytä mukautetut hahmot
     view_mod: Näytä modi
     view_room: Näytä huone
-    'yes': Kyllä
   attribute:
     all: Kaikki
     average_room_vr: Keskiarvoinen KP
@@ -74,48 +52,6 @@ fi:
     losses: Häviöt
     match: Ottelu
     message: Viesti
-    mii:
-      beard_type: Partatyyli
-      creator_name: Tekijän nimi
-      default_name: Uusi Mii
-      eyebrow_type: Kulmakarvojen tyyli
-      facial_feature: Kasvojen ominaisuus
-      fav_color: Lempiväri
-      gender: Sukupuoli
-      gender_female: Nainen
-      gender_male: Mies
-      glasses_color: Silmälasien väri
-      glasses_type: Silmälasien tyyli
-      hair_color: Hiusväri
-      hair_type: Hiustyyli
-      head_shape: Pään muoto
-      height: Pituus
-      horizontal_position: Vaakasuuntainen sijainti
-      irish_color: Silmien väri
-      mirror_hair: Peilaa hiukset
-      mouth_type: Huulien tyyli
-      mustache_size: Viiksien koko
-      mustache_type: Viiksityyli
-      mustache_vertical_position: Viiksien pystysuuntainen sijainti
-      name: Miin nimi
-      nose_type: Nenän tyyli
-      rotation: Kierto (vasen/oikea)
-      size: Koko
-      skin_color: Ihonväri
-      space_between: Välitys
-      vertical_position: Pystysuuntainen sijainti
-      width: Leveys
-    mii_section:
-      eyebrows: Kulmakarvat
-      eyes: Silmät
-      face: Kasvot
-      facial_hair: Naamakarvoitus
-      general: Yleiset
-      glasses: Silmälasit
-      hair: Hiukset
-      lips: Huulet
-      mole: Luomi
-      nose: Nenä
     mod_name: Modin nimi
     name: Nimi
     net_change: Nettomuutos
@@ -147,9 +83,6 @@ fi:
   empty_content:
     no_friends: Voit lisätä kavereita pelissä
     no_friends_title: Ei kavereita vielä.
-    no_miis: Mii-tietojen lukeminen järjestelmältäsi epäonnistui. Varmista, että olet
-      käynnistänyt pelin ainakin kerran.
-    no_miis_title: Ei Mii-hahmoja vielä.
     no_mod_selected: Valitse modi listalta nähdäksesi sen tiedot
     no_mod_selected_title: Ei modia valittuna
     no_mods: Modit voivat muuttaa pelin toimintoja. Tuo ensimmäinen modisi painamalla
@@ -166,8 +99,6 @@ fi:
     select_mod_file: Valittu moditiedosto
   helper_note:
     creator_name_less10: Tekijän nimen täytyy olla alle 10 merkkiä pitkä.
-    creator_name_less11: Tekijän nimen täytyy olla alle 11 merkkiä pitkä.
-    name_must_between: Nimien täytyy olla 3–10 merkkiä pitkä.
   helper_text:
     30_fps: Pakottaa pelin toimimaan 30 FPS -tilassa (oletus on 60)
     enable_animations: Ottaa käyttöön animaatiot Wheel Wizard -sovelluksessa
@@ -183,7 +114,6 @@ fi:
     must_set_game_path: Sinun on valittava Mario Kart Wii -pelitiedostosi ennen kuin
       voit pelata WiiCompiledia
     must_set_paths: Nämä 3 polkua on määritettävä ennen kuin voit pelata Retro Rewindia
-    optional: Valinnainen
     recommended: Muuttaa joitakin Dolphinin asetuksia pätkimisen ja lagipiikkien vähentämiseksi
     recomp_clone_dolphin_data: Kopioi Dolphinin nykyiset tallennukset, Miit ja Wii-asetukset
       yksityiseksi WiiCompiled-dataksi.
@@ -253,8 +183,6 @@ fi:
       title: Miin vaihtaminen epäonnistui
     failed_change_name:
       title: Nimen vaihtaminen epäonnistui
-    failed_create_mii_db:
-      title: Mii-tietokannan luominen epäonnistui
     failed_install_dolphin:
       extra: Dolphin-emulaattorin asennus epäonnistui. Kokeile asentaa Flatpak Dolphin
         manuaalisesti.
@@ -298,10 +226,6 @@ fi:
     settings_saved:
       title: Asetukset tallennettu!
   message_warning:
-    cannot_delete_fav_mii:
-      extra: Yksi tai useampi valituista Miistä on merkitty suosikiksi. Vahinkopoistojen
-        välttämiseksi Miit voi poistaa vain, jos ne eivät ole suosikkeja.
-      title: Suosikki-Miitä ei voi poistaa
     cant_view_mod:
       extra:
         not_from_browser: Ei voida näyttää modia, jota ei ole asennettu modiselaimen
@@ -404,7 +328,6 @@ fi:
     home: Etusivu
     leaderboard: Tulostaulu
     mods: My Stuff
-    my_miis: Omat Miit
     my_profiles: Omat profiilit
     patches: Paikkaukset
     room_details: Huoneen tiedot
@@ -417,15 +340,12 @@ fi:
         modin muuntamista paikkauksiksi napsauttamalla sitä hiiren oikealla painikkeella.
       title: YHTEENSOPIMATON MODI
   placeholder:
-    enter_mii_name: Anna Miin nimi...
     enter_mod_name: Anna modin nimi...
     enter_path: Anna haluttu polku tähän...
     enter_text_here: Kirjoita tähän...
     search_for_players: Hae pelaajia...
     search_mod: Hae modeja...
   popup_title:
-    mii_editor: Mii-editori
-    mii_selector: Miin valinta
     mod_browser: Modiselain
     mod_details: Modin tiedot
   progress:
@@ -559,10 +479,6 @@ fi:
         Retro Rewindin uudelleen?
       title: Retro Rewind -versio on liian vanha.
     search_mod: Haetaan modeja...
-    sure_delete:
-      extra: Poistaminen on pysyvää eikä sitä voi perua.
-      title: Haluatko varmasti poistaa '%{name}'?
-      title_miis: Haluatko varmasti poistaa %{amount} Miitä?
     update_admin:
       extra: Joskus päivitys vaatii järjestelmänvalvojan oikeuet. Haluatko aktivoida
         ne tätä päivitystä varten?
@@ -591,29 +507,11 @@ fi:
     setup: Kokoonpano
     wh_wz_appearance: Wheel Wizardin ulkoasu
     wii: Wii-asetukset
-  snackbar_error:
-    mii_failure_create: Miin '%{error}' luominen epäonnistui
-    mii_failure_deserialize: Miin '%{error}' deserialisointi epäonnistui
-    mii_failure_duplicate: Miin '%{error}' kopioiminen epäonnistui
-    mii_failure_get: Miin '%{error}' noutaminen epäonnistui
-    mii_failure_save: Miin '%{error}' tallentaminen epäonnistui
-    mii_failure_serialize: Miin '%{error}' serialistointi epäonnistui
-    mii_failure_update: Miin '%{error}' päivittäminen epäonnistui
   snackbar_success:
     copied_fc: Kaverikoodi kopioitu leikepöydälle
-    created_duplicate: "%{name}' kopioitu"
-    created_duplicates_miis: "%{amount}' kopioitua Miitä luotu"
-    deleted: "%{name}' poistettu"
-    deleted_miis: "%{amount} Miitä poistettu"
     dolphin_updated: Dolphin-emulaattori on päivitetty
-    mii_added: Mii on lisätty omiin Miihin
     name_change: Nimeksi vaihdettiin '%{name}'
     profile_set_primary: Aseta profiili ensisijaiseksi
-    saved_mii: Mii '%{name}' tallennettiin tiedostoon '%{fileName}'
-  snackbar_warning:
-    cant_save_mii: Miitä ei voi tallentaa
-    no_mii_delete: Poistettavia Miitä ei ole
-    no_mii_export: Vietäviä Miitä ei ole
   state:
     config_not_finished: Määritys kesken
     custom: Mukautettu
@@ -621,7 +519,6 @@ fi:
     extracting: Puretaan tiedostoja...
     installed: Asennettu
     installing: Asennetaan...
-    loading: Ladataan...
     no_license: Ei ajokorttia
     no_name: Ei nimeä
     no_profiles: Ei profiileja
@@ -663,45 +560,8 @@ fi:
     thanks_translators: 'Suuret kiitokset kaikille kääntäjille:'
     wh_wz_translation_percentage: Tämän kielen käännökset ovat %{percentage} % valmiita.
     whole_file_override: Koko tiedoston ohitus
-  time:
-    days:
-      one: 1 pv
-      other: "%{count} pv"
-    hours:
-      one: 1 t
-      other: "%{count} t"
-    last_24_hours: Viimeiset 24 tuntia
-    last_30_days: Viimeiset 30 päivää
-    last_60_days: Viimeiset 60 päivää
-    last_7_days: Viimeiset 7 päivää
-    lifetime: Koko ajalta
-    lifetime_history: Koko ajan historia
-    minutes:
-      one: 1 min
-      other: "%{count} min"
-    past_n_days_with_range: Viimeiset %{days} päivää (%{fromDate}–%{toDate})
-    seconds:
-      one: 1 s
-      other: "%{count} s"
   value:
     language:
-      arabic: Arabia
-      chinese: Kiina
-      czech: Tšekki
-      dutch: Hollanti
-      english: Englanti
-      finnish: Suomi
-      france: Ranska
-      german: Saksa
-      italian: Italia
-      japanese: Japani
-      korean: Korea
-      norwegian: Norja
-      polish: Puola
-      portuguese: Portugali
-      russian: Venäjä
-      spanish: Espanja
-      turkish: Turkki
       z_translators: Clavey, Alokas
   warning:
     brsar_external_count: "%{amount} BRSAR-tiedostomerkintää ovat ulkoisia viittauksia,

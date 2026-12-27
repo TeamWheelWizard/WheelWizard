@@ -1,25 +1,13 @@
 ---
 nl:
   action:
-    apply: Toepassen
-    back: Terug
-    browse: Zoeken
-    cancel: Annuleren
-    change: Veranderen
     change_mii: Verander Mii
     copy_friend_code: Vriendcode kopiëren
-    delete: Verwijderen
     disable_all: Alles uitschakelen
     do_manually: Handmatig doen
     download_and_install: Download en installeren
-    duplicate: Dupliceer
-    edit: Bewerken
     enable_all: Alles inschakelen
-    export: Exporteren
-    favorite: Voeg toe aan favorieten
     gamebanana_page: GameBanana-pagina
-    import: Importeren
-    install: Installeren
     keep: Behouden
     launch_dolphin: Dolphin opstarten
     link:
@@ -27,28 +15,17 @@ nl:
       github: Source code
       support: Steun ons!
     maybe_later: Misschien later
-    more_actions: Meer acties
-    'no': Nee
-    ok: Oké
-    open: Open
-    open_folder: Open map
-    play: Speel
     play_offline: Speel offline
-    randomize: Willekeurig
     rename: Hernoemen
     report: Melden
     revert: Ongedaan maken
-    save: Opslaan
     save_external_mii: Voeg Mii toe aan "Mijn Mii's"
     submit: Bevestigen
     un_install: Deïnstalleren
-    unfavorite: Verwijder uit favorieten
-    update: Updaten...
     upload_crash_log: "Crashlog uploaden"
     view_custom_chars: Speciale tekens tonen
     view_mod: Bekijk mod
     view_room: Bekijk kamer
-    'yes': Ja
   attribute:
     average_room_vr: Gemiddelde rp.
     br_abbreviation: gp.
@@ -66,48 +43,6 @@ nl:
     likes: Vind-ik-leuks
     losses: Verloren
     message: Bericht
-    mii:
-      beard_type: Baard
-      creator_name: Gemaakt door
-      default_name: Nieuwe Mii
-      eyebrow_type: Wenkbrauw
-      facial_feature: Gezichtseigenschap
-      fav_color: Lievelingskleur
-      gender: Geslacht
-      gender_female: Vrouw
-      gender_male: Man
-      glasses_color: Brilkleur
-      glasses_type: Brilvorm
-      hair_color: Haarkleur
-      hair_type: Haartype
-      head_shape: Hoofdvorm
-      height: Lengte
-      horizontal_position: Horizontale positie (links/rechts)
-      irish_color: Oogkleur
-      mirror_hair: Haar spiegelen
-      mouth_type: Mond
-      mustache_size: Snorgrootte
-      mustache_type: Snor
-      mustache_vertical_position: Verticale snorpositie (omhoog/omlaag)
-      name: Mii-naam
-      nose_type: Neusvorm
-      rotation: Rotatie (links/rechts)
-      size: Grootte
-      skin_color: Huidskleur
-      space_between: Tussenruimte
-      vertical_position: Verticale positie (omhoog/omlaag)
-      width: Breedte
-    mii_section:
-      eyebrows: Wenkbrauwen
-      eyes: Ogen
-      face: Gezicht
-      facial_hair: Gezichtshaar
-      general: Algemeen
-      glasses: Bril
-      hair: Haar
-      lips: Lippen
-      mole: Moedervlek
-      nose: Neus
     mod_name: Modnaam
     name: Naam
     player_count: Spelers
@@ -135,9 +70,6 @@ nl:
   empty_content:
     no_friends: Je kan vrienden in het spel toevoegen.
     no_friends_title: Je hebt nog geen vrienden!
-    no_miis: We kunnen de Mii-data van jouw systeem niet aflezen. Zorg ervoor dat
-      je het spel minimaal één keer hebt gespeeld.
-    no_miis_title: Je hebt nog geen Mii's!
     no_mod_selected: Mod-naam
     no_mod_selected_title: Geen mod geselecteerd
     no_mods: Mods kunnen de game aanpassen. Start met het importeren van jouw eerste
@@ -150,8 +82,6 @@ nl:
     no_rooms_title: Geen kamers gevonden
   helper_note:
     creator_name_less10: Naam moet korter dan 10 tekens zijn.
-    creator_name_less11: Naam moet korter dan 11 tekens zijn.
-    name_must_between: Naam moet tussen de 3 en 10 tekens lang zijn.
   helper_text:
     30_fps: Met deze instelling wordt het spel gedwongen om te draaien op 30 FPS (standaard
       is 60).
@@ -165,7 +95,6 @@ nl:
     loading_miis: Laat je Mii spelen met de voortgangsbalk in laadvensters
     must_set_paths: Je moet deze 3 locaties instellen voordat je Retro Rewind kunt
       spelen.
-    optional: Optioneel
     recommended: Deze instelling verandert sommige Dolphin-instellingen voor een optimale
       ervaring.
     resolution_scale: 1× is de orginele resolutie.
@@ -208,8 +137,6 @@ nl:
       title: Veranderen van Mii mislukt.
     failed_change_name:
       title: Veranderen van naam mislukt.
-    failed_create_mii_db:
-      title: Creëren van Mii-database mislukt.
     failed_install_dolphin:
       extra: De installatie van de Dolphin-emulator is mislukt. Probeer handmatig
         Flatpak Dolphin te installeren.
@@ -238,11 +165,6 @@ nl:
     settings_saved:
       title: Instellingen succesvol opgeslagen!
   message_warning:
-    cannot_delete_fav_mii:
-      extra: Eén of meer van de geselecteerde Mii's is een favoriet. Mii's kunnen
-        alleen worden verwijderd als ze geen favoriet zijn, om onbedoelde verwijderingen
-        te voorkomen.
-      title: Kan favoriete Mii('s) niet verwijderen.
     cant_view_mod:
       extra:
         not_from_browser: Kan mod, die niet is geïnstalleerd via de mod-browser, niet
@@ -315,21 +237,17 @@ nl:
     friends: Vrienden
     home: Startpagina
     mods: My Stuff
-    my_miis: Mijn Mii's
     my_profiles: Mijn profielen
     room_details: Kamerinformatie
     rooms: Kamers
     settings: Instellingen
   placeholder:
-    enter_mii_name: Vul Mii-naam in...
     enter_mod_name: Vul mod-naam in...
     enter_path: Vul bestandslocatie in...
     enter_text_here: Vul tekst in...
     search_for_players: Zoek voor spelers...
     search_mod: Zoek voor mods...
   popup_title:
-    mii_editor: Mii-editor
-    mii_selector: Mii-selector
     mod_browser: Mod-browser
     mod_details: Mod-details
   progress:
@@ -387,10 +305,6 @@ nl:
         opnieuw installeren?
       title: Retro Rewind versie is te oud.
     search_mod: Zoeken naar mods...
-    sure_delete:
-      extra: Verwijderen is permanent en kan niet ongedaan worden gemaakt.
-      title: Weet je zeker dat je %{name} wil verwijderen?
-      title_miis: Weet je zeker dat je %{amount} Mii's wil verwijderen?
     update_admin:
       extra: Soms zijn er voor een update administratorrechten nodig. Wil je deze
         activeren voor deze update?
@@ -414,28 +328,10 @@ nl:
     resolution: Resolutie
     wh_wz_appearance: Wheel Wizard-weergave
     wii: Wii-Instellingen
-  snackbar_error:
-    mii_failure_create: Creëren van Mii "%{error}" mislukt.
-    mii_failure_deserialize: Verwerken van Mii "%{error}" mislukt.
-    mii_failure_duplicate: Kopiëren van Mii "%{error}" mislukt.
-    mii_failure_get: Verkrijgen van Mii "%{error}" mislukt.
-    mii_failure_save: Opslaan van Mii "%{error}" mislukt.
-    mii_failure_serialize: Omzetten van Mii "%{error}" mislukt.
-    mii_failure_update: Updaten van Mii "%{error}" mislukt.
   snackbar_success:
     copied_fc: Vriendcode gekopieerd naar klembord.
-    created_duplicate: Kopie gemaakt van "%{name}".
-    created_duplicates_miis: "%{amount} kopieën gemaakt van Mii."
-    deleted: '"%{name}" verwijderd.'
-    deleted_miis: "%{amount} Mii's verwijderd."
-    mii_added: Mii is toegevoegd aan "Mijn Mii's".
     name_change: Naam succesvol gewijzigd naar "%{name}".
     profile_set_primary: Profiel als hoofdprofiel geselecteerd.
-    saved_mii: Mii "%{name}" is opgeslagen in het bestand "%{fileName}".
-  snackbar_warning:
-    cant_save_mii: Kan Mii niet opslaan.
-    no_mii_delete: Er zijn geen Mii's om te verwijderen.
-    no_mii_export: Er zijn geen Mii's om te exporteren.
   state:
     config_not_finished: Config niet voltooid
     custom: Aangepast
@@ -443,7 +339,6 @@ nl:
     extracting: Bestanden uitpakken...
     installed: Geïnstalleerd
     installing: Installeren...
-    loading: Laden...
     no_license: Geen rijbewijs
     no_name: Geen naam
     no_profiles: Geen profielen
@@ -465,35 +360,6 @@ nl:
     powered_gamebanana: Mogelijk gemaakt door GameBanana.
     thanks_translators: 'Hartelijk dank aan alle vertalers:'
     wh_wz_translation_percentage: Vertalingen voor deze taal zijn %{percentage}% voltooid.
-  time:
-    days:
-      one: 1 dag
-      other: "%{count} dagen"
-    hours:
-      one: 1 uur
-      other: "%{count} uren"
-    minutes:
-      one: 1 minuut
-      other: "%{count} minuten"
-    seconds:
-      one: 1 seconde
-      other: "%{count} secondes"
   value:
     language:
-      arabic: Arabisch
-      chinese: Chinees
-      czech: Tsjechisch
-      dutch: Nederlands
-      english: Engels
-      finnish: Fins
-      france: Frans
-      german: Duits
-      italian: Italiaans
-      japanese: Japans
-      korean: Koreaans
-      norwegian: Noors
-      portuguese: Portugees
-      russian: Russisch
-      spanish: Spaans
-      turkish: Turks
       z_translators: WantToBeeMe, Noël, Krummers

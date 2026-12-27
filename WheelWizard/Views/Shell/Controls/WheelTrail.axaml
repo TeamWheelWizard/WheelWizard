@@ -1,6 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:conv="clr-namespace:WheelWizard.Views.Converters"
+        xmlns:conv="using:WheelWizard.Views.Converters"
         xmlns:controls="using:WheelWizard.Views.Components"
         xmlns:shellControls="clr-namespace:WheelWizard.Views.Shell.Controls">
     <!-- 

@@ -3,8 +3,8 @@
                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                    mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-                   xmlns:components="clr-namespace:WheelWizard.Views.Components"
-                   xmlns:loc="clr-namespace:WheelWizard.Localization"
+                   xmlns:components="using:WheelWizard.Views.Components"
+                   xmlns:loc="using:WheelWizard.Localization"
                    x:Class="WheelWizard.Views.Dialogs.TextInputWindow"
         xmlns:dialogBase="clr-namespace:WheelWizard.Views.Dialogs.Base">
     <Grid RowDefinitions="Auto,*,Auto" Width="400">
