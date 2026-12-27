@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WheelWizard.Models.Enums;
@@ -59,7 +60,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
 
     // Set by a successful pre-launch reconciliation and consumed by the launch that follows it.
     // Both run under _operationGate, which is also what keeps the handoff a single-use token.
-    private bool _launchReconciled;
+    private RecompLaunchPayload? _launchPayload;
     private int _disposed;
     private readonly SemaphoreSlim _operationGate = new(1, 1);
 
@@ -353,7 +354,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
         }
         finally
         {
-            _launchReconciled = false;
+            _launchPayload = null;
         }
 
         var setupOutcome = FinishSetupRun(runResult, resultHolder);
@@ -404,16 +405,16 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
                 }
 
                 var retroRewindInstalled = environment.RetroRewindFolderPath is not null;
-                WriteInstallState(
-                    new()
-                    {
-                        SchemaVersion = CurrentInstallStateSchemaVersion,
-                        SetupVersion = installedVersion,
-                        InstallDir = environment.InstallFolderPath,
-                        RetroRewindInstalled = retroRewindInstalled,
-                        RetroWfcPayloadMode = retroRewindInstalled ? PayloadModeName(payloadMode) : string.Empty,
-                    }
-                );
+                var state = new RecompInstallState
+                {
+                    SchemaVersion = CurrentInstallStateSchemaVersion,
+                    SetupVersion = installedVersion,
+                    InstallDir = environment.InstallFolderPath,
+                    RetroRewindInstalled = retroRewindInstalled,
+                    RetroWfcPayloadMode = retroRewindInstalled ? PayloadModeName(payloadMode) : string.Empty,
+                };
+                RecordPayload(state);
+                WriteInstallState(state);
             },
             errorMessage: "WiiCompiled was built, but Wheel Wizard could not record the installation."
         );
@@ -442,7 +443,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
         CancellationToken cancellationToken
     )
     {
-        _launchReconciled = false;
+        _launchPayload = null;
         if (!HasInstalledHost)
             return Fail(NotInstalledMessage);
 
@@ -452,16 +453,17 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
         if (!await hosts.SetupMatchesVersionAsync(environment.InstalledSetupFilePath, state.SetupVersion, cancellationToken))
             return Fail("The installed WiiCompiled host does not match its current install state.");
 
-        // A launch never asks about offline play and never forces the payload upgrade: the user pressed
-        // Play, not Update. A repair the check demands anyway still gains the payload when it is reachable.
-        var payloadModeResult = await ResolveRetroWfcPayloadModeAsync(state, confirmOfflineInstall: null, cancellationToken);
-        if (payloadModeResult.IsFailure)
-            return payloadModeResult.Error;
+        var build = inspector.ReadRetroBuild(environment.BackendStateFilePath);
+        var check = await RecompLaunchPayload.CheckAsync(payloadProbe, fileSystem, build.Assets, state, cancellationToken);
+        if (check.IsFailure)
+            return check.Error;
 
+        var payload = check.Value;
+        var updatePayload = !payload.Matches(state, MatchesBackendBuild(state, build.BuiltUtc));
         var repairResult = await RepairWhatTheCheckDemandsAsync(
             progress,
-            payloadModeResult.Value,
-            forceRetroRebuild: false,
+            payload.Mode,
+            forceRetroRebuild: updatePayload,
             reportCompletion: false,
             cancellationToken
         );
@@ -469,7 +471,15 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
             return repairResult;
 
         cancellationToken.ThrowIfCancellationRequested();
-        _launchReconciled = true;
+        var confirmedState = ReadCurrentInstallState();
+        if (confirmedState is null)
+            return Fail(StaleStateMessage);
+        if (updatePayload || state.RetroWfcPayloadSha256 != confirmedState.RetroWfcPayloadSha256)
+            payload = await payload.RefreshAsync(payloadProbe, cancellationToken);
+        if (!MatchesInstalledPayload(payload, confirmedState))
+            return Fail(RecompLaunchPayload.MismatchMessage);
+
+        _launchPayload = payload;
         Report(progress, t("progress.recomp_finished"), 100);
         return Ok();
     }
@@ -493,15 +503,18 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     {
         // The authorization is single use: it is consumed here whether or not the rest succeeds, so a
         // second launch always has to go through pre-launch reconciliation again.
-        var reconciled = _launchReconciled;
-        _launchReconciled = false;
+        var payload = _launchPayload;
+        _launchPayload = null;
 
         if (!HasInstalledHost)
             return Fail(NotInstalledMessage);
-        if (ReadCurrentInstallState() is null)
+        var state = ReadCurrentInstallState();
+        if (state is null)
             return Fail(StaleStateMessage);
-        if (!reconciled)
+        if (payload is null)
             return Fail("WiiCompiled must complete its current pre-launch reconciliation before it can launch.");
+        if (!MatchesInstalledPayload(payload, state))
+            return Fail(RecompLaunchPayload.MismatchMessage);
 
         // The AppImage starts the product from the product's own directory and waits for it to exit.
         var launchResult = await processRunner.RunAsync(
@@ -533,7 +546,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
 
     private async Task<OperationResult> UninstallCoreAsync(CancellationToken cancellationToken)
     {
-        _launchReconciled = false;
+        _launchPayload = null;
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -685,7 +698,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
         {
             // The AppImage may have replaced product bytes even when it later reports a failure or
             // observes cancellation, so any earlier launch authorization is void.
-            _launchReconciled = false;
+            _launchPayload = null;
         }
 
         var setupOutcome = FinishSetupRun(runResult, resultHolder);
@@ -701,6 +714,7 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
             {
                 state.RetroRewindInstalled = true;
                 state.RetroWfcPayloadMode = PayloadModeName(payloadMode);
+                RecordPayload(state);
                 WriteInstallState(state);
             }
         }
@@ -802,6 +816,41 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
     // The same spellings the Windows setup writes, so RecompRetroWfcPayloadPolicy reads both alike.
     private static string PayloadModeName(RecompRetroWfcPayloadMode mode) =>
         mode == RecompRetroWfcPayloadMode.Skip ? "skipped" : "downloaded";
+
+    private bool MatchesInstalledPayload(RecompLaunchPayload payload, RecompInstallState state)
+    {
+        var build = inspector.ReadRetroBuild(environment.BackendStateFilePath);
+        return payload.Matches(state, MatchesBackendBuild(state, build.BuiltUtc));
+    }
+
+    private static bool MatchesBackendBuild(RecompInstallState state, string? builtUtc) =>
+        !string.IsNullOrWhiteSpace(builtUtc) && state.RetroWfcPayloadBuiltUtc == builtUtc;
+
+    // setup can replace its cache before a build fails. only associate bytes with a successful build.
+    private void RecordPayload(RecompInstallState state)
+    {
+        state.RetroWfcPayloadSha256 = null;
+        state.RetroWfcPayloadBuiltUtc = null;
+        if (!state.RetroRewindInstalled || state.IsRetroWfcPayloadSkipped)
+            return;
+
+        var build = inspector.ReadRetroBuild(environment.BackendStateFilePath);
+        var game = RecompLaunchPayload.ReadPayloadGame(fileSystem, build.Assets);
+        if (game is null || string.IsNullOrWhiteSpace(build.BuiltUtc))
+            return;
+
+        var path = fileSystem.Path.Combine(environment.InstallFolderPath, "retro-wfc-payload", "binary", $"payload.{game}.bin");
+        try
+        {
+            using var stream = fileSystem.File.OpenRead(path);
+            state.RetroWfcPayloadSha256 = Convert.ToHexString(SHA256.HashData(stream));
+            state.RetroWfcPayloadBuiltUtc = build.BuiltUtc;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(exception, "Could not record the Retro-WFC payload of the rebuilt game");
+        }
+    }
 
     private RecompInstallState? ReadInstalledState()
     {

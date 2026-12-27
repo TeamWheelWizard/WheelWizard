@@ -35,6 +35,10 @@ public class RecompInstallState
     /// <see cref="RecompRetroWfcPayloadPolicy"/> for how that is read.
     /// </summary>
     public string? RetroWfcPayloadMode { get; set; }
+    public string? RetroWfcPayloadSha256 { get; set; }
+
+    // the shared linux and macos backend can also be rebuilt outside wheel wizard
+    public string? RetroWfcPayloadBuiltUtc { get; set; }
 
     /// <summary>Whether the installed Retro Rewind product was built without a Retro-WFC payload.</summary>
     public bool IsRetroWfcPayloadSkipped => string.Equals(RetroWfcPayloadMode, "skipped", StringComparison.OrdinalIgnoreCase);

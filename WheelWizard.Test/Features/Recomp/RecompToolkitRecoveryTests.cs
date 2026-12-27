@@ -159,6 +159,7 @@ public class RecompToolkitRecoveryTests
         var result = await fixture.Service.ReconcileForLaunchAsync();
 
         Assert.True(result.IsFailure);
+        Assert.Equal(1, fixture.Runner.Count("--repair-products"));
         Assert.Equal(0, fixture.Runner.Count("--silent"));
     }
 
@@ -260,6 +261,7 @@ public class RecompToolkitRecoveryTests
             Service = new RecompInstallService(environment, Runner, hosts, probe, FileSystem, NullLogger<RecompInstallService>.Instance);
 
             Write("/games/mkw.iso", "disc");
+            Write(Install + "/GameAssets/DATA/sys/boot.bin", "RMCP01");
             Write(host, "installed setup");
             Write(CachedSetup, "release setup");
             Write(

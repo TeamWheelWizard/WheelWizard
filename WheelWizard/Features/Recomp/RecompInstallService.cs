@@ -118,7 +118,7 @@ public sealed class RecompInstallService : IRecompInstallService
 
     // Set by a successful pre-launch reconciliation and consumed by the launch that follows it.
     // Both run under _operationGate, which is also what keeps the handoff a single-use token.
-    private bool _launchReconciled;
+    private RecompLaunchPayload? _launchPayload;
     private int _disposed;
     private readonly SemaphoreSlim _operationGate = new(1, 1);
 
@@ -502,7 +502,7 @@ public sealed class RecompInstallService : IRecompInstallService
         CancellationToken cancellationToken
     )
     {
-        _launchReconciled = false;
+        _launchPayload = null;
         if (!fileSystem.File.Exists(environment.InstalledSetupFilePath))
             return Fail("WiiCompiled is not installed yet.");
 
@@ -515,16 +515,17 @@ public sealed class RecompInstallService : IRecompInstallService
         if (hostCheck is not { IsSuccess: true, Value: true })
             return Fail("The installed WiiCompiled host does not match its current install state.");
 
-        // A launch never asks about offline play and never forces the payload upgrade: the user pressed
-        // Play, not Update. A repair the check demands anyway still gains the payload when it is reachable.
-        var payloadModeResult = await ResolveRetroWfcPayloadModeAsync(state, confirmOfflineInstall: null, cancellationToken);
-        if (payloadModeResult.IsFailure)
-            return payloadModeResult.Error;
+        var assets = fileSystem.Path.Combine(environment.InstallFolderPath, "GameAssets");
+        var check = await RecompLaunchPayload.CheckAsync(payloadProbe, fileSystem, assets, state, cancellationToken);
+        if (check.IsFailure)
+            return check.Error;
 
+        var payload = check.Value;
+        var updatePayload = !payload.Matches(state);
         var repairResult = await RepairWhatTheCheckDemandsCoreAsync(
             progress,
-            payloadModeResult.Value,
-            forceRetroRebuild: false,
+            payload.Mode,
+            forceRetroRebuild: updatePayload,
             reportCompletion: false,
             reapplyRelease: null,
             cancellationToken
@@ -541,7 +542,12 @@ public sealed class RecompInstallService : IRecompInstallService
         )
             return Fail("The pre-launch WiiCompiled reconciliation did not confirm the current installation contract.");
 
-        _launchReconciled = true;
+        if (updatePayload || state.RetroWfcPayloadSha256 != confirmedState.RetroWfcPayloadSha256)
+            payload = await payload.RefreshAsync(payloadProbe, cancellationToken);
+        if (!payload.Matches(confirmedState))
+            return Fail(RecompLaunchPayload.MismatchMessage);
+
+        _launchPayload = payload;
         Report(progress, t("progress.recomp_finished"), 100);
         return Ok();
     }
@@ -565,15 +571,18 @@ public sealed class RecompInstallService : IRecompInstallService
     {
         // The authorization is single use: it is consumed here whether or not the rest succeeds, so a
         // second launch always has to go through pre-launch reconciliation again.
-        var reconciled = _launchReconciled;
-        _launchReconciled = false;
+        var payload = _launchPayload;
+        _launchPayload = null;
 
         if (!fileSystem.File.Exists(environment.InstalledSetupFilePath))
             return Fail("WiiCompiled is not installed yet.");
-        if (ReadCurrentInstallState() is null)
+        var state = ReadCurrentInstallState();
+        if (state is null)
             return Fail("WiiCompiled requires a current install-state.json before it can launch.");
-        if (!reconciled)
+        if (payload is null)
             return Fail("WiiCompiled must complete its current pre-launch reconciliation before it can launch.");
+        if (!payload.Matches(state))
+            return Fail(RecompLaunchPayload.MismatchMessage);
 
         var launchResult = await processRunner.RunAsync(
             environment.InstalledSetupFilePath,
@@ -604,7 +613,7 @@ public sealed class RecompInstallService : IRecompInstallService
 
     private OperationResult UninstallCore()
     {
-        _launchReconciled = false;
+        _launchPayload = null;
 
         // Only the recomp's own directories are removed. The shared Retro Rewind installation lives
         // outside them and survives on purpose: it belongs to WheelWizard's Dolphin frontend just as much.
@@ -805,7 +814,7 @@ public sealed class RecompInstallService : IRecompInstallService
         {
             // The backend may have changed installed product bytes even when it later reports a
             // failure or observes cancellation, so any earlier launch authorization is void.
-            _launchReconciled = false;
+            _launchPayload = null;
         }
 
         var result = FinishSetupRun(runResult, resultHolder, progress, reportCompletion: false);
@@ -880,7 +889,7 @@ public sealed class RecompInstallService : IRecompInstallService
         if (setupResult is null || resultHolder.Count != 1)
             return Fail("The recomp installer did not report exactly one terminal result.");
 
-        _launchReconciled = false;
+        _launchPayload = null;
         if (reportCompletion)
             Report(progress, t("progress.recomp_finished"), 100);
         return Ok();

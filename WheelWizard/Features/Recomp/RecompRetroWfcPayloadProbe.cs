@@ -1,12 +1,12 @@
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Logging;
 
 namespace WheelWizard.Recomp;
 
-/// <summary>
-/// Answers whether the shared Retro-WFC payload can currently be downloaded. The setup host is the only
-/// thing that ever downloads and verifies the payload; this probe exists so WheelWizard can decide, before
-/// starting a long install, whether to ask the user for an offline-only build instead of failing later.
-/// </summary>
 public interface IRecompRetroWfcPayloadProbe
 {
     /// <summary>
@@ -14,20 +14,16 @@ public interface IRecompRetroWfcPayloadProbe
     /// a timeout, simply reads as unreachable.
     /// </summary>
     Task<bool> IsReachableAsync(CancellationToken cancellationToken = default);
+
+    Task<string?> GetCurrentSha256Async(string payloadGame, CancellationToken cancellationToken);
 }
 
 /// <inheritdoc />
 public sealed class RecompRetroWfcPayloadProbe(IHttpClientFactory httpClientFactory, ILogger<RecompRetroWfcPayloadProbe> logger)
     : IRecompRetroWfcPayloadProbe
 {
-    /// <summary>
-    /// The fixed payload endpoint the setup host downloads from. It must stay identical to the value pinned
-    /// in the recomp's <c>RetroWfcPayload.CurrentRetroWfcPayloadUri</c>, since probing anything else says
-    /// nothing about whether the host's own download will succeed. This probe decides nothing about trust:
-    /// the host verifies the payload's RSA signature itself, so a forged answer can at worst make the host
-    /// attempt a download that its own verification then rejects.
-    /// </summary>
-    public const string PayloadUri = "https://rwfc.net/api/wfc/payload?g=RMCPD00";
+    private const string Endpoint = "https://rwfc.net/api/wfc/payload?g=";
+    public const string PayloadUri = Endpoint + "RMCPD00";
 
     // A dead endpoint times out rather than refusing, so a short cap is what keeps the home page and the
     // install flow from stalling on every status refresh while the service is down.
@@ -59,6 +55,44 @@ public sealed class RecompRetroWfcPayloadProbe(IHttpClientFactory httpClientFact
         return reachable;
     }
 
+    // each play needs a fresh comparison. setup still downloads and verifies the signed payload itself.
+    public async Task<string?> GetCurrentSha256Async(string payloadGame, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(ProbeTimeout);
+            using var client = httpClientFactory.CreateClient(nameof(RecompRetroWfcPayloadProbe));
+            using var request = new HttpRequestMessage(HttpMethod.Get, Endpoint + payloadGame);
+            request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            response.EnsureSuccessStatusCode();
+            if (response.StatusCode != HttpStatusCode.OK)
+                throw new InvalidDataException("Unexpected Retro-WFC payload response.");
+
+            await response.Content.LoadIntoBufferAsync(16 * 1024 * 1024, timeout.Token);
+            var bytes = await response.Content.ReadAsByteArrayAsync(timeout.Token);
+            if (
+                bytes.Length < 0x144
+                || !bytes.AsSpan().StartsWith("WWFC/Payload"u8)
+                || BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(12)) != bytes.Length
+                || Encoding.ASCII.GetString(bytes, 0x138, 12).TrimEnd('\0') != payloadGame
+            )
+                throw new InvalidDataException("Unexpected Retro-WFC payload header.");
+            return Convert.ToHexString(SHA256.HashData(bytes));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+            when (exception is HttpRequestException or IOException or OperationCanceledException or InvalidDataException)
+        {
+            logger.LogWarning(exception, "Could not check the current Retro-WFC payload for {Game}", payloadGame);
+            return null;
+        }
+    }
+
     private async Task<bool> ProbeAsync(CancellationToken cancellationToken)
     {
         try
@@ -66,7 +100,7 @@ public sealed class RecompRetroWfcPayloadProbe(IHttpClientFactory httpClientFact
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutSource.CancelAfter(ProbeTimeout);
 
-            // Headers only: the payload is a multi-megabyte binary and its bytes are the host's business.
+            // the install prompt only needs the response headers
             var client = httpClientFactory.CreateClient(RecompSetupDownloader.HttpClientName);
             using var response = await client.GetAsync(PayloadUri, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token);
             if (response.IsSuccessStatusCode)
