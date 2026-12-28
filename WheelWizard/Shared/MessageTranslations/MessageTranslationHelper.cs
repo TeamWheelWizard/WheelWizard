@@ -324,6 +324,32 @@ public static class MessageTranslationHelper
         return box;
     }
 
+    public static bool IsOneDriveAccessDenied(OperationError error)
+    {
+        var message = error.Message;
+        var exceptionMessage = error.Exception?.Message;
+        var isAccessDenied =
+            error.Exception is UnauthorizedAccessException
+            || message.Contains("Access is denied", StringComparison.OrdinalIgnoreCase)
+            || (
+                message.Contains("Access to the path", StringComparison.OrdinalIgnoreCase)
+                && message.Contains("denied", StringComparison.OrdinalIgnoreCase)
+            );
+        if (!isAccessDenied)
+            return false;
+
+        return message.Contains("OneDrive", StringComparison.OrdinalIgnoreCase)
+            || (exceptionMessage?.Contains("OneDrive", StringComparison.OrdinalIgnoreCase) ?? false);
+    }
+
+    public static string GetErrorInfoText(OperationError error)
+    {
+        if (!IsOneDriveAccessDenied(error))
+            return error.Message;
+
+        return $"{error.Message}\n\n{t("message_warning.onedrive_access_denied.extra")}";
+    }
+
     private static MessageBoxWindow CreateMessageBox(OperationError error)
     {
         if (error.MessageTranslation != null)
@@ -333,7 +359,7 @@ public static class MessageTranslationHelper
             .SetMessageType(MessageBoxWindow.MessageType.Error)
             .SetTag("Unk")
             .SetTitleText(t("message_error.generic_error.title"))
-            .SetInfoText(error.Message);
+            .SetInfoText(GetErrorInfoText(error));
     }
 
     #endregion
