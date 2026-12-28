@@ -516,6 +516,8 @@ en:
     disk_full:
       title: Not enough disk space
       extra: Free up space on the drives used for downloads, Wheel Wizard data and WiiCompiled, then retry. Updates need room to unpack. On Linux, check your local app data folder (usually ~/.local/share or ~/.var/app for Flatpak).
+    onedrive_access_denied:
+      extra: This folder is inside OneDrive, which can block Wheel Wizard or Dolphin from accessing files. Change your Dolphin User Folder in Settings to a local folder outside OneDrive.
     recomp_linux_tools:
       title: Missing Linux build tools
       extra: Install the C and C++ development tools for your distribution (base-devel on Arch, build-essential on Ubuntu or Debian), then retry in Wheel Wizard. You can also play with Dolphin.
