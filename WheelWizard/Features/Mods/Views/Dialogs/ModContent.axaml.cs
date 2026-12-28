@@ -2,14 +2,19 @@ using System.IO.Abstractions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using WheelWizard.GameBanana;
 using WheelWizard.GameBanana.Domain;
 using WheelWizard.Mods.ViewModels;
 using WheelWizard.Shared.Downloads;
 using WheelWizard.Shared.Downloads.Presentation;
 using WheelWizard.Shared.MessageTranslations;
+using WheelWizard.Views.Components;
 using WheelWizard.Views.Dialogs;
+using WheelWizard.Views.Dialogs.Base;
 using WheelWizard.Views.Shell;
 
 namespace WheelWizard.Mods.Views.Dialogs;
@@ -281,7 +286,12 @@ public partial class ModContent : UserControl
             if (!confirmation)
                 return;
 
-            var installResult = await DownloadAndInstallCurrentModAsync(owner, mod, lifetime.Token);
+            var selectedUrl = await SelectDownloadUrlAsync(owner, mod, lifetime.Token);
+            lifetime.Token.ThrowIfCancellationRequested();
+            if (selectedUrl is { IsCancelled: true })
+                return;
+
+            var installResult = await DownloadAndInstallCurrentModAsync(owner, mod, selectedUrl?.Url, lifetime.Token);
             lifetime.Token.ThrowIfCancellationRequested();
             if (installResult.IsFailure)
             {
@@ -310,32 +320,51 @@ public partial class ModContent : UserControl
         }
     }
 
-    private async Task<OperationResult> DownloadAndInstallCurrentModAsync(
+    private async Task<(string? Url, bool IsCancelled)?> SelectDownloadUrlAsync(
         BaseWindow owner,
         GameBananaModDetails mod,
         CancellationToken cancellationToken
     )
     {
+        if (OverrideDownloadUrl != null)
+            return (OverrideDownloadUrl, false);
+
+        var files = mod.Files is { Count: > 0 } ? mod.Files : mod.ArchivedFiles ?? [];
+        if (files.Count == 0)
+            return (null, false);
+        if (files.Count == 1)
+            return (files[0].DownloadUrl, false);
+
+        var picker = new ModFilePickerModal(files);
+        picker.SetModalOwner(owner);
+        using var cancelRegistration = cancellationToken.Register(() => Dispatcher.UIThread.Post(picker.Close));
+        var chosen = await picker.AwaitChoiceAsync();
         cancellationToken.ThrowIfCancellationRequested();
+        return chosen == null ? (null, true) : (chosen.DownloadUrl, false);
+    }
+
+    private async Task<OperationResult> DownloadAndInstallCurrentModAsync(
+        BaseWindow owner,
+        GameBananaModDetails mod,
+        string? url,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (string.IsNullOrWhiteSpace(url))
+            return Fail("No downloadable files were found for this mod.");
 
         var prepareResult = await PrepareToDownloadFile();
         cancellationToken.ThrowIfCancellationRequested();
         if (prepareResult.IsFailure)
             return prepareResult.Error;
 
-        var downloadUrls =
-            OverrideDownloadUrl != null
-                ? [OverrideDownloadUrl]
-                : mod.Files?.Select(f => f.DownloadUrl).ToList() ?? mod.ArchivedFiles?.Select(f => f.DownloadUrl).ToList() ?? [];
-        if (downloadUrls.Count == 0)
-            return Fail("No downloadable files were found for this mod.");
-
         var progressWindow = new ProgressWindow(t("progress.downloading_mod", new { modName = mod.Name })!);
         progressWindow.SetModalOwner(owner);
         progressWindow.Show();
         progressWindow.SetExtraText(t("state.loading"));
 
-        var url = downloadUrls.First();
         var fileName = GetFileNameFromUrl(url);
         var filePath = fileSystem.Path.Combine(ModPaths.DownloadFolderPath, fileName);
         OperationResult<string?> downloadResult;
@@ -503,5 +532,122 @@ public partial class ModContent : UserControl
         }
 
         await LoadModDetailsAsync(id.Value);
+    }
+
+    public sealed class ModFilePickerModal : ModalContent
+    {
+        private readonly TaskCompletionSource<GameBananaModFiles?> _choice = new();
+        public IReadOnlyList<ActionButton> FileButtons { get; }
+        public ActionButton CancelButton { get; }
+
+        public ModFilePickerModal(IReadOnlyList<GameBananaModFiles> files)
+            : base(t("question.choose_mod_file.title"))
+        {
+            IsDismissible = true;
+            var downloadIcon = Application.Current?.FindResource("Download") as Geometry;
+            var buttons = new List<ActionButton>(files.Count);
+            var list = new StackPanel { Spacing = 8 };
+
+            foreach (var file in files)
+            {
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+                row.Children.Add(
+                    new TextBlock
+                    {
+                        Text = file.FileName,
+                        TextWrapping = TextWrapping.Wrap,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    }
+                );
+                var sizeText = FormatFileSize(file.FileSize);
+                if (sizeText.Length > 0)
+                {
+                    var sizeBlock = new TextBlock
+                    {
+                        Text = sizeText,
+                        Opacity = 0.75,
+                        FontSize = 12,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    };
+                    Grid.SetColumn(sizeBlock, 1);
+                    row.Children.Add(sizeBlock);
+                }
+
+                var button = new ActionButton
+                {
+                    Tone = ActionButtonTone.Secondary,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    Padding = new Thickness(12, 10),
+                    MinHeight = 40,
+                    IconData = downloadIcon,
+                    Content = row,
+                };
+                button.Click += (_, _) =>
+                {
+                    _choice.TrySetResult(file);
+                    Close();
+                };
+                buttons.Add(button);
+                list.Children.Add(button);
+            }
+
+            FileButtons = buttons;
+            CancelButton = new ActionButton
+            {
+                Text = t("action.cancel"),
+                Tone = ActionButtonTone.Secondary,
+                Variant = ActionButtonVariant.Ghost,
+                HorizontalAlignment = HorizontalAlignment.Right,
+            };
+            CancelButton.Click += (_, _) => Close();
+
+            var headingText = new TextBlock
+            {
+                Text = ModalTitle,
+                FontSize = 18,
+                Foreground = Application.Current?.FindResource("IntenseTitleColor") as IBrush,
+                TextWrapping = TextWrapping.Wrap,
+            };
+            headingText.Classes.Add("TitleText");
+            var heading = new ModalHeading { Margin = new Thickness(0, 0, 0, 12), Content = headingText };
+
+            var scroll = new ScrollViewer
+            {
+                Content = list,
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            };
+            var root = new Grid
+            {
+                Width = 440,
+                MaxHeight = 520,
+                RowDefinitions = new RowDefinitions("Auto,*,Auto"),
+                RowSpacing = 12,
+            };
+            root.Children.Add(heading);
+            Grid.SetRow(scroll, 1);
+            root.Children.Add(scroll);
+            Grid.SetRow(CancelButton, 2);
+            root.Children.Add(CancelButton);
+            Content = root;
+        }
+
+        protected override void BeforeClose() => _choice.TrySetResult(null);
+
+        public Task<GameBananaModFiles?> AwaitChoiceAsync()
+        {
+            Show();
+            return _choice.Task;
+        }
+
+        private static string FormatFileSize(int bytes) =>
+            bytes switch
+            {
+                <= 0 => "",
+                < 1024 => $"{bytes} B",
+                < 1024 * 1024 => $"{bytes / 1024d:0.#} KB",
+                < 1024 * 1024 * 1024 => $"{bytes / (1024d * 1024):0.##} MB",
+                _ => $"{bytes / (1024d * 1024 * 1024):0.##} GB",
+            };
     }
 }
