@@ -134,6 +134,14 @@ public sealed class RecompLinuxProductInspector(IFileSystem fileSystem, ILogger<
             : new(RecompProductState.CodePulChanged, "Code.pul changed since the Retro Rewind product was built.");
     }
 
+    internal (string? Workspace, string? Assets, string? BuiltUtc) ReadRetroBuild(string backendStateFilePath)
+    {
+        var backend = ReadBackendState(backendStateFilePath, out var malformed);
+        if (malformed || string.IsNullOrWhiteSpace(backend?.Workspace))
+            return default;
+        return (backend.Workspace, fileSystem.Path.Combine(backend.Workspace, "Assets"), FindRecord(backend, RetroRewindProfile)?.BuiltUtc);
+    }
+
     private static RecompLinuxProductRecord? FindRecord(RecompLinuxBackendState? state, string profile) =>
         state?.Products.FirstOrDefault(record => string.Equals(record.Profile, profile, StringComparison.Ordinal));
 

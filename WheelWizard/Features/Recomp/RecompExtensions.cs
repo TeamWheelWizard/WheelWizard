@@ -32,6 +32,10 @@ public static class RecompExtensions
                 }
             );
 
+        services
+            .AddHttpClient(nameof(RecompRetroWfcPayloadProbe), (provider, client) => client.ConfigureWheelWizardClient(provider))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
         services.AddSingleton<IRecompDolphinDataService, RecompDolphinDataService>();
         services.AddSingleton<IRecompProcessRunner, RecompProcessRunner>();
         services.AddSingleton<IRecompSetupDownloader, RecompSetupDownloader>();
