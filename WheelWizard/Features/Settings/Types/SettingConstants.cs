@@ -1,6 +1,7 @@
 ﻿namespace WheelWizard.Settings.Types;
 
 using WheelWizard.Localization;
+using WheelWizard.MiiImages.Domain;
 
 public enum DolphinShaderCompilationMode
 {
@@ -14,7 +15,7 @@ public static class SettingValues
 {
     // These should not be seen, but are instead a placeholder for values. When you then use them to display something
     // you check for this value and replace it with its corresponding value in the language file
-    public const string NoName = "no name";
+    public const string NoName = LockedMii.NoName;
     public const string NoLicense = "no license";
     public const double MinWindowScale = 0.5;
     public const double MaxWindowScale = 2.0;

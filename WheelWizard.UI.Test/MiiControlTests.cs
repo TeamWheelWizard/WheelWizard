@@ -455,7 +455,7 @@ public class MiiControlTests
             nativeRenderer ?? Substitute.For<IMiiNativeRenderer>(),
             Substitute.For<IMiiAnimationLibrary>(),
             new RealRandomSystem(),
-            settings
+            new WheelWizard.MiiRendering.MiiAnimationSettings(settings)
         ).Install(Application.Current!.Resources);
         return images;
     }

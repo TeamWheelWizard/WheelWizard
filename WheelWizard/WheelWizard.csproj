@@ -78,43 +78,23 @@
     <ItemGroup Label="Embedded Resources">
         <EmbeddedResource Include="Resources\Languages\*.yml" />
 
-        <!-- Skinned 3DS Mii body used by the Mii animation player (MiiAnim.Core loads these by logical name). -->
-        <EmbeddedResource Include="Features\MiiAnimation\Resources\MaleBody.glb" LogicalName="MiiAnim.Core.Assets.MaleBody.glb" />
-        <EmbeddedResource Include="Features\MiiAnimation\Resources\FemaleBody.glb" LogicalName="MiiAnim.Core.Assets.FemaleBody.glb" />
-        <!-- Animations made with the Mii Animator, loaded by MiiAnimationLibrary as "editor/idle/Editor_idle_calm_breathing" etc. -->
-        <EmbeddedResource Include="Resources\Animations\**\*.miianim" LogicalName="MiiAnimations/%(RecursiveDir)%(Filename)" />
-
-        <!-- Compile Items -->
-        <Compile Update="Views\Components\ListActionButton.axaml.cs">
-            <DependentUpon>ListActionButton.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
+        <!-- compile items -->
         <Compile Update="Features\WheelWizardData\Views\CommunityCountBadge.axaml.cs">
             <DependentUpon>CommunityCountBadge.axaml</DependentUpon>
         </Compile>
     </ItemGroup>
 
-    <ItemGroup Label="Additional Files">
-        <AdditionalFiles Include="Views\Styles\Resources\Constants.axaml" />
-        <AdditionalFiles Include="Views\Styles\Resources\Icons.axaml" />
-        <AdditionalFiles Include="Views\Styles\Styles\ButtonStyles.axaml" />
-        <AdditionalFiles Include="Views\Styles\Styles\TextStyles.axaml" />
-        <AdditionalFiles Include="Views\DesignTime\Controls\IconExampleComponent.axaml" />
-    </ItemGroup>
-
-    <ItemGroup Label="Fonts">
-        <AvaloniaResource Include="Resources\Fonts\Roboto-Regular.ttf" />
-        <AvaloniaResource Include="Resources\Fonts\ctmkf.ttf" />
+    <PropertyGroup>
+        <WizardSharedRoot Condition="'$(WizardSharedRoot)' == ''">$(MSBuildThisFileDirectory)../Wizard.Shared</WizardSharedRoot>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(WizardSharedRoot)/Wizard.UI/Wizard.UI.csproj" />
+        <ProjectReference Include="$(WizardSharedRoot)/Wizard.Mii/Wizard.Mii.csproj" />
     </ItemGroup>
 
     <ItemGroup>
         <AvaloniaResource Include="..\Flatpak\io.github.TeamWheelWizard.WheelWizard.png" Link="Resources\Images\AppIcon.png" />
         <AvaloniaResource Include="Resources\Images\WiiCompiled.png" />
-        <AvaloniaResource Include="Resources\Images\MiiEditorFloor.svg" />
-    </ItemGroup>
-
-    <ItemGroup Label="Mii Rendering Resources">
-        <EmbeddedResource Include="Features\MiiRendering\Resources\*.rmdl" />
     </ItemGroup>
 
     <ItemGroup Label="Patches Resources">

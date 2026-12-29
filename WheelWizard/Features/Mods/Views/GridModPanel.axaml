@@ -1,10 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:components="clr-namespace:WheelWizard.Views.Components"
+             xmlns:components="using:WheelWizard.Views.Components"
              xmlns:mods="clr-namespace:WheelWizard.Mods.Views"
              xmlns:vm="clr-namespace:WheelWizard.Mods.ViewModels"
              xmlns:patches="clr-namespace:WheelWizard.Features.Patches"
-             xmlns:loc="clr-namespace:WheelWizard.Localization"
+             xmlns:loc="using:WheelWizard.Localization"
              x:Class="WheelWizard.Mods.Views.GridModPanel" x:DataType="vm:ModListItem">
     <UserControl.Styles>
         <Style Selector="Border#RootCardBorder.Placeholder">

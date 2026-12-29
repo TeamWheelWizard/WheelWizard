@@ -1,23 +1,12 @@
 ---
 ko:
   action:
-    apply: 적용
-    back: 뒤로 가기
-    browse: 검색
-    cancel: 취소
     copy_friend_code: 친구 코드 복사
-    delete: 삭제
     disable_all: 모두 삭제
     do_manually: 직접 하기
     download_and_install: 다운로드 및 설치
-    duplicate: 복사
-    edit: 수정
     enable_all: 모두 활성화
-    export: 내보내기
-    favorite: 즐겨찾기
     gamebanana_page: Gamebanana 페이지
-    import: 불러오기
-    install: 설치
     keep: 유지
     launch_dolphin: Dolphin 실행
     link:
@@ -25,26 +14,17 @@ ko:
       github: 소스 코드
       support: 후원하기!
     maybe_later: 다음번에
-    'no': 아니오
-    ok: OK
-    open_folder: 폴더 열기
-    play: 플레이
     play_offline: 오프라인으로 플레이
-    randomize: 랜덤
     rename: 개명
     report: 신고
     revert: 되돌리기
-    save: 저장
     save_external_mii: '"나만의 Mii"에 Mii 추가하기'
     submit: 보내기
     un_install: 삭제
-    unfavorite: 즐겨찾기 해제
-    update: 업데이트
     upload_crash_log: "충돌 로그 업로드"
     view_custom_chars: 커스텀 캐릭터 보기
     view_mod: 모드 보기
     view_room: 방을 보기
-    'yes': 네
   attribute:
     average_room_vr: 평균 VR
     br_abbreviation: BR
@@ -62,48 +42,6 @@ ko:
     likes: 좋아요
     losses: 패배
     message: 메세지
-    mii:
-      beard_type: 수염 타입
-      creator_name: 제작자 이름
-      default_name: 새로운 Mii
-      eyebrow_type: 눈썹 타입
-      facial_feature: 얼굴 특징
-      fav_color: 좋아하는 색상
-      gender: 성별
-      gender_female: 여성
-      gender_male: 남성
-      glasses_color: 안경 색상
-      glasses_type: 안경 타입
-      hair_color: 머리카락 색상
-      hair_type: 머리카락 타입
-      head_shape: 얼굴형
-      height: 키
-      horizontal_position: 수평 위치(왼쪽/오른쪽)
-      irish_color: 눈 색상
-      mirror_hair: 머리카락 반전
-      mouth_type: 입 종류
-      mustache_size: 콧수염 크기
-      mustache_type: 콧수염 종류
-      mustache_vertical_position: 콧수염 수직 위치(위/아래)
-      name: Mii 이름
-      nose_type: 코 종류
-      rotation: 회전(반시계/시계 방향)
-      size: 사이즈
-      skin_color: 피부 색
-      space_between: 간격
-      vertical_position: 수직 위치 (위/아래)
-      width: 폭
-    mii_section:
-      eyebrows: 눈썹
-      eyes: 눈
-      face: 얼굴
-      facial_hair: 수염
-      general: 정보
-      glasses: 안경
-      hair: 머리카락
-      lips: 입술
-      mole: 점
-      nose: 코
     mod_name: 모드 이름
     name: 이름
     player_count: 플레이어
@@ -131,8 +69,6 @@ ko:
   empty_content:
     no_friends: 게임에서 친구를 추가 할 수 있습니다.
     no_friends_title: 아직 친구가 없어요!
-    no_miis: Mii 데이터를 읽을 수 없습니다. 게임을 한 번 이상 실행하십시오.
-    no_miis_title: 아직 Mii가 없어요!
     no_mod_selected: 모드를 선택해서 자세한 설명을 보세요
     no_mod_selected_title: 선택된 모드가 없습니다.
     no_mods: 모드는 게임 작동 방식을 바꿀 수 있습니다. 모드를 불러오기 위해 아래 버튼을 클릭해 주세요.
@@ -142,8 +78,6 @@ ko:
     no_rooms_title: 방을 찾을 수 없습니다.
   helper_note:
     creator_name_less10: 작성자 이름은 반드시 10자 이내여야 합니다.
-    creator_name_less11: 작성자 이름은 반드시 10자 이내여야 합니다.
-    name_must_between: 이름은 반드시 3~10자 내여야 합니다.
   helper_text:
     30_fps: '이 설정은 게임을 강제로 30프레임으로 구동시킵니다.(기본: 60)'
     enable_animations: Wheel Wizard 앱의 애니메이션을 활성화 합니다.
@@ -152,7 +86,6 @@ ko:
     force_disable_wiimote: 이 설정은 게임 내 위모트를 비활성 합니다. Wii 채널에선 활성화됩니다.
     launch_with_dolphin: 게임과 함께 Dolphin 메인 창을 킵니다.
     must_set_paths: Retro Rewind 실행 전 3개의 경로를 설정해야 합니다.
-    optional: 옵션
     recommended: 이 설정은 랙을 줄이기 위해 Dolphin의 일부 설정을 바꿉니다.
     resolution_scale: 1x는 네이티브 해상도입니다
     topbar:
@@ -193,8 +126,6 @@ ko:
       title: Mii 변경을 실패했습니다
     failed_change_name:
       title: 이름 변경을 실패했습니다
-    failed_create_mii_db:
-      title: Mii 데이터베이스 작성에 실패했습니다.
     failed_install_dolphin:
       extra: 돌핀 에뮬레이터 설치에 실패했습니다. 직접 Flatpak 돌핀을 설치해주십시오.
       title: 돌핀 설치 실패
@@ -222,10 +153,6 @@ ko:
     settings_saved:
       title: 설정을 저장했습니다!
   message_warning:
-    cannot_delete_fav_mii:
-      extra: 하나 이상의 Mii가 즐겨찾기 되었습니다. 즐겨찾기 된 Mii는 실수로 삭제되는것을 막습니다. 삭제를 하고 싶으실 땐 즐겨찾기를
-        해제해 주세요
-      title: 즐겨찾기 된 Mii는 삭제할 수 없습니다
     cant_view_mod:
       extra:
         not_from_browser: 모드 브라우저를 통하지 않고 설치한 모드는 볼 수 없습니다
@@ -293,21 +220,17 @@ ko:
     friends: 친구
     home: 홈
     mods: My Stuff
-    my_miis: 나의 Mii
     my_profiles: 나의 프로필
     room_details: 룸 세부사항
     rooms: 룸
     settings: 설정
   placeholder:
-    enter_mii_name: Mii의 이름을 입력하세요...
     enter_mod_name: 모드 이름을 입력...
     enter_path: 원하는 경로를 입력하세요...
     enter_text_here: 여기에 텍스트를 입력하세요...
     search_for_players: 플레이어 찾는 중...
     search_mod: 모드를 찾는 중...
   popup_title:
-    mii_editor: Mii 에디터
-    mii_selector: Mii 셀렉터
     mod_browser: 모드 브라우저
     mod_details: 모드 세부사항
   progress:
@@ -359,10 +282,6 @@ ko:
       extra: 설치된 레트로 리와인드가 너무 구버전입니다. 레트로 리와인드를 재설치하시겠습니까?
       title: 레트로 리와인드의 버전이 너무 구버전입니다
     search_mod: 모드를 검색합니다...
-    sure_delete:
-      extra: 삭제는 영구적이며, 되돌릴 수 없습니다
-      title: "%{name}을/를 지우시겠습니까?"
-      title_miis: "%{amount}Mii를 삭제하시겠습니까?"
     update_admin:
       extra: 가끔, 업데이트에는 관리자 권한이 필요합니다. 이 업데이트를 위해 활성화 하시겠습니까?
       title: 관리자 권한으로 업데이트
@@ -385,28 +304,10 @@ ko:
     resolution: 해상도
     wh_wz_appearance: 휠 위저드 외관
     wii: Wii 설정
-  snackbar_error:
-    mii_failure_create: Mii ‘%{error}’ 생성에 실패했습니다
-    mii_failure_deserialize: Mii ‘%{error}’ 복원에 실패했습니다
-    mii_failure_duplicate: Mii ‘%{error}’ 복제에 실패했습니다
-    mii_failure_get: Mii ‘%{error}’ 을/를 가져오는 데 실패했습니다
-    mii_failure_save: Mii ‘%{error}’ 저장에 실패했습니다
-    mii_failure_serialize: Mii ‘%{error}’ 변환에 실패했습니다
-    mii_failure_update: Mii ‘%{error}’ 업데이트를 실패했습니다
   snackbar_success:
     copied_fc: 친구코드를 클립보드에 복사했습니다
-    created_duplicate: "%{name}'를 복제했습니다"
-    created_duplicates_miis: 다음의 '%{amount}' Mii를 복제했습니다
-    deleted: "%{name}'를 삭제했습니다"
-    deleted_miis: 다음의 '%{amount}' Mii를 삭제했습니다
-    mii_added: 당신의 Mii에 해당 Mii를 추가했습니다
     name_change: 이름을 '%{name}'으로 변경했습니다
     profile_set_primary: 프로필을 메인으로 설정하기
-    saved_mii: Mii ‘%{name}'을/를 파일 ’%{fileName}'에 저장했습니다
-  snackbar_warning:
-    cant_save_mii: Mii를 저장할 수 없습니다
-    no_mii_delete: 삭제할 수 있는 Mii가 없습니다
-    no_mii_export: 추출할 수 있는 Mii가 없습니다
   state:
     config_not_finished: 설정이 끝나지 않았습니다.
     custom: 커스텀
@@ -414,7 +315,6 @@ ko:
     extracting: 파일 추출중...
     installed: 설치 완료
     installing: 설치 중...
-    loading: 로딩 중...
     no_license: 라이센스 없음
     no_name: 이름 없음
     no_profiles: 프로필 없음
@@ -436,35 +336,6 @@ ko:
     powered_gamebanana: GameBanana 제공
     thanks_translators: '모든 번역가 분들에게 감사드립니다:'
     wh_wz_translation_percentage: 해당 언어의 번역은 %{percentage}% 완료됐습니다.
-  time:
-    days:
-      one: 1일
-      other: "%{count}일"
-    hours:
-      one: 1시간
-      other: "%{count}시간"
-    minutes:
-      one: 1분
-      other: "%{count}분"
-    seconds:
-      one: 1초
-      other: "%{count}초"
   value:
     language:
-      arabic: 아랍어
-      chinese: 중국어
-      czech: 체코어
-      dutch: 네덜란드어
-      english: 영어
-      finnish: 핀란드어
-      france: 프랑스어
-      german: 독일어
-      italian: 이탈리아어
-      japanese: 일본어
-      korean: 한국어
-      norwegian: 노르웨이어
-      portuguese: 포르투갈어
-      russian: 러시아어
-      spanish: 스페인어
-      turkish: 튀르키예어
       z_translators: StationAlpha, Sinseiga, 주녕

@@ -1,24 +1,13 @@
 ---
 pl:
   action:
-    apply: Zastosuj
-    back: Wróć
-    browse: Przeglądaj
-    cancel: Anuluj
     convert_to_patches: Konwertuj na poprawki
     copy_friend_code: Kopiuj Kod Przyjaciela
-    delete: Usuń
     disable_all: Wyłącz wszystkie
     do_manually: Wykonaj ręcznie
     download_and_install: Pobierz i Instaluj
-    duplicate: Duplikuj
-    edit: Edytuj
     enable_all: Włącz wszystkie
-    export: Eksportuj
-    favorite: Ulubione
     gamebanana_page: Strona Gamebanana
-    import: Importuj
-    install: Instaluj
     keep: Zostaw
     launch_dolphin: Uruchom Dolphin
     link:
@@ -26,26 +15,17 @@ pl:
       github: Kod źródłowy
       support: Wesprzyj nas!
     maybe_later: Może Później
-    'no': Nie
-    ok: Okej
-    open_folder: Otwórz Folder
-    play: Graj
     play_offline: Graj Offline
-    randomize: Losuj
     rename: Zmień Nazwe
     report: Zgłoś
     revert: Przywróć
-    save: Zapisz
     save_external_mii: Dodaj Mii do "Moje Mii"
     submit: Potwierdź
     un_install: Odinstaluj
-    unfavorite: Odulub
-    update: Aktualizuj
     upload_crash_log: "Wyślij log awarii"
     view_custom_chars: Zobacz Niestandardowe Znaki
     view_mod: Zobacz Moda
     view_room: Zobacz Pokój
-    'yes': Tak
   attribute:
     all: Wszystko
     average_room_vr: Średni OV*
@@ -64,47 +44,6 @@ pl:
     likes: Polubienia
     losses: Przegrane
     message: Wiadomość
-    mii:
-      beard_type: Rodzaj Brody
-      creator_name: Imię Twórcy
-      default_name: Nowy Mii
-      eyebrow_type: Rodzaj Brwi
-      fav_color: Ulubiony Kolor
-      gender: Płeć
-      gender_female: Kobieta
-      gender_male: Mężczyzna
-      glasses_color: Kolor Okularów
-      glasses_type: Rodzaj Okularów
-      hair_color: Kolor Włosów
-      hair_type: Rodzaj Włosów
-      head_shape: Kształt Głowy
-      height: Wysokość
-      horizontal_position: Pozioma Pozycja (Lewo/Prawo)
-      irish_color: Kolor Oczu
-      mirror_hair: Odwrócone Włosy
-      mouth_type: Rodzaj Ust
-      mustache_size: Rozmiar Wąsa
-      mustache_type: Rodzaj Wąsa
-      mustache_vertical_position: Pionowa Pozycja Wąsa (Góra/Dół)
-      name: Imię Mii
-      nose_type: Rodzaj Nosa
-      rotation: Obrót (Obróć Lewo/Prawo)
-      size: Rozmiar
-      skin_color: Kolor Skóry
-      space_between: Miejsce Pomiędzy
-      vertical_position: Pionowa Pozycja (Góra/Dół)
-      width: Szerokość
-    mii_section:
-      eyebrows: Brwi
-      eyes: Oczy
-      face: Twarz
-      facial_hair: Zarost
-      general: Ogólne
-      glasses: Okulary
-      hair: Włosy
-      lips: Usta
-      mole: Pieprzyk
-      nose: Nos
     mod_name: Nazwa Moda
     name: Nazwa
     player_count: Graczy
@@ -130,9 +69,6 @@ pl:
   empty_content:
     no_friends: Możesz dodać przyjaciół w grze
     no_friends_title: Brak przyjaciół!
-    no_miis: Nie możemy odczytać danych Mii z twojego systemu. Upewnij sie, że uruchomiłeś
-      gre przynajmniej raz
-    no_miis_title: Brak Mii!
     no_mod_selected: Wybierz moda na liście by zobaczyć jego szczegóły
     no_mod_selected_title: Nie wybrano moda
     no_mods: Mody mogą zmienić jak gra działa. Zacznij importować swój pierwszy mod
@@ -145,8 +81,6 @@ pl:
     select_mod_file: Wybierz Plik Moda
   helper_note:
     creator_name_less10: Nazwa twórcy musi mieć mniej niż 10 znaków.
-    creator_name_less11: Nazwa twórcy musi mieć mniej niż 11 znaków.
-    name_must_between: Nazwy muszą mieć od 3 do 10 znaków.
   hover:
     friends_online:
       none: żaden z twoich przyjaciół nie jest onllne
@@ -184,8 +118,6 @@ pl:
       title: Nie udało się zmienić Mii
     failed_change_name:
       title: Nie udało się zmienić imienia.
-    failed_create_mii_db:
-      title: Nie udało się stworzyć bazy danych dla Mii
     failed_install_dolphin:
       extra: Instalacja Emulatora Dolphin się nie powiodła. Proszę spróbuj manualnie
         zainstalować Dolphina poprzez Flatpak.
@@ -226,10 +158,6 @@ pl:
     settings_saved:
       title: Ustawienia zapisane pomyślnie!
   message_warning:
-    cannot_delete_fav_mii:
-      extra: Jeden lub więcej z zaznaczonych Mii jest ulubiony. Mii mogą być tylko
-        usunięte jeżeli nie są z listy ulubionych by zapobiec przed przypadkowym usunięciem.
-      title: Nie można usunąć ulubionych Mii
     cant_view_mod:
       extra:
         not_from_browser: Nie można zobaczyć moda, który nie był zainstalowany poprzez
@@ -305,7 +233,6 @@ pl:
     home: Strona główna
     leaderboard: Tabela Wyników
     mods: My Stuff
-    my_miis: Moje Mii
     my_profiles: Moje Profile
     patches: Poprawki
     room_details: Szczegóły Pokoju
@@ -319,15 +246,12 @@ pl:
         myszy.
       title: MOD NIEKOMPATYBILNY
   placeholder:
-    enter_mii_name: Wpisz imię Mii...
     enter_mod_name: Wpisz nazwe moda...
     enter_path: Podaj chcianą ścieżkę tutaj...
     enter_text_here: Wpisz tutaj tekst...
     search_for_players: Szukaj Graczy...
     search_mod: Szukaj modów...
   popup_title:
-    mii_editor: Edytor Mii
-    mii_selector: Selektor Mii
     mod_browser: Przeglądacz Modów
     mod_details: Szczegóły Moda
   progress:
@@ -399,10 +323,6 @@ pl:
         zainstalować Retro Rewind ponownie?
       title: Wersja Retro Rewind jest zbyt stara.
     search_mod: Szukaj modów...
-    sure_delete:
-      extra: Usuwanie jest nie odwracalne.
-      title: Jesteś pewien, że chcesz usunąć %{name}?
-      title_miis: Jesteś pewien, że chcesz usunąć %{amount} Mii?
     update_admin:
       extra: Czasami aktualizacja wymaga uprawnień administratora czy chcesz je aktywować
         dla tej aktualizacji?
@@ -425,26 +345,10 @@ pl:
     resolution: Rezolucja
     wh_wz_appearance: Wygląd Wheel Wizard
     wii: Ustawienia Wii
-  snackbar_error:
-    mii_failure_create: Nie udało się stworzyć Mii "%{error}"
-    mii_failure_duplicate: Nie udało się skopiować Mii "%{error}"
-    mii_failure_get: Nie udało się zdobyć Mii "%{error}"
-    mii_failure_save: Nie udało się zapisać Mii "%{error}"
-    mii_failure_update: Nie udało się zaktualizować Mii "%{error}"
   snackbar_success:
     copied_fc: Skopiowano kod przyjaciela do schowka
-    created_duplicate: Stworzono kopie "%{name}"
-    created_duplicates_miis: Stworzono %{amount} kopi Mii
-    deleted: Usunięto "%{name}"
-    deleted_miis: Usunięto %{amount} Mii
-    mii_added: Mii został dodany do twoich Mii
     name_change: Pomyślnie zmieniono imię na "%{name}"
     profile_set_primary: Ustaw jako główny profil
-    saved_mii: Zapisano Mii "%{name}" do pliku "%{fileName}"
-  snackbar_warning:
-    cant_save_mii: Nie można zapisać Mii
-    no_mii_delete: Wygląda na to, że nie było żadnych Mii do usunięcia
-    no_mii_export: Wygląda na to, że nie było żadnych Mii do eksportowania
   state:
     config_not_finished: Konfiguracja nie zakończona
     custom: Niestandardowe
@@ -452,7 +356,6 @@ pl:
     extracting: Wyodrębnianie plików...
     installed: Zainstalowane
     installing: Instalowanie...
-    loading: Ładowanie...
     no_license: Brak Licencji
     no_name: Brak Nazwy
     no_profiles: Brak Profili
@@ -474,36 +377,6 @@ pl:
     powered_gamebanana: Wsparci Przez Gamebanana
     thanks_translators: 'Dziękujemy bardzo wszystkim tłumaczą:'
     wh_wz_translation_percentage: Tłumaczenie dla tego języka jest skończone w %{percentage}%
-  time:
-    days:
-      one: 1 dzień
-      other: "%{count} dni"
-    hours:
-      one: 1 godz
-      other: "%{count} godz"
-    minutes:
-      one: 1 min
-      other: "%{count} min"
-    seconds:
-      one: 1 sek
-      other: "%{count} sek"
   value:
     language:
-      arabic: Arabski
-      chinese: Chinski
-      czech: Czeski
-      dutch: Holenderski
-      english: Angielski
-      finnish: Fiński
-      france: Francuski
-      german: Niemiecki
-      italian: Włoski
-      japanese: Japoński
-      korean: Koreański
-      norwegian: Norweski
-      polish: Polski
-      portuguese: Portugalski
-      russian: Rosyjski
-      spanish: Hiszpański
-      turkish: Turecki
       z_translators: tim13.

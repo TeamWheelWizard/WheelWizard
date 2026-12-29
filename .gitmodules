@@ -1,0 +1,3 @@
+[submodule "Wizard.Shared"]
+	path = Wizard.Shared
+	url = https://github.com/TeamWheelWizard/Wizard.Shared.git

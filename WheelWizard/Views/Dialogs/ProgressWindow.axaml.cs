@@ -201,7 +201,7 @@ public partial class ProgressWindow : ModalContent
     #region Loading scene
 
     /// <summary>
-    /// A Mii playing with the progress bar (Resources/Animations/loading). The clips share one camera
+    /// A Mii playing with the progress bar (Animation/Resources/Animations/loading in Wizard.Mii). The clips share one camera
     /// (<see cref="MiiImages.Domain.MiiImageVariants.LoadingStage"/>): a 420 x 240 view over the popup's whole width
     /// whose middle row is where the Mii touches the bar, <paramref name="Anchor"/> px below the top of the bar.
     /// </summary>

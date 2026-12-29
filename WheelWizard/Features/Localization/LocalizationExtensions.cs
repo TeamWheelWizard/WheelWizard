@@ -1,16 +1,13 @@
+using System.Runtime.CompilerServices;
+
 namespace WheelWizard.Localization;
 
 public static class LocalizationExtensions
 {
-    public static IServiceCollection AddLocalization(this IServiceCollection services)
-    {
-        services.AddSingleton<ILocalizationService>(_ =>
-        {
-            var service = new EmbeddedYamlLocalizationService();
-            LocalizationProvider.Use(service);
-            return service;
-        });
+    // warnings can be shown before service registration
+    [ModuleInitializer]
+    internal static void Initialize() => LocalizationProvider.SetDefault(static () => new EmbeddedYamlLocalizationService());
 
-        return services;
-    }
+    public static IServiceCollection AddLocalization(this IServiceCollection services) =>
+        services.AddSingleton(_ => LocalizationProvider.Current);
 }

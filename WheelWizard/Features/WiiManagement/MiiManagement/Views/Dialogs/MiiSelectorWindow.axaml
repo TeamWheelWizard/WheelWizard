@@ -2,11 +2,11 @@
                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                   xmlns:loc="clr-namespace:WheelWizard.Localization"
-                   xmlns:components="clr-namespace:WheelWizard.Views.Components"
+                   xmlns:loc="using:WheelWizard.Localization"
+                   xmlns:components="using:WheelWizard.Views.Components"
                    mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
                    x:Class="WheelWizard.WiiManagement.MiiManagement.Views.Dialogs.MiiSelectorWindow"
-        xmlns:dialogBase="clr-namespace:WheelWizard.Views.Dialogs.Base">
+        xmlns:dialogBase="using:WheelWizard.Views.Dialogs.Base">
     <Grid Width="540" RowDefinitions="Auto,*,Auto,Auto">
         <components:ModalHeading Margin="0,0,0,12">
             <TextBlock Classes="TitleText" Text="{ReflectionBinding ModalTitle, RelativeSource={RelativeSource AncestorType=dialogBase:ModalContent}}" TextWrapping="Wrap" />

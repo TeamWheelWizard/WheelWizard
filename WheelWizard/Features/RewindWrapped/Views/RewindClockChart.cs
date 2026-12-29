@@ -45,7 +45,7 @@ public sealed class RewindClockChart : Control
 
     static RewindClockChart() => AffectsRender<RewindClockChart>(ValuesProperty, ProgressProperty, AccentProperty);
 
-    private static readonly Typeface LabelFace = new("avares://WheelWizard/Resources/Fonts/Roboto-Regular.ttf#Roboto");
+    private static readonly Typeface LabelFace = new("avares://Wizard.UI/Resources/Fonts/Roboto-Regular.ttf#Roboto");
 
     public override void Render(DrawingContext context)
     {

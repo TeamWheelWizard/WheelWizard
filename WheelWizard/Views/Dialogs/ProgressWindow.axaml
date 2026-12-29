@@ -3,12 +3,12 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                    xmlns:components="clr-namespace:WheelWizard.Views.Components"
-                    xmlns:loc="clr-namespace:WheelWizard.Localization"
+                    xmlns:components="using:WheelWizard.Views.Components"
+                    xmlns:loc="using:WheelWizard.Localization"
                     ClipToBounds="False"
                     mc:Ignorable="d" d:DesignHeight="170" d:DesignWidth="400"
         xmlns:dialogBase="clr-namespace:WheelWizard.Views.Dialogs.Base"
-        xmlns:miiImages="clr-namespace:WheelWizard.MiiImages.Views"
+        xmlns:miiImages="using:WheelWizard.MiiImages.Views"
         xmlns:miiVars="using:WheelWizard.MiiImages.Domain">
     <Grid Width="400" MinHeight="150" MaxHeight="500">
         <Grid.RowDefinitions>

@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:components="clr-namespace:WheelWizard.Views.Components"
+             xmlns:components="using:WheelWizard.Views.Components"
              xmlns:views="clr-namespace:WheelWizard.Mods.Views"
              xmlns:vm="clr-namespace:WheelWizard.Mods.ViewModels"
-             xmlns:loc="clr-namespace:WheelWizard.Localization"
+             xmlns:loc="using:WheelWizard.Localization"
              x:Class="WheelWizard.Mods.Views.ModBrowserPage" x:DataType="vm:ModBrowserViewModel">
     <UserControl.Resources>
         <StreamGeometry x:Key="ModFilterIcon">M3,4 L21,4 L14,12 L14,20 L10,18 L10,12 Z</StreamGeometry>

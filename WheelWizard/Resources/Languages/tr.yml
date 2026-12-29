@@ -1,23 +1,12 @@
 ---
 tr:
   action:
-    apply: Uygula
-    back: Geri
-    browse: Gözat
-    cancel: İptal
     copy_friend_code: Arkadaş Kodunu Kopyala
-    delete: Sil
     disable_all: Hepsini Devre Dışı Bırak
     do_manually: El ile yap
     download_and_install: İndir ve Yükle
-    duplicate: Çoğalt
-    edit: Düzenle
     enable_all: Hepsini Etkinleştir
-    export: Dışa Aktar
-    favorite: Favorile
     gamebanana_page: Gamebanana Sayfası
-    import: İçe Aktar
-    install: Yükle
     keep: Sakla
     launch_dolphin: Dolphin'i başlat
     link:
@@ -25,26 +14,17 @@ tr:
       github: Kaynak Kodu
       support: Bize Destek Olun!
     maybe_later: Belki Daha Sonra
-    'no': Hayır
-    ok: Tamam
-    open_folder: Klasörü Aç
-    play: Oyna
     play_offline: Çevrimdışı Oyna
-    randomize: Rastgele Seç
     rename: Yeniden Adlandır
     report: Raporla
     revert: Geri Al
-    save: Kaydet
     save_external_mii: Mii'yi "Benim Mii'lerim"'e ekle
     submit: Gönder
     un_install: Yüklemeye Kaldır
-    unfavorite: Favoriyi kaldır
-    update: Güncelle
     upload_crash_log: "Çökme kaydını yükle"
     view_custom_chars: Özel Karakterleri Görüntüle
     view_mod: Modu Görüntüle
     view_room: Odayı Görüntüle
-    'yes': Evet
   attribute:
     average_room_vr: Ortalama KP
     br_abbreviation: SP
@@ -62,48 +42,6 @@ tr:
     likes: Beğeniler
     losses: Kayıplar
     message: Mesaj
-    mii:
-      beard_type: Sakal Tipi
-      creator_name: Yapımcı Adı
-      default_name: Yeni Mii
-      eyebrow_type: Kaş Tipi
-      facial_feature: Yüz Özelliği
-      fav_color: En Sevdiği Renk
-      gender: Cinsiyet
-      gender_female: Kadın
-      gender_male: Erkek
-      glasses_color: Gözlük Rengi
-      glasses_type: Gözlük Tipi
-      hair_color: Saç Rengi
-      hair_type: Saç Tipi
-      head_shape: Kafa Şekli
-      height: Boy
-      horizontal_position: Yatay Konum (Sağ/Sol)
-      irish_color: Göz Rengi
-      mirror_hair: Saç Yönünü Değiştir
-      mouth_type: Ağız Tipi
-      mustache_size: Bıyık Büyüklüğü
-      mustache_type: Bıyık Tipi
-      mustache_vertical_position: Bıyık Dikey Konumu (Yukarı/Aşağı)
-      name: Mii Adı
-      nose_type: Burun Tipi
-      rotation: Çevir (Sağa/Sola Çevir)
-      size: Boyut
-      skin_color: Ten Rengi
-      space_between: Arası Boşluk
-      vertical_position: Dikey Konum (Yukarı/Aşağı)
-      width: Genişlik
-    mii_section:
-      eyebrows: Kaşlar
-      eyes: Gözler
-      face: Yüz
-      facial_hair: Sakal Bıyık
-      general: Genel
-      glasses: Gözlük
-      hair: Saç
-      lips: Dudaklar
-      mole: Ben
-      nose: Burun
     mod_name: Modların Adı
     name: Ad
     player_count: Oyuncular
@@ -131,9 +69,6 @@ tr:
   empty_content:
     no_friends: Oyunda arkadaş ekleyebilirsiniz
     no_friends_title: Henüz arkadaş yok!
-    no_miis: Sisteminizden Mii bilgisini okuyamıyoruz. Oyunu en az bir kez başlattığınıza
-      emin olun.
-    no_miis_title: Şimdilik Mii yok!
     no_mod_selected: Detaylarını görmek için listeden bir mod seçin
     no_mod_selected_title: Hiçbir mod seçilmedi
     no_mods: Modlar oyunun işleyişini değiştirebilir. İlk modunuzu içe aktarmaya başlamak
@@ -144,8 +79,6 @@ tr:
     no_rooms_title: Oda bulunamadı
   helper_note:
     creator_name_less10: Yapımcı adı 10 karakterden kısa olması gerekiyor.
-    creator_name_less11: Yapımcı adı 11 karakterden kısa olması gerekiyor.
-    name_must_between: Adın 3 ile 10 karakter arasında olması gerekiyor.
   helper_text:
     30_fps: Bu ayar, oyunu 30 FPS'de çalışmaya zorlar (varsayılan 60).
     enable_animations: Bu, Wheel Wizard uygulamasındaki animasyonları etkinleştirir.
@@ -155,7 +88,6 @@ tr:
       Wii kanalında etkinleştirir.
     launch_with_dolphin: Oyunun yanı sıra Dolphin'in ana penceresini de başlatacak.
     must_set_paths: Retro Rewind'ı oynayabilmek için önce bu üç yolu ayarlamanız gerekiyor
-    optional: Opsiyonel
     recommended: Bu ayar, takılmaları ve gecikme dalgalanmalarını azaltmak için belirli
       Dolphin ayarlarını değiştirir.
     resolution_scale: 1x yerel çözünürlüktür.
@@ -198,8 +130,6 @@ tr:
       title: Mii değiştirme başarısız
     failed_change_name:
       title: Ad değiştirme başarısız
-    failed_create_mii_db:
-      title: Mii Veritabanı oluşturulamadı
     failed_install_dolphin:
       extra: Dolphin Emulator yüklemesi başarısız oldu. Lütfen manuel bir şekilde
         Flatpak Dolphin'i yüklemeyi deneyin.
@@ -228,10 +158,6 @@ tr:
     settings_saved:
       title: Ayarlar başarıyla kaydedildi!
   message_warning:
-    cannot_delete_fav_mii:
-      extra: Seçilen bir ya da daha fazla Mii favori olarak ayarlanmış. Mii'ler favori
-        iken yanlışlıkla silmeyi engellemek için silinemezler
-      title: Favori Mii silinemiyor
     cant_view_mod:
       extra:
         not_from_browser: Mod tarayıcısından indirilmemiş modlar görüntülenemez.
@@ -301,21 +227,17 @@ tr:
     friends: Arkadaşlar
     home: Anasayfa
     mods: My Stuff
-    my_miis: Benim Mii'lerim
     my_profiles: Profillerim
     room_details: Oda Detayları
     rooms: Odalar
     settings: Ayarlar
   placeholder:
-    enter_mii_name: Mii adı girin...
     enter_mod_name: Mod adı girin...
     enter_path: İstenen yolu buraya girin...
     enter_text_here: Metni buraya girin...
     search_for_players: Oyuncuları Ara...
     search_mod: Mod arayın...
   popup_title:
-    mii_editor: Mii Düzenleyicisi
-    mii_selector: Mii Seçici
     mod_browser: Mod Gezgini
     mod_details: Mod Detayları
   progress:
@@ -372,10 +294,6 @@ tr:
         yüklemek ister misiniz?
       title: Retro Rewind sürümü çok eski.
     search_mod: Modları ara...
-    sure_delete:
-      extra: Silmek kalıcıdır ve geri alınamaz.
-      title: "%{name}'i silmek istediğinizden emin misiniz?"
-      title_miis: "%{amount} tane Mii'yi silmek istediğinize emin misiniz?"
     update_admin:
       extra: Bazen bir güncelleme yönetici hakları gerektirir, bu güncelleme için
         onları aktif etmek ister misiniz?
@@ -399,28 +317,10 @@ tr:
     resolution: Çözünürlük
     wh_wz_appearance: Wheel Wizard görünümü
     wii: Wii Ayarları
-  snackbar_error:
-    mii_failure_create: Mii '%{error}' oluşturulamadı.
-    mii_failure_deserialize: Mii '%{error}' işlenemedi.
-    mii_failure_duplicate: Mii '%{error}' çoğaltılamadı.
-    mii_failure_get: Mii '%{error}' alınamadı.
-    mii_failure_save: Mii '%{error}' kaydedilemedi.
-    mii_failure_serialize: Mii '%{error}' işlenemedi.
-    mii_failure_update: Mii '%{error}' güncellenemedi.
   snackbar_success:
     copied_fc: Arkadaş kodu panoya kopyalandı.
-    created_duplicate: "%{name}' nin kopyası oluşturuldu."
-    created_duplicates_miis: "%{amount}' Mii kopyası oluşturuldu."
-    deleted: "%{name}' silindi."
-    deleted_miis: "%{amount}' Mii silindi"
-    mii_added: Mii, Mii'lerinize eklendi.
     name_change: Ad, başarıyla yeni ada değiştirildi. '%{name}'
     profile_set_primary: Profil birincil olarak ayarlandı.
-    saved_mii: Mii '%{name}' '%{fileName}' dosyasına kaydedildi.
-  snackbar_warning:
-    cant_save_mii: Mii kaydedilemiyor.
-    no_mii_delete: Silinecek Mii bulunamadı.
-    no_mii_export: Aktarılıcak Mii bulunamadı
   state:
     config_not_finished: Yapılandırma Tamamlanmadı
     custom: Özel
@@ -428,7 +328,6 @@ tr:
     extracting: Dosyalar Çıkartılıyor...
     installed: Yüklendi
     installing: Yükleniyor...
-    loading: Yükleniyor...
     no_license: Lisans yok
     no_name: Ad yok
     no_profiles: Profil yok
@@ -450,35 +349,6 @@ tr:
     powered_gamebanana: GameBanana tarafından
     thanks_translators: 'Tüm çevirmenlere çok teşekkür ederiz:'
     wh_wz_translation_percentage: Bu dilin çevirileri %{percentage}% tamamlandı
-  time:
-    days:
-      one: 1 gün
-      other: "%{count} gün"
-    hours:
-      one: 1 saat
-      other: "%{count} saat"
-    minutes:
-      one: 1 dakika
-      other: "%{count} dakika"
-    seconds:
-      one: 1 saniye
-      other: "%{count} saniye"
   value:
     language:
-      arabic: Arapça
-      chinese: Çince
-      czech: Çekçe
-      dutch: Hollandaca
-      english: İngilizce
-      finnish: Fince
-      france: Fransızca
-      german: Almanca
-      italian: İtalyanca
-      japanese: Japonca
-      korean: Korece
-      norwegian: Norveççe
-      portuguese: Portekizce
-      russian: Rusça
-      spanish: İspanyolca
-      turkish: Türkçe
       z_translators: wrkus, Weebo

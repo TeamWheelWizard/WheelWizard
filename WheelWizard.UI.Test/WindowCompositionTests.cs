@@ -43,7 +43,7 @@ public class WindowCompositionTests
             var host = typeof(TopLevel)
                 .GetProperty("TopLevelHost", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .GetValue(popup)!;
-            var theme = (ControlTheme)Application.Current!.Resources["LinuxWindowDecorations"]!;
+            var theme = (ControlTheme)Application.Current!.FindResource("LinuxWindowDecorations")!;
             var update = host.GetType()
                 .GetMethod(
                     "UpdateDrawnDecorations",

@@ -16,6 +16,7 @@ using WheelWizard.Launching;
 using WheelWizard.Localization;
 using WheelWizard.MiiAnimations;
 using WheelWizard.MiiImages;
+using WheelWizard.MiiRendering;
 using WheelWizard.Mods;
 using WheelWizard.Onboarding;
 using WheelWizard.Recomp;
@@ -51,6 +52,7 @@ public static class SetupExtensions
         services.AddDiscImages();
         services.AddWiiManagement();
         services.AddGameBanana();
+        services.AddMiiHostServices();
         services.AddMiiImages();
         services.AddMiiAnimations();
         services.AddCustomDistributionService();

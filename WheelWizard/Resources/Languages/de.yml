@@ -2,26 +2,14 @@
 de:
   action:
     add_friend: Freund hinzufügen
-    apply: Anwenden
-    back: Zurück
-    browse: Durchsuchen
-    cancel: Beenden
-    change: Ändern
     clone: Klonen
     convert_to_patches: Zu Patches konvertieren
     copy_friend_code: Freundescode kopieren
-    delete: Löschen
     disable_all: Alle deaktivieren
     do_manually: Manuell durchführen
     download_and_install: Herunterladen und installieren
-    duplicate: Duplizieren
-    edit: Bearbeiten
     enable_all: Alle aktivieren
-    export: Exportieren
-    favorite: Favorisieren
     gamebanana_page: Gamebanana-Seite
-    import: Importieren
-    install: Installieren
     keep: Behalten
     launch_dolphin: Dolphin starten
     link:
@@ -29,35 +17,23 @@ de:
       github: Quellcode
       support: Unterstütze uns!
     maybe_later: Vielleicht später
-    'no': Nein
-    ok: Ok
-    open: Öffnen
-    open_folder: Ordner öffnen
-    play: Spielen
     play_anyway: Trotzdem spielen
     play_offline: Offline spielen
-    randomize: Zufällig
     recomp_install_offline: Nur offline installieren
     recomp_nand_copy: Kopie erstellen
     recomp_nand_share: Direkt verwenden
-    refresh: Neu laden
     rename: Umbenennen
     report: Melden
-    retry: Erneut versuchen
     revert: Rückgängig
-    save: Speichern
     save_external_mii: Mii zu "Meine Miis" hinzufügen
     submit: Senden
     un_install: Deinstallieren
-    unfavorite: Entfavorisieren
-    update: Aktualisieren
     upload_crash_log: "Absturzprotokoll hochladen"
     view_custom_chars: Benutzerdefinierte Zeichen anzeigen
     view_mod: Mod ansehen
     view_player_rwfc: Spieler auf RWFC ansehen
     view_profile: Profil ansehen
     view_room: Raum anzeigen
-    'yes': Ja
   attribute:
     all: Alle
     average_room_vr: Durchschnittliche R-Punkte
@@ -79,48 +55,6 @@ de:
     losses: Verlorene Rennen
     match: Match
     message: Nachricht
-    mii:
-      beard_type: Bart-Typ
-      creator_name: Ersteller-Name
-      default_name: Neues Mii
-      eyebrow_type: Augenbrauenform
-      facial_feature: Gesichtsmerkmale
-      fav_color: Lieblingsfarbe
-      gender: Geschlecht
-      gender_female: Weiblich
-      gender_male: Männlich
-      glasses_color: Brillenfarbe
-      glasses_type: Brillenform
-      hair_color: Haarfarbe
-      hair_type: Frisur
-      head_shape: Kopfform
-      height: Größe
-      horizontal_position: Horizontale Position (links/rechts)
-      irish_color: Augenfarbe
-      mirror_hair: Frisur spiegeln
-      mouth_type: Mundform
-      mustache_size: Bartgröße
-      mustache_type: Bartform
-      mustache_vertical_position: Vertikale Bartposition (hoch/runter)
-      name: Mii Name
-      nose_type: Nasenform
-      rotation: Drehen (links/rechts)
-      size: Größe
-      skin_color: Hautfarbe
-      space_between: Abstand dazwischen
-      vertical_position: Vertikale Position (hoch/runter)
-      width: Breite
-    mii_section:
-      eyebrows: Augenbrauen
-      eyes: Augen
-      face: Gesicht
-      facial_hair: Gesichtsbehaarung
-      general: Allgemein
-      glasses: Brillen
-      hair: Frisur
-      lips: Lippen
-      mole: Leberfleck
-      nose: Nase
     mod_name: Mod-Name
     name: Name
     net_change: Nettoveränderung
@@ -154,10 +88,6 @@ de:
     no_friends_title: Noch keine Freunde!
     no_leaderboard: Derzeit sind keine Spieler in der Rangliste verfügbar.
     no_leaderboard_title: Keine Ranglistendaten
-    no_mii_name: Unbekannter Spieler
-    no_miis: Die Mii-Daten können nicht von deinem System geladen werden. Stelle sicher,
-      dass du dein Spiel mindestens einmal gestartet hast.
-    no_miis_title: Noch keine Miis erstellt!
     no_mod_selected: Wähle eine Mod aus der Liste, um mehr Details zu sehen.
     no_mod_selected_title: Keine Mod ausgewählt.
     no_mods: Mods können die Funktionsweise des Spiels verändern. Beginne mit dem
@@ -217,8 +147,6 @@ de:
     wtp_tt: WTP Zeitfahren
   helper_note:
     creator_name_less10: Name des Ersteller muss weniger als 10 Zeichen lang sein.
-    creator_name_less11: Name des Ersteller muss weniger als 11 Zeichen lang sein.
-    name_must_between: Namen müssen zwischen 3 und 10 Zeichen lang sein.
   helper_text:
     30_fps: Diese Einstellung erzwingt, dass das Spiel mit 30 FPS läuft (Standard
       ist 60).
@@ -237,7 +165,6 @@ de:
       spielen zu können.
     must_set_paths: Du musst erst diese 3 Dateipfade setzen, um Retro Rewind spielen
       zu können.
-    optional: Optional
     recommended: Diese Einstellung wird bestimmte Dolphin-Einstellungen verändern,
       um Ruckeln und Lagspikes zu vermindern.
     recomp_clone_dolphin_data: Kopiert Dolphins aktuelle Speicherdaten, Miis und Wii-Einstellungen
@@ -312,8 +239,6 @@ de:
       title: Fehler beim Ändern des Miis.
     failed_change_name:
       title: Fehler beim Ändern des Namens.
-    failed_create_mii_db:
-      title: Fehler beim Erstellen der Mii-Datenbank.
     failed_install_dolphin:
       extra: Die Installation von Dolphin ist fehlgeschlagen. Bitte versuche, das
         Dolphin Flatpak manuell zu installieren.
@@ -359,11 +284,6 @@ de:
     settings_saved:
       title: Einstellungen erfolgreich gespeichert!
   message_warning:
-    cannot_delete_fav_mii:
-      extra: Ein oder mehrere der ausgewählten Mii(s) ist ein Favorit. Miis, die als
-        Favorit markiert wurden, müssen zuerst entfavorisiert werden, um versehentlichen
-        Löschungen vorzubeugen.
-      title: Als Favorit markierte Miis können nicht gelöscht werden.
     cant_view_mod:
       extra:
         not_from_browser: Diese Mod kann nicht angesehen werden, da sie nicht über
@@ -471,7 +391,6 @@ de:
     home: Startseite
     leaderboard: Rangliste
     mods: My Stuff
-    my_miis: Meine Miis
     my_profiles: Mein Profil
     patches: Patches
     room_details: Raumdetails
@@ -485,7 +404,6 @@ de:
         daraufgeklickt wird.
       title: Inkompatibler Mod
   placeholder:
-    enter_mii_name: Mii-Namen eingeben...
     enter_mod_name: Mod-Namen eingeben...
     enter_path: Gewünschten Pfad hier eingeben...
     enter_text_here: Gib Text ein...
@@ -497,8 +415,6 @@ de:
     second: Zweiter Platz
     third: Dritter Platz
   popup_title:
-    mii_editor: Mii Maker
-    mii_selector: Mii auswählen
     mod_browser: Mod Browser
     mod_details: Mod-Details
   progress:
@@ -639,10 +555,6 @@ de:
         Möchtest du stattdessen Retro Rewind neu installieren?
       title: Retro Rewind-Version ist zu alt.
     search_mod: Nach Mods suchen...
-    sure_delete:
-      extra: Löschen ist permanent und kann nicht rückgängig gemacht werden
-      title: Bist du sicher, dass du %{name} löschen möchtest?
-      title_miis: Bist du sicher, dass du %{amount} Miis löschen möchtest?
     update_admin:
       extra: Manchmal erfordert ein Update Adminrechte. Möchtest du sie für dieses
         Update aktivieren?
@@ -671,41 +583,22 @@ de:
     setup: Einrichtung
     wh_wz_appearance: Wheel Wizard Aussehen
     wii: Wii-Einstellungen
-  snackbar_error:
-    mii_failure_create: Mii '%{error}' konnte nicht erstellt werden.
-    mii_failure_deserialize: Daten von Mii '%{error}' konnten nicht deserialisiert
-      werden.
-    mii_failure_duplicate: Mii '%{error}' konnte nicht dupliziert werden.
-    mii_failure_get: Mii '%{error}' konnte nicht abgerufen werden.
-    mii_failure_save: Mii '%{error}' konnte nicht gespeichert werden.
-    mii_failure_serialize: Daten von Mii '%{error}' konnten nicht serialisiert werden.
-    mii_failure_update: Mii '%{error}' konnte nicht aktualisiert werden.
   snackbar_success:
     copied_fc: Freundescode wurde in die Zwischenablage kopiert
-    created_duplicate: "%{name} wurde dupliziert"
-    created_duplicates_miis: "%{amount} duplizierte Miis erstellt"
-    deleted: "'%{name}' wurde gelöscht"
-    deleted_miis: "%{amount} Miis wurden gelöscht"
     dolphin_updated: Dolphin Emulator wurde aktualisiert
     friend_added: "%{name} wurde zu deiner Freundesliste hinzugefügt."
     link_opened: Link geöffnet
-    mii_added: Mii zu deinen Miis hinzugefügt
     name_change: Name erfolgreich zu '%{name}' geändert
     profile_set_primary: Profil als Hauptprofil festlegen
-    saved_mii: Mii '%{name}' wurde als Datei '%{fileName}' gespeichert
   snackbar_warning:
     add_existing_friend: Dieser Freund ist bereits in deiner Freundesliste.
     add_own_fc: Du kannst nicht deinen eigenen Freundescode hinzufügen.
-    cant_save_mii: Mii konnte nicht gespeichert werden.
     empty_fc: Der Freundescode darf nicht leer sein.
     friend_list_full: Deine Freundesliste ist voll.
     invalid_fc: Der Freundescode muss aus exakt 12 Ziffern bestehen.
     license_invalid: Ungültige Lizenz ausgewählt.
     license_invalid_self: Wähle eine gültige Lizenz aus, bevor du Freunde hinzufügst.
-    mii_invalid: Dieser Spieler hat keine gültigen Mii-Daten
     no_active_room: Konnte keinen aktiven Raum mit diesem Spieler finden.
-    no_mii_delete: Es gab keine Miis zum Löschen.
-    no_mii_export: Es gab keine Miis zum Exportieren.
     nonexisting_fc: Der Freundescode existiert nicht.
   state:
     config_not_finished: Installation nicht abgeschlossen
@@ -714,7 +607,6 @@ de:
     extracting: Dateien werden extrahiert...
     installed: Installiert
     installing: Installiert...
-    loading: Lädt...
     loading_leaderboard: Lade Rangliste...
     no_license: Keine Lizenz
     no_name: Kein Name
@@ -763,45 +655,8 @@ de:
     wh_wz_translation_percentage: Übersetzungen für diese Sprache sind %{percentage}%
       abgeschlossen
     whole_file_override: Gesamte Datei überschreiben
-  time:
-    days:
-      one: 1 Tag
-      other: "%{count} Tage"
-    hours:
-      one: 1 Stunde
-      other: "%{count} Stunden"
-    last_24_hours: Letzte 24 Stunden
-    last_30_days: Letzte 30 Tage
-    last_60_days: Letzte 60 Tage
-    last_7_days: Letzte 7 Tage
-    lifetime: Insgesamt
-    lifetime_history: Gesamter Verlauf
-    minutes:
-      one: 1 Minute
-      other: "%{count} Minuten"
-    past_n_days_with_range: Vergangene %{days} Tage (%{fromDate} bis %{toDate})
-    seconds:
-      one: 1 Sekunde
-      other: "%{count} Sekunden"
   value:
     language:
-      arabic: Arabisch
-      chinese: Chinesisch
-      czech: Tschechisch
-      dutch: Niederländisch
-      english: Englisch
-      finnish: Finnisch
-      france: Französisch
-      german: Deutsch
-      italian: Italienisch
-      japanese: Japanisch
-      korean: Koreanisch
-      norwegian: Norwegisch
-      polish: Polnisch
-      portuguese: Portugisisch
-      russian: Russisch
-      spanish: Spanisch
-      turkish: Türkisch
       z_translators: Weebo, kytronix, Gab, ToadetteHackFan, TheJanzap, Creeperkatze
   warning:
     brsar_external_count: "%{amount} BRSAR-Dateieinträge sind externe Referenzen und

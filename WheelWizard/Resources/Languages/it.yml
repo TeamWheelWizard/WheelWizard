@@ -1,23 +1,12 @@
 ---
 it:
   action:
-    apply: Applica
-    back: Ritorna
-    browse: Cerca
-    cancel: Annulla
     copy_friend_code: Copia il Codice Amico
-    delete: Cancella
     disable_all: Disattiva Tutto
     do_manually: Fai manualmente
     download_and_install: Scarica ed installa
-    duplicate: Duplica
-    edit: Modifica
     enable_all: Attiva Tutto
-    export: Esporta
-    favorite: Favorito
     gamebanana_page: Pagina di GameBanana
-    import: Importa
-    install: Installa
     keep: Mantieni
     launch_dolphin: Lancia Dolphin
     link:
@@ -25,26 +14,17 @@ it:
       github: Codice sorgente
       support: Supportaci!
     maybe_later: Forse più tardi
-    'no': 'No'
-    ok: Ok
-    open_folder: Apri la cartella
-    play: Gioca
     play_offline: Gioca Offline
-    randomize: Casuale
     rename: Rinomina
     report: Segnala
     revert: Ripristina
-    save: Salva
     save_external_mii: Aggiungi Mii a "I Miei Mii"
     submit: Invia
     un_install: Disinstalla
-    unfavorite: Rimuovi dai Favoriti
-    update: Aggiorna
     upload_crash_log: "Carica il log del crash"
     view_custom_chars: Vedi personaggi personalizzati
     view_mod: Visualizza
     view_room: Vedi la stanza
-    'yes': Sì
   attribute:
     average_room_vr: Media dei Punti Corsa
     br_abbreviation: PB
@@ -62,48 +42,6 @@ it:
     likes: Mi Piace
     losses: Sconfitte
     message: Messaggio
-    mii:
-      beard_type: Tipo di barba
-      creator_name: Nome dell'autore
-      default_name: Nuovo Mii
-      eyebrow_type: Tipo di ciglia
-      facial_feature: Caratteristiche facciali
-      fav_color: Colore preferito
-      gender: Genere
-      gender_female: Femmina
-      gender_male: Maschio
-      glasses_color: Colore degli occhiali
-      glasses_type: Tipo di occhiali
-      hair_color: Colore dei capelli
-      hair_type: Tipo di capelli
-      head_shape: Forma del viso
-      height: Altezza
-      horizontal_position: Posizione orizzontale (Sinistra/Destra)
-      irish_color: Colore degli occhi
-      mirror_hair: Capelli riflessi
-      mouth_type: Tipo di bocca
-      mustache_size: Grandezza dei baffi
-      mustache_type: Tipo di baffi
-      mustache_vertical_position: Posizione verticale dei baffi (Su/Giù)
-      name: Nome del Mii
-      nose_type: Tipo di naso
-      rotation: Rotazione (Ruota a Sinistra/Destra)
-      size: Dimensione
-      skin_color: Colore della pelle
-      space_between: Spaziatura nel mezzo
-      vertical_position: Posizione verticale (Su/Giù)
-      width: Larghezza
-    mii_section:
-      eyebrows: Ciglia
-      eyes: Occhi
-      face: Faccia
-      facial_hair: Peli facciali
-      general: Generale
-      glasses: Occhiali
-      hair: Capelli
-      lips: Labbra
-      mole: Neo
-      nose: Naso
     mod_name: Nome della Mod
     name: Nome
     player_count: Giocatori
@@ -131,9 +69,6 @@ it:
   empty_content:
     no_friends: Puoi aggiungere amici all'interno del gioco
     no_friends_title: Ancora nessun amico!
-    no_miis: Non possiamo leggere i dati dei Mii dal tuo sistema. Assicurati che hai
-      avviato il gioco almeno una volta
-    no_miis_title: Ancora nessun Mii!
     no_mod_selected: Seleziona una mod nella lista per vedere i suoi dettagli
     no_mod_selected_title: Nessuna mod selezionata
     no_mods: Le mod possono alterare come funziona il gioco. Inizia importando la
@@ -146,8 +81,6 @@ it:
     no_rooms_title: Nessuna stanza trovata
   helper_note:
     creator_name_less10: Il nome dell'autore deve essere lungo al massimo 10 caratteri.
-    creator_name_less11: Il nome dell'autore deve essere lungo al massimo 10 caratteri.
-    name_must_between: I nomi devono essere lunghi tra i 3 e i 10 caratteri.
   helper_text:
     30_fps: Questa impostazione forzerà il gioco a girare a 30FPS (di default è 60)
     enable_animations: Questa impostazione abiliterà le animazioni nell'applicazione
@@ -159,7 +92,6 @@ it:
     launch_with_dolphin: Aprirà la finestra principale di Dolphin assieme al gioco
     must_set_paths: Devi impostare questi 3 indirizzi prima di poter iniziare a giocare
       a Retro Rewind
-    optional: Opzionale
     recommended: Questa impostazione cambierà alcune impostazioni di Dolphin per ridurre
       problemi di lag
     resolution_scale: 1x è la risoluzione nativa
@@ -203,8 +135,6 @@ it:
       title: Cambio del Mii fallito
     failed_change_name:
       title: Cambio del nome fallito
-    failed_create_mii_db:
-      title: Creazione del catalogo dei Mii fallita
     failed_install_dolphin:
       extra: L'installazione dell'emulatore Dolphin è fallita. Riprova manualmente
         installando Dolphin usando Flatpak.
@@ -233,10 +163,6 @@ it:
     settings_saved:
       title: Impostazioni salvate con successo!
   message_warning:
-    cannot_delete_fav_mii:
-      extra: Uno o più dei Mii selezionati è favorito. I Mii possono solo essere eliminati
-        se non sono favoriti per evitare cancellazioni involontarie.
-      title: Impossibile eliminare dei Mii favoriti.
     cant_view_mod:
       extra:
         not_from_browser: Impossibile vedere una mod che non è stata installata tramite
@@ -308,21 +234,17 @@ it:
     friends: Amici
     home: Casa
     mods: My Stuff
-    my_miis: I miei Mii
     my_profiles: I miei profili
     room_details: Dettagli della stanza
     rooms: Stanze
     settings: Impostazioni
   placeholder:
-    enter_mii_name: Inserisci il nome del Mii...
     enter_mod_name: Inserisci il nome della mod...
     enter_path: Inserisci qui l'indirizzo desiderato...
     enter_text_here: Inserisci qui del testo...
     search_for_players: Cerca giocatori...
     search_mod: Cerca delle mod...
   popup_title:
-    mii_editor: Creatore Mii
-    mii_selector: Selettore Mi
     mod_browser: Ricercatore delle mod
     mod_details: Dettagli della mod
   progress:
@@ -382,10 +304,6 @@ it:
         Vuoi reinstallare Retro Rewind?
       title: La versione di Retro Rewind è datata.
     search_mod: Cercando delle mod...
-    sure_delete:
-      extra: L'eliminazione è permanente e non può essere recuperata.
-      title: Sei sicuro di voler cancellare %{name}?
-      title_miis: Sei sicuro di voler cancellare %{amount} Mii?
     update_admin:
       extra: A volte un aggiornamento può richiedere diritti di amministratore, vuoi
         attivarli per questo aggiornamento?
@@ -409,28 +327,10 @@ it:
     resolution: Risoluzione
     wh_wz_appearance: Aspetto di Wheel Wizard
     wii: Impostazioni Wii
-  snackbar_error:
-    mii_failure_create: Creazione del Mii '%{error}' fallita
-    mii_failure_deserialize: Deserializzazione del Mii '%{error}' fallita
-    mii_failure_duplicate: Duplicazione del Mii '%{error}' fallita
-    mii_failure_get: Ottenimento del Mii '%{error}' fallito
-    mii_failure_save: Salvataggio del Mii '%{error}' fallito
-    mii_failure_serialize: Serializzazione del Mii '%{error}' fallita
-    mii_failure_update: Aggiornamento del Mii '%{error}' fallito
   snackbar_success:
     copied_fc: Copiato il codice amico negli appunti
-    created_duplicate: Creato il duplicato di '%{name}'
-    created_duplicates_miis: Creati %{amount} Mii duplicati
-    deleted: "%{name}' cancellato"
-    deleted_miis: Cancellati %{amount} Mii
-    mii_added: Un Mii è stato aggiunto ai tuoi favoriti
     name_change: Nome cambiato con successo in '%{name}'
     profile_set_primary: Imposta il profilo come primario
-    saved_mii: Salvato il Mii '%{name}' nel file '%{fileName}'
-  snackbar_warning:
-    cant_save_mii: Impossibile salvare il Mii
-    no_mii_delete: Sembrano non esserci Mii da eliminare
-    no_mii_export: Sembrano non esserci Mii da esportare
   state:
     config_not_finished: Configurazione non terminata
     custom: Personalizzato
@@ -438,7 +338,6 @@ it:
     extracting: Estraendo file...
     installed: Installato
     installing: Installando...
-    loading: Caricando...
     no_license: Nessuna patente
     no_name: Nessun nome
     no_profiles: Nessun profilo
@@ -460,35 +359,6 @@ it:
     powered_gamebanana: Offerto da GameBanana
     thanks_translators: 'Grazie a tutti i traduttori:'
     wh_wz_translation_percentage: Traduzioni per questa lingua sono complete al %{percentage}%
-  time:
-    days:
-      one: 1 giorno
-      other: "%{count} giorni"
-    hours:
-      one: 1 ora
-      other: "%{count} ore"
-    minutes:
-      one: 1 minuto
-      other: "%{count} minuti"
-    seconds:
-      one: 1 secondo
-      other: "%{count} secondi"
   value:
     language:
-      arabic: Arabo
-      chinese: Cinese
-      czech: Ceco
-      dutch: Olandese
-      english: Inglese
-      finnish: Finlandese
-      france: Francese
-      german: Tedesco
-      italian: Italiano
-      japanese: Giapponese
-      korean: Coreano
-      norwegian: Norvegese
-      portuguese: Portoghese
-      russian: Russo
-      spanish: Spagnolo
-      turkish: Turco
       z_translators: Ismy, Sep
