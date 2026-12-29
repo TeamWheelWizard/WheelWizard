@@ -64,6 +64,23 @@ public class RecompPayloadLaunchTests
         Assert.Equal(1, fixture.Repairs);
     }
 
+    [Theory]
+    [InlineData("0.9.5", "/workspace/generated", "/install")]
+    [InlineData("0.9.6", "/install", "/workspace/generated")]
+    public async Task PlayUsesTheCacheForTheInstalledSetupVersion(string version, string cacheRoot, string staleRoot)
+    {
+        var fixture = new Fixture(false, version: version, cacheRoot: cacheRoot);
+        fixture.WriteState(null);
+        fixture.WritePayload(staleRoot);
+        fixture.Served[^1]++;
+
+        Assert.True((await fixture.Service.ReconcileForLaunchAsync()).IsSuccess);
+        Assert.True((await fixture.Service.LaunchAsync()).IsSuccess);
+        Assert.True((await fixture.Service.ReconcileForLaunchAsync()).IsSuccess);
+        Assert.True((await fixture.Service.LaunchAsync()).IsSuccess);
+        Assert.Equal(1, fixture.Repairs);
+    }
+
     [Fact]
     public async Task AnEarlierBuildOrMissingRecordCannotVouchForTheSharedInstallation()
     {
@@ -160,7 +177,8 @@ public class RecompPayloadLaunchTests
     private sealed class Fixture : HttpMessageHandler, IRecompProcessRunner
     {
         private const string Root = "/install";
-        private const string Version = "0.9.15";
+        private readonly string _version;
+        private readonly string _cacheRoot;
         private readonly MockFileSystem _files = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
         private readonly string _game;
         private readonly string _statePath;
@@ -173,8 +191,16 @@ public class RecompPayloadLaunchTests
         public bool Unreachable { get; set; }
         public Action? OnRequest { get; set; }
 
-        public Fixture(bool windows, string disc = "RMCP01", string game = "RMCPD00")
+        public Fixture(
+            bool windows,
+            string disc = "RMCP01",
+            string game = "RMCPD00",
+            string version = "0.9.15",
+            string cacheRoot = Root
+        )
         {
+            _version = version;
+            _cacheRoot = cacheRoot;
             _windows = windows;
             _game = game;
             "WWFC/Payload"u8.CopyTo(Served);
@@ -222,7 +248,7 @@ public class RecompPayloadLaunchTests
                     "/retro/local-build.json",
                     JsonSerializer.Serialize(new { CodePulSha256 = Convert.ToHexString(SHA256.HashData("code"u8)) })
                 );
-                WritePayload();
+                WritePayload(_cacheRoot);
             }
         }
 
@@ -233,7 +259,7 @@ public class RecompPayloadLaunchTests
                     new RecompInstallState
                     {
                         SchemaVersion = 1,
-                        SetupVersion = Version,
+                        SetupVersion = _version,
                         InstallDir = Root,
                         RetroRewindInstalled = true,
                         RetroWfcPayloadMode = skipped ? "skipped" : "downloaded",
@@ -277,9 +303,9 @@ public class RecompPayloadLaunchTests
             _files.File.WriteAllText(path, text);
         }
 
-        private void WritePayload()
+        public void WritePayload(string cacheRoot)
         {
-            var folder = Root + "/retro-wfc-payload/binary";
+            var folder = cacheRoot + "/retro-wfc-payload/binary";
             _files.Directory.CreateDirectory(folder);
             _files.File.WriteAllBytes($"{folder}/payload.{_game}.bin", Served.ToArray());
         }
@@ -308,7 +334,7 @@ public class RecompPayloadLaunchTests
         )
         {
             if (arguments.Contains("--version"))
-                onStandardOutputLine!(Version);
+                onStandardOutputLine!(_version);
             else if (arguments.Contains("--check-products"))
                 onStandardOutputLine!(
                     """{"type":"products","setupVersion":"0.9.15","installDir":"/install","rebuildRequired":false,"base":{"status":"current","detail":""},"retroRewind":{"status":"current","detail":""}}"""
@@ -324,9 +350,9 @@ public class RecompPayloadLaunchTests
                     if (_windows)
                         WriteState(Convert.ToHexStringLower(SHA256.HashData(Served)));
                     else
-                        WritePayload();
+                        WritePayload(_cacheRoot);
                 }
-                onStandardOutputLine!("""{"type":"result","success":true,"version":"0.9.15","installDir":"/install"}""");
+                onStandardOutputLine!($$"""{"type":"result","success":true,"version":"{{_version}}","installDir":"/install"}""");
             }
             else
                 Assert.Contains(_windows ? "--launch-retro" : "launch-retro", arguments);

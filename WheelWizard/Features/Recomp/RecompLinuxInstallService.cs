@@ -2,6 +2,7 @@ using System.IO.Abstractions;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Semver;
 using WheelWizard.Models.Enums;
 using WheelWizard.Recomp.Domain;
 using WheelWizard.Shared.MessageTranslations;
@@ -836,10 +837,16 @@ public sealed class RecompLinuxInstallService : IRecompInstallService
 
         var build = inspector.ReadRetroBuild(environment.BackendStateFilePath);
         var game = RecompLaunchPayload.ReadPayloadGame(fileSystem, build.Assets);
-        if (game is null || string.IsNullOrWhiteSpace(build.BuiltUtc))
+        if (game is null || build.Workspace is null || string.IsNullOrWhiteSpace(build.BuiltUtc))
             return;
 
-        var path = fileSystem.Path.Combine(environment.InstallFolderPath, "retro-wfc-payload", "binary", $"payload.{game}.bin");
+        // setup moved the cache in 0.9.6. both copies can survive an upgrade.
+        if (!RecompVersion.TryParse(state.SetupVersion, out var version))
+            return;
+        var cacheRoot = version.ComparePrecedenceTo(new SemVersion(0, 9, 6)) < 0
+            ? fileSystem.Path.Combine(build.Workspace, "generated")
+            : environment.InstallFolderPath;
+        var path = fileSystem.Path.Combine(cacheRoot, "retro-wfc-payload", "binary", $"payload.{game}.bin");
         try
         {
             using var stream = fileSystem.File.OpenRead(path);
