@@ -691,6 +691,8 @@ en:
       title: Enter new name
     install_mod:
       title: 'Do you want to donwload and install the mod: %{modName}?'
+    choose_mod_file:
+      title: Choose a file to download
     launch_clear_mods_found:
       extra: You are about to launch the game without any mods. Do you want to clear
         your my-stuff folder?
